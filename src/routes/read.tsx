@@ -6,7 +6,7 @@ import { AppGate, LibraryGate } from "@/components/app-gate.tsx";
 import { DirectionalTransition } from "@/components/directional-transition.tsx";
 import { ReaderView } from "@/components/reader-view.tsx";
 import { articlesApi } from "@/lib/api/articles";
-import { libraryApi } from "@/lib/api/library";
+import { takeArticleBody } from "@/lib/reader-warm";
 import { useLibraryStore } from "@/lib/store.ts";
 import { articleToItem, itemToArticle, type LibraryItem } from "@/lib/library-item.ts";
 
@@ -69,7 +69,7 @@ function Read() {
     setFetchError("");
     void (async () => {
       try {
-        const fromDb = await libraryApi.items.get(openItem.id);
+        const fromDb = await takeArticleBody(openItem.id);
         if (fromDb?.contentHtml && !isStubBody(fromDb.contentHtml)) {
           upsertItem(fromDb, { sync: false });
           return;

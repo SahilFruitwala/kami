@@ -92,7 +92,7 @@ export function LibraryHome({
   const archiveItem = useLibraryStore((s) => s.archiveItem);
   const setFavorited = useLibraryStore((s) => s.setFavorited);
 
-  const counts = countByArchive(library);
+  const counts = useMemo(() => countByArchive(library), [library]);
   useAutoOrganize();
 
   const activeFilters =

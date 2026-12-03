@@ -5,6 +5,56 @@ All notable changes to KAMI (`quarto`) are documented here. The format follows
 [Semantic Versioning](https://semver.org/). The browser extension is versioned
 separately in `extension/manifest.json`.
 
+## [2.1.0]
+
+### Added
+
+- **Compass**: quarterly goals, habits and daily check-ins, with a quarter rhythm (weekly review,
+  planning, retro) and a year view. Habits can start in the past and backfill their history, and
+  times-a-week streaks count check-ins.
+- Books can count toward Compass habits (opt-in link); finishing a book completes its milestones.
+- Selectable character portraits replace the default avatar silhouette.
+- Shelves: filter movies and series by streaming service and country; edit a book, change its
+  cover (image address or Open Library record) and fill in missing synopses from Open Library;
+  books can be paused, and marking one unread keeps its progress.
+- Reader: syntax highlighting for code blocks, with long lines wrapped.
+- The add palette now handles capture, including bulk save.
+- ADR 0003 records why KAMI is hosted on Vercel (free tier, git-push deploys), the trade-offs and
+  what moving would take.
+
+### Changed
+
+- App redesign: sidebar (collapsible on desktop), reading desk, cover and poster views. The
+  library shelf is a rotating row of spines; movies, series and wishlist show only the
+  poster/card grid.
+- AI features (library AI, trip agent, Research) are off per user until turned on with
+  `pnpm ai:grant <email> on`.
+
+### Removed
+
+- The library's List and Tags views.
+
+### Performance
+
+- Opening a work is faster: hovering or focusing a library card preloads the reader's code and
+  starts fetching the article body, and the reader reuses that request. Route code preloads on
+  link hover/focus.
+- The syntax highlighter loads only for articles with code blocks; the reader's code drops from
+  ~70 kB to ~18 kB gzipped.
+- The landing page no longer loads Clerk; it loads on the first page that needs the session.
+- zod no longer ships to the browser.
+- Library-wide counts are computed in one pass and shared between the side rail and the page;
+  the command palette only sorts the library while open.
+- On Vercel, the Postgres pool is attached with `attachDatabasePool` and idles out after 5 s, so
+  idle Neon connections close before an instance suspends.
+
+### Migration
+
+- Run `pnpm db:migrate`: `0029_compass.sql`, `0030_ai_feature_flag.sql` and
+  `0031_entity_links.sql` add tables and columns only; no existing data changes.
+- `0030` turns AI off for every existing user. Turn it back on for anyone who should keep it with
+  `pnpm ai:grant <email> on`.
+
 ## [2.0.0]
 
 ### Removed (breaking)

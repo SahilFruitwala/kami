@@ -1,4 +1,5 @@
 import "@tanstack/react-start/server-only";
+import { attachDatabasePool } from "@vercel/functions";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool, types as pgTypes } from "pg";
@@ -39,15 +40,22 @@ function getPool(): Pool {
     pgTypes.setTypeParser(OID_INT8, Number);
     pgTypes.setTypeParser(OID_DATE, identity);
     pgTypes.setTypeParser(OID_INTERVAL, identity);
-    globalRef.__pgPool__ = new Pool({
+    const onVercel = Boolean(process.env.VERCEL);
+    const pool = new Pool({
       connectionString: databaseUrl,
       // Serverless-friendly: cap conns per instance (Neon free tier is
       // small), reap idle ones fast, and fail fast when the DB is
       // unreachable instead of hanging the request.
       max: Number(process.env.DATABASE_POOL_MAX) || 5,
-      idleTimeoutMillis: 30_000,
+      // On Vercel, attachDatabasePool keeps the instance alive until idle
+      // connections close, so keep that window short.
+      idleTimeoutMillis: onVercel ? 5_000 : 30_000,
       connectionTimeoutMillis: 10_000,
     });
+    // Close idle connections before Vercel suspends the instance, instead of
+    // leaving them open on Neon until the server times them out. No-op elsewhere.
+    attachDatabasePool(pool);
+    globalRef.__pgPool__ = pool;
   }
   return globalRef.__pgPool__;
 }

@@ -69,16 +69,24 @@ export function TodayDesk() {
   );
   const lead = inbox[0];
   const queue = inbox.slice(1, 5);
-  const weekAgo = Date.now() - 7 * 864e5;
-  const savedWeek = library.filter((i) => i.savedAt >= weekAgo).length;
-  const queuedMinutes = inbox.reduce((n, i) => n + (i.readingMinutes || 0), 0);
-  const days = useMemo(() => {
+  const queuedMinutes = useMemo(
+    () => inbox.reduce((n, i) => n + (i.readingMinutes || 0), 0),
+    [inbox],
+  );
+  // One pass for the week: how many were saved, and which of the last 7 days had a save.
+  const { savedWeek, days } = useMemo(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
-    return Array.from({ length: 7 }, (_, k) => {
-      const s = start.getTime() - (6 - k) * 864e5;
-      return library.some((i) => i.savedAt >= s && i.savedAt < s + 864e5);
-    });
+    const firstDay = start.getTime() - 6 * 864e5;
+    const weekAgo = Date.now() - 7 * 864e5;
+    const days = Array.from({ length: 7 }, () => false);
+    let savedWeek = 0;
+    for (const i of library) {
+      if (i.savedAt >= weekAgo) savedWeek += 1;
+      const k = Math.floor((i.savedAt - firstDay) / 864e5);
+      if (k >= 0 && k < 7) days[k] = true;
+    }
+    return { savedWeek, days };
   }, [library]);
 
   if (!lead) {

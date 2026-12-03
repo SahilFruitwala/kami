@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import {
   createRootRoute,
   HeadContent,
@@ -6,9 +6,9 @@ import {
   Outlet,
   ScriptOnce,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AuthProvider } from "@/lib/auth/provider";
 import { getAppQueryClient } from "@/lib/query-client";
 import { Toaster } from "sonner";
 import { useTheme } from "@/hooks/use-theme.ts";
@@ -24,6 +24,21 @@ const SITE_URL = `https://${String(PUBLIC_HOST)
   .replace(/^https?:\/\//, "")
   .replace(/\/$/, "")}`;
 const OG_IMAGE = `${SITE_URL}/og.webp`;
+
+/**
+ * Pages that never read the session. They render without Clerk, so a
+ * signed-out visitor to the landing page doesn't download Clerk's provider
+ * (~90 kB gzipped) or its runtime script.
+ */
+const PUBLIC_PATHS = new Set(["/"]);
+
+const loadAuthProvider = () =>
+  import("@/lib/auth/provider").then((m) => ({ default: m.AuthProvider }));
+const AuthProvider = lazy(loadAuthProvider);
+// Any other first page needs Clerk: start fetching it as soon as this module runs.
+if (typeof window !== "undefined" && !PUBLIC_PATHS.has(window.location.pathname)) {
+  void loadAuthProvider();
+}
 
 const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('quarto-theme');var t=s==='light'||s==='dark'?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(t==='dark')document.documentElement.classList.add('dark');document.documentElement.style.colorScheme=t;}catch(e){}})();`;
 
@@ -99,11 +114,23 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const needsAuth = !PUBLIC_PATHS.has(pathname);
+  // Once mounted, Clerk stays mounted: leaving and re-entering the provider
+  // would remount the whole page tree on every visit back to a public page.
+  const [authMounted, setAuthMounted] = useState(needsAuth);
+  if (needsAuth && !authMounted) setAuthMounted(true);
   return (
     <QueryClientProvider client={getAppQueryClient()}>
-      <AuthProvider>
+      {authMounted ? (
+        <Suspense fallback={null}>
+          <AuthProvider>
+            <ThemeShell />
+          </AuthProvider>
+        </Suspense>
+      ) : (
         <ThemeShell />
-      </AuthProvider>
+      )}
     </QueryClientProvider>
   );
 }
