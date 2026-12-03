@@ -310,9 +310,10 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
     );
   }
 
+  // The palette stays mounted while closed: only sort when it's open.
   const works = useMemo(
-    () => [...library].sort((a, b) => b.savedAt - a.savedAt).slice(0, 40),
-    [library],
+    () => (open ? [...library].sort((a, b) => b.savedAt - a.savedAt).slice(0, 40) : []),
+    [open, library],
   );
 
   const placeholder =
@@ -657,6 +658,8 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
                                 <img
                                   src={r.imageUrl}
                                   alt=""
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-8 w-6 shrink-0 rounded border border-line object-cover"
                                 />
                               ) : busy ? (

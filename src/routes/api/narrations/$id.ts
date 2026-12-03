@@ -1,8 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { startBody } from "@/lib/narration-voices";
+import { z } from "zod";
+import { DEFAULT_NARRATION_VOICE, isNarrationVoice } from "@/lib/narration-voices";
 import { apiHandler } from "@/server/http";
 import { articleIdParams } from "@/server/services/library";
 import { deleteNarration, getNarration, startNarration } from "@/server/services/narration";
+
+const startBody = z.object({
+  voice: z
+    .string()
+    .optional()
+    .transform((v) => (isNarrationVoice(v) ? v : DEFAULT_NARRATION_VOICE)),
+});
 
 const origin = (request: Request) => new URL(request.url).origin;
 

@@ -1,9 +1,8 @@
-import { z } from "zod";
-
 /**
  * The voices a reader can narrate with (Deepgram Aura-2). The id is the
  * Deepgram model, stored on each narration so a resume keeps its voice.
- * Shared by the settings card, the start request and the server.
+ * Shared by the settings card, the start request and the server. Keep this
+ * file free of runtime zod imports: it ships to the browser.
  */
 export const NARRATION_VOICES = [
   { id: "aura-2-thalia-en", name: "Thalia", accent: "American", note: "Clear, warm" },
@@ -17,13 +16,6 @@ export const DEFAULT_NARRATION_VOICE: NarrationVoiceId = NARRATION_VOICES[0].id;
 export function isNarrationVoice(id: unknown): id is NarrationVoiceId {
   return NARRATION_VOICES.some((v) => v.id === id);
 }
-
-export const startBody = z.object({
-  voice: z
-    .string()
-    .optional()
-    .transform((v) => (isNarrationVoice(v) ? v : DEFAULT_NARRATION_VOICE)),
-});
 
 const VOICE_KEY = "kami.narration.voice";
 

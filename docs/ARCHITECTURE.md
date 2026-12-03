@@ -582,6 +582,8 @@ flowchart LR
   Migrate --> Vercel[Vercel serverless]
 ```
 
+Why Vercel, and what moving off it would take: [ADR 0003](adr/0003-host-on-vercel.md).
+
 `vercel.json` sets the static security headers (`X-Frame-Options`, `nosniff`, referrer and permissions policies; `/api/img` gets its own locked-down CSP). The page CSP is built in `src/lib/csp.ts` and attached to every HTML response by `cspMiddleware` in `src/start.ts` with a fresh nonce; the router passes that nonce (`ssr.nonce`) to TanStack's hydration scripts, Clerk's init state and the theme script, so `script-src` needs no `'unsafe-inline'`. It allows Clerk (including the production Frontend API host `clerk.kami.sahilfruitwala.com`, Clerk CDN, Cloudflare Turnstile, and `*.protect.clerk.com`). Outbound fetches of user URLs go through `publicFetch` (`src/lib/safe-url.server.ts`), which pins each connection to a DNS answer that passed the public-IP check, so a hostname can't rebind to an internal address between check and connect.
 
 ---
