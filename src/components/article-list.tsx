@@ -10,6 +10,7 @@ import { relativeTime } from "@/lib/time.ts";
 import type { LibraryItem } from "@/lib/library-item.ts";
 import { cn } from "@/lib/utils.ts";
 import { Stamp } from "@/components/gloss/stamp.tsx";
+import { useWarmReader } from "@/hooks/use-warm-reader.ts";
 
 const VIRTUALIZE_AFTER = 50;
 
@@ -195,6 +196,7 @@ function ArticleCard({
   onToggleSelect?: (id: string) => void;
 }) {
   const upsertItem = useLibraryStore((s) => s.upsertItem);
+  const warmReader = useWarmReader();
   const glyph = (item.siteName || item.title || "K").trim().charAt(0) || "K";
 
   function removeWithUndo() {
@@ -261,6 +263,8 @@ function ArticleCard({
       <button
         type="button"
         onClick={() => (selectMode ? onToggleSelect?.(item.id) : onOpen(item))}
+        onPointerEnter={selectMode ? undefined : () => warmReader(item)}
+        onFocus={selectMode ? undefined : () => warmReader(item)}
         className="mb-4 flex flex-1 flex-col rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hanko/40"
       >
         <ViewTransition name={`article-title-${item.id}`} share="text-morph" default="none">

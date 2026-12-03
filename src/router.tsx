@@ -17,6 +17,9 @@ export function getRouter() {
   return createRouter({
     routeTree,
     defaultErrorComponent: AppErrorComponent,
+    // Load a route's code when a <Link> to it is hovered or focused, so the
+    // click doesn't wait on a chunk download.
+    defaultPreload: "intent",
     ssr: { nonce: cspNonce() },
   });
 }
