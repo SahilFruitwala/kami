@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  AudioLines,
   Headphones,
   LoaderCircle,
   Pause,
@@ -21,7 +22,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx";
 import { ACTIVE_NARRATION, type NarrationHandle } from "@/hooks/use-narration.ts";
+import { NarrationVoiceChoices } from "@/components/narration-voice-choices.tsx";
 import { narrationApi, type NarrationView } from "@/lib/api/narration";
+import { NARRATION_VOICES, readVoice, type NarrationVoiceId } from "@/lib/narration-voices";
 import type { Refusal } from "@/lib/narration-engine";
 import type { LibraryItem } from "@/lib/library-item";
 import { useReaderPrefs } from "@/lib/reader-prefs.ts";
@@ -97,7 +100,7 @@ export function NarrationButton({ narration }: { narration: NarrationHandle }) {
       variant="ghost"
       className="gap-2 px-3"
       disabled={start.isPending}
-      onClick={() => start.mutate()}
+      onClick={() => narration.openVoicePicker("create")}
       title="Narrate this article aloud"
     >
       {start.isPending ? (
@@ -157,6 +160,80 @@ export function NarrationRefusalDialog({ narration }: { narration: NarrationHand
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const voiceName = (id: NarrationVoiceId) =>
+  NARRATION_VOICES.find((v) => v.id === id)?.name ?? "Voice";
+
+/**
+ * Pick the voice for this article's audio: before creating it (starting
+ * from the voice chosen in Settings), or to re-create finished audio in
+ * another voice. Nothing is spent until the reader confirms.
+ */
+export function NarrationVoiceDialog({ narration }: { narration: NarrationHandle }) {
+  const { voicePicker, closeVoicePicker, view, start } = narration;
+  return (
+    <Dialog
+      open={voicePicker !== null}
+      onOpenChange={(open) => !open && !start.isPending && closeVoicePicker()}
+    >
+      <DialogContent className="sm:max-w-md">
+        {voicePicker ? (
+          <VoicePickerBody
+            key={voicePicker}
+            mode={voicePicker}
+            current={voicePicker === "change" && view ? view.voice : null}
+            scriptChars={view?.scriptChars ?? 0}
+            pending={start.isPending}
+            onCancel={closeVoicePicker}
+            onConfirm={(voice) => start.mutate(voice)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function VoicePickerBody({
+  mode,
+  current,
+  scriptChars,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  mode: "create" | "change";
+  current: NarrationVoiceId | null;
+  scriptChars: number;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: (voice: NarrationVoiceId) => void;
+}) {
+  const [voice, setVoice] = useState<NarrationVoiceId>(() => current ?? readVoice());
+  const changing = mode === "change";
+  const unchanged = changing && voice === current;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{changing ? "Change the voice" : "Create audio"}</DialogTitle>
+        <DialogDescription>
+          {changing
+            ? `This audio is read by ${current ? voiceName(current) : "another voice"}. Re-creating it in a new voice spends about ${scriptChars.toLocaleString()} characters of allowance again and starts your listening place over.`
+            : "Choose who reads this article. Your default voice is set in Settings."}
+        </DialogDescription>
+      </DialogHeader>
+      <NarrationVoiceChoices value={voice} onChange={setVoice} />
+      <DialogFooter>
+        <Button variant="ghost" onClick={onCancel} disabled={pending}>
+          Cancel
+        </Button>
+        <Button onClick={() => onConfirm(voice)} disabled={pending || unchanged}>
+          {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : null}
+          {changing ? `Re-create with ${voiceName(voice)}` : `Create with ${voiceName(voice)}`}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
@@ -432,6 +509,17 @@ function PlayerBar({
         <span className="w-12 shrink-0 font-sans text-[11px] text-ink-muted tabular-nums">
           {clock(duration)}
         </span>
+        <button
+          type="button"
+          onClick={() => narration.openVoicePicker("change")}
+          disabled={narration.start.isPending}
+          aria-label={`Voice: ${voiceName(view.voice)}. Change voice`}
+          title="Change voice"
+          className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2 font-sans text-xs font-medium text-ink-soft hover:bg-paper-warm hover:text-ink"
+        >
+          <AudioLines className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">{voiceName(view.voice)}</span>
+        </button>
         <button
           type="button"
           onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed as never) + 1) % SPEEDS.length])}

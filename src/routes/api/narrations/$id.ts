@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { DEFAULT_NARRATION_VOICE, isNarrationVoice } from "@/lib/narration-voices";
+import { isNarrationVoice } from "@/lib/narration-voices";
 import { apiHandler } from "@/server/http";
 import { articleIdParams } from "@/server/services/library";
 import { deleteNarration, getNarration, startNarration } from "@/server/services/narration";
 
+// No (or an unknown) voice: keep the article's current voice, else the default.
 const startBody = z.object({
   voice: z
     .string()
     .optional()
-    .transform((v) => (isNarrationVoice(v) ? v : DEFAULT_NARRATION_VOICE)),
+    .transform((v) => (isNarrationVoice(v) ? v : undefined)),
 });
 
 const origin = (request: Request) => new URL(request.url).origin;

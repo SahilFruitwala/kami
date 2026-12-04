@@ -202,13 +202,18 @@ export function refuseStart(input: {
   return null;
 }
 
-/** What pressing Create audio means given the article's current narration. */
+/**
+ * What pressing Create audio means given the article's current narration.
+ * Finished audio is re-created when the text changed or the reader picked
+ * a different voice for it; unfinished audio keeps the voice it started with.
+ */
 export function startKind(
   existing: Pick<Narration, "state"> | null,
   stale: boolean,
+  voiceChanged = false,
 ): "create" | "resume" | "running" | "ready" | "recreate" {
   if (!existing) return "create";
   if (existing.state === "paused") return "resume";
   if (isActive(existing.state)) return "running";
-  return stale ? "recreate" : "ready";
+  return stale || voiceChanged ? "recreate" : "ready";
 }

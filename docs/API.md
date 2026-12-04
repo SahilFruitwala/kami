@@ -85,7 +85,7 @@ Reading a cached summary or the Original copy is still allowed.
 
 ### narrations
 
-Owner-only (404 for anyone else). `POST /api/narrations/run` is internal: it authenticates with the server's run secret, not a session (see ADR 0001).
+Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `{ voice }` (an id from `src/lib/narration-voices.ts`): finished audio in another voice is re-created in it; without one, the article keeps its current voice. `POST /api/narrations/run` is internal: it authenticates with the server's run secret, not a session (see ADR 0001).
 
 | Method   | Path                           | Source                                      |
 | -------- | ------------------------------ | ------------------------------------------- |

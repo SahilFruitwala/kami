@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAiStatus } from "@/hooks/use-ai.ts";
-import { readVoice } from "@/lib/narration-voices";
+import type { NarrationVoiceId } from "@/lib/narration-voices";
 import { narrationApi } from "@/lib/api/narration";
 import type { Refusal } from "@/lib/narration-engine";
 import type { LibraryItem } from "@/lib/library-item";
@@ -18,6 +18,8 @@ export function useNarration(item: LibraryItem) {
   const client = useQueryClient();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [playerOpen, setPlayerOpen] = useState(true);
+  /** The voice picker: choosing a voice for new audio, or a new voice for finished audio. */
+  const [voicePicker, setVoicePicker] = useState<"create" | "change" | null>(null);
   const key = queryKeys.narration.article(item.id);
 
   const query = useQuery({
@@ -28,10 +30,16 @@ export function useNarration(item: LibraryItem) {
       q.state.data && ACTIVE_NARRATION.has(q.state.data.state) ? 3_000 : false,
   });
 
+  /**
+   * Create, resume or re-create. With a voice, the audio is made in it (and
+   * finished audio in another voice is re-created); without one, the
+   * article keeps the voice it already has.
+   */
   const start = useMutation({
-    mutationFn: () => narrationApi.start(item.id, readVoice()),
+    mutationFn: (voice?: NarrationVoiceId) => narrationApi.start(item.id, voice),
     onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: queryKeys.narration.all });
+      setVoicePicker(null);
       if (result.ok) {
         client.setQueryData(key, result.narration);
         setPlayerOpen(true);
@@ -62,6 +70,9 @@ export function useNarration(item: LibraryItem) {
     clearRefusal: () => setRefusal(null),
     playerOpen,
     setPlayerOpen,
+    voicePicker,
+    openVoicePicker: (mode: "create" | "change") => setVoicePicker(mode),
+    closeVoicePicker: () => setVoicePicker(null),
   };
 }
 
