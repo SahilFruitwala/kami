@@ -42,6 +42,7 @@ import {
   NarrationButton,
   NarrationPlayer,
   NarrationRefusalDialog,
+  NarrationVoiceDialog,
 } from "@/components/reader/narration.tsx";
 import { useNarration } from "@/hooks/use-narration.ts";
 import { ReaderPrefsPanel } from "@/components/reader/reader-prefs.tsx";
@@ -674,6 +675,7 @@ export function ReaderView({
 
       <NarrationPlayer item={item} narration={narration} />
       <NarrationRefusalDialog narration={narration} />
+      <NarrationVoiceDialog narration={narration} />
 
       {zen ? <ReaderTocRail entries={tocEntries} active={activeHeading} /> : null}
       <ReaderTocSheet

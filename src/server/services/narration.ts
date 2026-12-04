@@ -180,12 +180,16 @@ export async function getNarration(
   return toView(found.narration, hashHtml(found.html));
 }
 
-/** Create audio: create, resume, re-create (when stale) or just report. */
+/**
+ * Create audio: create, resume, re-create (when stale, or finished in a
+ * different voice than the one asked for) or just report. Without a voice,
+ * a re-create keeps the article's current voice.
+ */
 export async function startNarration(
   userId: string,
   articleId: string,
   origin: string,
-  voice: NarrationVoiceId = DEFAULT_NARRATION_VOICE,
+  requestedVoice?: NarrationVoiceId,
 ): Promise<StartNarrationResult> {
   const config = requireConfig();
   runInBackground("narration-orphans", () => sweepOrphans(storeFor(config)));
@@ -193,7 +197,13 @@ export async function startNarration(
   const currentHash = hashHtml(article.html);
   const found = await loadNarration(userId, articleId);
   const existing = found?.narration ?? null;
-  const kind = startKind(existing && toEngine(existing), existing?.contentHash !== currentHash);
+  const existingVoice = existing && isNarrationVoice(existing.model) ? existing.model : null;
+  const voice = requestedVoice ?? existingVoice ?? DEFAULT_NARRATION_VOICE;
+  const kind = startKind(
+    existing && toEngine(existing),
+    existing?.contentHash !== currentHash,
+    Boolean(existing && requestedVoice && requestedVoice !== existing.model),
+  );
   const db = await getDb();
 
   if (existing && (kind === "running" || kind === "ready")) {

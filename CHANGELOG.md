@@ -5,6 +5,13 @@ All notable changes to KAMI (`quarto`) are documented here. The format follows
 [Semantic Versioning](https://semver.org/). The browser extension is versioned
 separately in `extension/manifest.json`.
 
+## [Unreleased]
+
+### Added
+
+- Reader: choose the narration voice per article. Create audio asks which voice to use (starting
+  from the default in Settings), and the player can re-create finished audio in another voice.
+
 ## [2.1.0]
 
 ### Added

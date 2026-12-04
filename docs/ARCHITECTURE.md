@@ -453,7 +453,8 @@ behaviour) when AI is off, over budget, or the page isn't an article.
 ## Narration
 
 The reader can turn an article's full text into audio (**Create audio**),
-spoken by Deepgram Aura-2 (voice `aura-2-thalia-en`) through the AI SDK and
+spoken by Deepgram Aura-2 (in the voice the reader picks for that article,
+starting from their default in Settings; `src/lib/narration-voices.ts`) through the AI SDK and
 stored privately in Cloudflare R2. Audio is made only when its owner asks,
 spends their **narration allowance**, and only they can play it. Off unless
 `DEEPGRAM_API_KEY`, the `R2_*` variables and `NARRATION_RUN_SECRET` are set

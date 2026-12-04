@@ -212,5 +212,9 @@ describe("narration engine: refusals before any speech", () => {
     assert.equal(startKind({ state: "paused" }, false), "resume");
     assert.equal(startKind({ state: "ready" }, false), "ready");
     assert.equal(startKind({ state: "ready" }, true), "recreate");
+    // A different voice re-creates finished audio, but never restarts unfinished audio.
+    assert.equal(startKind({ state: "ready" }, false, true), "recreate");
+    assert.equal(startKind({ state: "narrating" }, false, true), "running");
+    assert.equal(startKind({ state: "paused" }, false, true), "resume");
   });
 });
