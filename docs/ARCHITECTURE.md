@@ -179,7 +179,7 @@ flowchart TB
 | Shelves              | React Query      | Server-authoritative lists, easy invalidation |
 | Lookups              | React Query      | External APIs with TTLs                       |
 
-**Outbox** (`src/lib/sync-queue.ts`): library writes are plain-data ops (`{ kind: "patch", id, patch }`, …). Each runs immediately; on failure or while offline it is queued, saved to localStorage under the signed-in user's id, and retried on reconnect, on the next boot for that same user, or from the offline pill. Ops older than 7 days are dropped instead of replayed, and wiping the library discards the queue.
+**Outbox** (`src/lib/sync-queue.ts`): library writes are plain-data ops (`{ kind: "patch", id, patch }`, …). They reach the server one at a time, in the order they were made, so a retried edit never lands on top of a newer one: an op runs at once only when nothing is queued or in flight, otherwise it waits its turn. A failed op is saved to localStorage under the signed-in user's id and retried on reconnect, on the next edit, on the next boot for that same user, or from the offline pill; the ops behind it wait. An op the server refuses for good (a 4xx other than 401, 403, 408, 425 or 429, such as 404 for a deleted item) is dropped instead. Ops older than 7 days are dropped instead of replayed, and wiping the library discards the queue.
 
 ---
 

@@ -20,6 +20,11 @@ separately in `extension/manifest.json`.
 - Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
   (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
   rendered.
+- Offline saves: an edit that failed and was retried later could overwrite a newer edit to the
+  same thing (rename to "Foo" fails, rename to "Foobar" succeeds, reconnecting puts back "Foo").
+  Library writes now reach the server one at a time, in the order they were made. A write the
+  server refuses for good (such as an item that no longer exists) is dropped rather than retried
+  forever; one that fails for now holds the writes behind it until it goes through.
 - Narration: a slow part (a Deepgram call plus R2 retries) or a tidy step could outlast the run's
   lease, so a status check restarted a live run and the same part was spoken, and billed, twice.
   The lease is renewed at the start of every step and lasts 6 minutes (was 4), longer than any

@@ -88,6 +88,59 @@ describe("createSyncQueue", () => {
     }),
   );
 
+  it(
+    "never lets a retried edit overwrite a newer one",
+    quiet(async () => {
+      const server = new Map();
+      let up = false;
+      const q = createSyncQueue("t-order", async ({ title }) => {
+        if (!up) throw new Error("offline");
+        server.set("title", title);
+      });
+      q.start("u1");
+      q.sync("rename", { title: "Foo" }); // fails, waits
+      await tick();
+      up = true;
+      q.sync("rename", { title: "Foobar" }); // goes behind "Foo", not around it
+      await tick();
+      await q.flush();
+      assert.equal(server.get("title"), "Foobar");
+      assert.equal(q.pending(), 0);
+    }),
+  );
+
+  it(
+    "drops an op the server refused for good and sends the rest",
+    quiet(async () => {
+      const ran = [];
+      const q = createSyncQueue(
+        "t-refused",
+        async (op) => {
+          if (op.gone) throw Object.assign(new Error("not found"), { gone: true });
+          ran.push(op.n);
+        },
+        { isPermanent: (err) => err.gone === true },
+      );
+      q.start("u1");
+      q.sync("a", { n: 1, gone: true });
+      q.sync("b", { n: 2 });
+      await tick();
+      await q.flush();
+      assert.deepEqual(ran, [2]);
+      assert.equal(q.pending(), 0);
+    }),
+  );
+
+  it("keeps sending after a flush that had nothing to do", async () => {
+    const ran = [];
+    const q = createSyncQueue("t-idle-flush", async (op) => void ran.push(op.n));
+    q.start("u1");
+    assert.deepEqual(await q.flush(), { done: 0, failed: 0 });
+    q.sync("a", { n: 1 });
+    await tick();
+    assert.deepEqual(ran, [1]);
+  });
+
   it("drops saved ops older than a week", async () => {
     const r = runner();
     r.ok = true;
