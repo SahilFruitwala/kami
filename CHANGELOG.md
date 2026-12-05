@@ -12,7 +12,8 @@ separately in `extension/manifest.json`.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 - Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
-  lease, the AI model chain and Research Player keys, plus engine invariants.
+  lease, the AI model chain and Research Player keys, plus engine invariants and the SSRF guard
+  (every IPv4 encoding is blocked exactly when the address is non-public).
 
 ### Fixed
 
