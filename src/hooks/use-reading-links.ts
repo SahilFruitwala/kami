@@ -99,7 +99,7 @@ export function useRemoveLink() {
 }
 
 /** One line under the progress card: something a book update did, or could do. */
-export type LinkNotice = { kind: "applied" | "suggested"; event: LinkEvent };
+type LinkNotice = { kind: "applied" | "suggested"; event: LinkEvent };
 
 const amount = (e: HabitLinkEvent) =>
   e.unit === "pages" ? `${e.delta} page${e.delta === 1 ? "" : "s"}` : `${e.delta}%`;

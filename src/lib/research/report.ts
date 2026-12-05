@@ -7,9 +7,7 @@
  */
 import type { PlanQuery } from "./kinds.ts";
 
-export type ReportKind = "validate" | "question";
-
-export type ReportClaim = {
+type ReportClaim = {
   text: string;
   evidenceIds: string[];
   /** A claim that cites no real evidence. Shown, but flagged. */
@@ -18,7 +16,7 @@ export type ReportClaim = {
   note?: boolean;
 };
 
-export type ReportSection = { id: string; title: string; claims: ReportClaim[] };
+type ReportSection = { id: string; title: string; claims: ReportClaim[] };
 
 export type ReportBody = {
   sections: ReportSection[];
@@ -46,7 +44,7 @@ export const VALIDATE_SECTIONS = [
   },
 ] as const;
 
-export const COUNTER_SECTION = "counter";
+const COUNTER_SECTION = "counter";
 
 /** Counter-evidence searches a Validate plan must keep (spec §5.1). */
 export const MIN_COUNTER_QUERIES = 2;
@@ -60,7 +58,7 @@ export function counterQueryCount(plan: Array<Pick<PlanQuery, "intent" | "checke
 }
 
 /** Searches that look for reasons against an idea, used when a drafted plan has too few. */
-export function fallbackCounterQueries(seed: string): string[] {
+function fallbackCounterQueries(seed: string): string[] {
   const subject = seed.replace(/\s+/g, " ").trim().slice(0, 80);
   return [
     `${subject} good enough already`,
@@ -98,8 +96,8 @@ export function ensureCounterQueries(plan: PlanQuery[], seed: string, max: numbe
   return out;
 }
 
-export type DraftClaim = { text: string; evidence: string[] };
-export type DraftSection = { id?: string; title?: string; claims: DraftClaim[] };
+type DraftClaim = { text: string; evidence: string[] };
+type DraftSection = { id?: string; title?: string; claims: DraftClaim[] };
 
 /** Model labels "E3", "e3", "[E3]" or "3" → the label in canonical form, or null. */
 function canonicalLabel(raw: string): string | null {
@@ -143,7 +141,7 @@ function slug(title: string, i: number): string {
   return s || `section-${i + 1}`;
 }
 
-export type ResolveOptions = {
+type ResolveOptions = {
   /** Label → evidence id for the evidence the model was shown. */
   labels: ReadonlyMap<string, string>;
   /** Evidence ids that exist in the topic (the labels' targets, normally). */

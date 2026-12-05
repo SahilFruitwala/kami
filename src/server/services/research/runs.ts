@@ -386,7 +386,7 @@ async function handOff(runId: string, origin: string, config: ResearchConfig) {
   if (res.status !== 202) throw new Error(`research hand-off got ${res.status}`);
 }
 
-export type RunLoopOptions = {
+type RunLoopOptions = {
   /** The run's steps; defaults to those registered for its kind. */
   steps?: ResearchStep[];
   /** Time left in this invocation; defaults to the platform deadline minus now (tests force hand-offs). */

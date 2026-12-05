@@ -24,7 +24,7 @@ export function normalizeIdeaTitle(title: string): string {
     .trim();
 }
 
-export function tidyText(text: string | null | undefined, max: number): string {
+function tidyText(text: string | null | undefined, max: number): string {
   return (text ?? "").replace(/\s+/g, " ").trim().slice(0, max).trim();
 }
 
@@ -56,7 +56,7 @@ export type MatchAnswer = {
   summary?: string | null;
 };
 
-export type MatchResolution = {
+type MatchResolution = {
   attach: Array<{ evidenceId: string; ideaId: string }>;
   create: Array<{ title: string; summary: string; evidenceIds: string[] }>;
   unmatched: string[];

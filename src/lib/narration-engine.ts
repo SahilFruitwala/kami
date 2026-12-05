@@ -80,7 +80,7 @@ export type Action =
   | { type: "speak"; index: number }
   | { type: "join" };
 
-export type NarrationEvent =
+type NarrationEvent =
   | { type: "claimed"; runId: string; now: number }
   | { type: "tidying" }
   | { type: "tidied"; parts: string[] | null }

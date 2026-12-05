@@ -7,14 +7,14 @@ export const SHELF_TABS = ["movie", "tv", "book", "wishlist"] as const;
 export type ShelfTab = (typeof SHELF_TABS)[number];
 
 /** Canonical URL path for each shelf type (separate pages). */
-export const SHELF_PATHS = {
+const SHELF_PATHS = {
   movie: "/shelves/movies",
   tv: "/shelves/series",
   book: "/shelves/books",
   wishlist: "/shelves/wishlist",
 } as const satisfies Record<ShelfTab, `/${string}`>;
 
-export type ShelfPath = (typeof SHELF_PATHS)[ShelfTab];
+type ShelfPath = (typeof SHELF_PATHS)[ShelfTab];
 
 export function shelfPath(tab: ShelfTab): ShelfPath {
   return SHELF_PATHS[tab];

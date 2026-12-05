@@ -128,7 +128,7 @@ export async function playerCategories(db: Db, topicId: string): Promise<string[
   return rows.map((r) => r.category).filter((c): c is string => Boolean(c));
 }
 
-export type PlayerListRow = PlayerRow & { mentions: number; complaints: number };
+type PlayerListRow = PlayerRow & { mentions: number; complaints: number };
 
 /** A topic's players with how many quotes name them and how many of those are negative. */
 export async function topicPlayers(db: Db, topicId: string): Promise<PlayerListRow[]> {

@@ -1,8 +1,8 @@
 import { xmlEscape } from "./xml.ts";
 
-export type DraftStyleRange = { offset?: number; length?: number; style?: string };
-export type DraftEntityRange = { offset?: number; length?: number; key?: number };
-export type DraftBlock = {
+type DraftStyleRange = { offset?: number; length?: number; style?: string };
+type DraftEntityRange = { offset?: number; length?: number; key?: number };
+type DraftBlock = {
   text?: string;
   type?: string;
   inlineStyleRanges?: DraftStyleRange[];

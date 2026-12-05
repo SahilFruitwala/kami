@@ -17,7 +17,7 @@ export function currentResearchConfig(): ResearchConfig | null {
 
 export const researchConfigured = () => currentResearchConfig() !== null;
 
-export type ResearchCreditsView = {
+type ResearchCreditsView = {
   enabled: boolean;
   balance: number;
   entries: ResearchCreditEntry[];

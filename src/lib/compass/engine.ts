@@ -23,7 +23,7 @@ export type HabitSchedule = ScheduleRule & { startsOn: IsoDay };
 
 export type HabitKind = "check" | "count";
 
-export type EngineHabit = {
+type EngineHabit = {
   id: string;
   kind: HabitKind;
   /** Daily amount for a counted habit. */
@@ -39,7 +39,7 @@ export type EngineHabit = {
 export type LogMap = Map<string, Map<IsoDay, number>>;
 
 export type Weight = "S" | "M" | "L";
-export const WEIGHT_POINTS: Record<Weight, number> = { S: 1, M: 2, L: 3 };
+const WEIGHT_POINTS: Record<Weight, number> = { S: 1, M: 2, L: 3 };
 
 /** How far back a check-in can be changed: today and the 6 days before. */
 export const EDIT_WINDOW_DAYS = 7;
@@ -76,7 +76,7 @@ export function scheduleOn(habit: EngineHabit, day: IsoDay): HabitSchedule {
   return current;
 }
 
-export function weeklyTarget(rule: ScheduleRule): number {
+function weeklyTarget(rule: ScheduleRule): number {
   if (rule.rule === "daily") return 7;
   if (rule.rule === "days") return rule.days.length;
   return rule.perWeek;
@@ -91,7 +91,7 @@ export function scheduledOn(rule: ScheduleRule, day: IsoDay): boolean {
   return true;
 }
 
-export function isPaused(habit: EngineHabit, day: IsoDay): boolean {
+function isPaused(habit: EngineHabit, day: IsoDay): boolean {
   if (habit.pausedOn && day >= habit.pausedOn) return true;
   return habit.pauses.some((p) => day >= p.from && day <= p.to);
 }
@@ -100,7 +100,7 @@ export function isPaused(habit: EngineHabit, day: IsoDay): boolean {
 export const isActive = (habit: EngineHabit, day: IsoDay) =>
   day >= habit.createdOn && !isPaused(habit, day);
 
-export function isMet(habit: EngineHabit, value: number | undefined): boolean {
+function isMet(habit: EngineHabit, value: number | undefined): boolean {
   if (!value) return false;
   return habit.kind === "count" ? value >= (habit.target ?? 1) : value >= 1;
 }
@@ -175,7 +175,7 @@ export function consistency(
 
 // ---------- Goals ----------
 
-export type EngineMilestone = { weight: Weight; done: boolean };
+type EngineMilestone = { weight: Weight; done: boolean };
 
 /** Weighted share of milestones done, or null when the goal has none. */
 export function goalProgress(milestones: EngineMilestone[]): number | null {
@@ -186,7 +186,7 @@ export function goalProgress(milestones: EngineMilestone[]): number | null {
 }
 
 /** A little slack so a goal one milestone behind on day one isn't "behind". */
-export const PACE_SLACK = 0.05;
+const PACE_SLACK = 0.05;
 
 export const onPace = (progress: number, elapsed: number) => progress >= elapsed - PACE_SLACK;
 

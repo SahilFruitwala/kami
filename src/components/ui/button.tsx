@@ -39,7 +39,7 @@ const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps extends ButtonPrimitive.Props, VariantProps<typeof buttonVariants> {
+interface ButtonProps extends ButtonPrimitive.Props, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

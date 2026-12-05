@@ -3,7 +3,6 @@ import { Star } from "lucide-react";
 import { previewImageSrc } from "@/lib/image-url.ts";
 import {
   bookSpineLook,
-  type BookSpineLook,
   familyVars,
   seeded,
   topicFamily,
@@ -21,102 +20,6 @@ export function TopicIcon({ topic, className }: { topic: TopicId; className?: st
   return <Icon className={cn("size-3.5", className)} strokeWidth={1.8} aria-hidden="true" />;
 }
 
-/* ——— Spine ——— */
-
-/** The flat spine artwork, sized by the caller (a plain spine or one face of an angled book). */
-function SpineBody({
-  item,
-  topic,
-  look,
-  width,
-  height,
-}: {
-  item: LibraryItem;
-  topic: TopicId;
-  look: BookSpineLook;
-  width: number;
-  height: number;
-}) {
-  const style = {
-    width,
-    height,
-    "--spine": look.color,
-    "--spine-ink": look.ink,
-    "--spine-dark": topicFamily(topic).dark,
-  } as CSSProperties;
-  const titleClass =
-    look.titleStyle === "caps"
-      ? "font-sans text-[10.5px] font-semibold uppercase tracking-[0.14em]"
-      : look.titleStyle === "italic"
-        ? "font-display text-[14px] italic"
-        : "font-display text-[13.5px]";
-  return (
-    <span className="g-book-spine" style={style} aria-hidden="true">
-      {look.ribbon ? <span className="g-ribbon" style={{ right: 6 }} /> : null}
-      <span className="flex h-full w-full flex-col items-center justify-between pt-[22px] pb-[22px]">
-        {look.mark ? (
-          <TopicIcon topic={topic} className="size-3 shrink-0 opacity-70" />
-        ) : (
-          <span className="h-3" />
-        )}
-        {look.label ? (
-          <span
-            className="g-spine-label mx-[3px] max-h-[62%] min-h-0 shrink"
-            style={{ width: width - 8 }}
-          >
-            <span className={cn("g-spine-title max-h-full", titleClass)}>{item.title}</span>
-          </span>
-        ) : (
-          <span className={cn("g-spine-title min-h-0 max-h-[68%] shrink px-0.5", titleClass)}>
-            {item.title}
-          </span>
-        )}
-        <span className="font-sans text-[8px] font-semibold tracking-[0.12em] uppercase opacity-60">
-          {(item.author || item.siteName || "").split(/\s+/).pop()?.slice(0, 7)}
-        </span>
-      </span>
-    </span>
-  );
-}
-
-/**
- * A book standing on the shelf, turned 45° so its spine and its front cover
- * (the article's banner) read together. Hover or focus squares it to the
- * viewer in place; the slot keeps its width so neighbours never shift. The
- * cover faces left and the spine sits on the right.
- */
-export function BookSpine({ item, topic }: { item: LibraryItem; topic: TopicId }) {
-  const look = bookSpineLook(item, topic);
-  const depth = look.width;
-  const coverW = Math.round(look.height * 0.6);
-  // Width of the turned book's footprint: cover and spine each foreshortened by cos 45°.
-  const slotW = Math.round((coverW + depth) * Math.SQRT1_2) + 4;
-  return (
-    <span
-      className="g-abook-slot"
-      style={
-        {
-          width: slotW,
-          height: look.height,
-          "--W": `${coverW}px`,
-          "--T": `${depth}px`,
-        } as CSSProperties
-      }
-      aria-hidden="true"
-    >
-      <span className="g-abook">
-        <span className="g-abook-face g-abook-pages" />
-        <span className="g-abook-face g-abook-spine">
-          <SpineBody item={item} topic={topic} look={look} width={depth} height={look.height} />
-        </span>
-        <span className="g-abook-face g-abook-cover">
-          <BookCover item={item} topic={topic} />
-        </span>
-      </span>
-    </span>
-  );
-}
-
 /** Spine face for the 3D book (fills its parent). */
 export function BookSpineFace({ item, topic }: { item: LibraryItem; topic: TopicId }) {
   const look = bookSpineLook(item, topic);
@@ -128,28 +31,6 @@ export function BookSpineFace({ item, topic }: { item: LibraryItem; topic: Topic
       <span className="g-spine-title max-h-[80%] font-display text-[clamp(12px,4.5cqh,22px)]">
         {item.title}
       </span>
-    </span>
-  );
-}
-
-/** A small stack of lying books, decoration at the end of a filtered shelf. */
-export function LyingBooks({ topic, seed }: { topic: TopicId; seed: string }) {
-  const fam = topicFamily(topic);
-  const rand = seeded(seed);
-  const shades = [fam.dark, fam.mid, fam.light, fam.mid];
-  return (
-    <span className="g-lying" aria-hidden="true">
-      {shades.map((c, i) => (
-        <span
-          key={i}
-          style={{
-            background: c,
-            width: 120 + Math.round(rand() * 40),
-            marginLeft: Math.round(rand() * 14),
-            height: 14 + Math.round(rand() * 6),
-          }}
-        />
-      ))}
     </span>
   );
 }
@@ -191,7 +72,7 @@ export function BookCover({ item, topic }: { item: LibraryItem; topic: TopicId }
 
 /* ——— Engraving-style illustration (no bespoke art needed) ——— */
 
-export function TopicEngraving({
+function TopicEngraving({
   topic,
   seed,
   className,
@@ -281,56 +162,6 @@ export function TopicEngraving({
           <Icon className="size-[48%]" strokeWidth={1.3} aria-hidden="true" />
         </span>
       </span>
-    </div>
-  );
-}
-
-/* ——— Inside: endpaper + Ex Libris ——— */
-
-export function Endpaper({
-  topic,
-  number,
-  shelvedAt,
-  owner,
-}: {
-  topic: TopicId;
-  number: number;
-  shelvedAt: number;
-  owner: string;
-}) {
-  const fam = topicFamily(topic);
-  const date = new Date(shelvedAt).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  return (
-    <div className="g-endpaper" style={familyVars(fam) as CSSProperties}>
-      <div className="g-plate">
-        <p className="g-caps text-[11px] tracking-[0.32em]" style={{ color: fam.dark }}>
-          Ex Libris
-        </p>
-        <div className="my-3 flex justify-center" style={{ color: fam.dark }}>
-          <svg
-            width="64"
-            height="18"
-            viewBox="0 0 64 18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            aria-hidden="true"
-          >
-            <path d="M2 9h18M44 9h18" />
-            <path d="M32 2c4 3 4 11 0 14-4-3-4-11 0-14Z" fill="currentColor" fillOpacity=".15" />
-            <circle cx="24" cy="9" r="1.6" fill="currentColor" />
-            <circle cx="40" cy="9" r="1.6" fill="currentColor" />
-          </svg>
-        </div>
-        <p className="font-display text-xl italic">{owner}</p>
-        <p className="mt-2 font-sans text-[11px] text-[#7a7365] tabular-nums">
-          No. {number}, shelved {date}
-        </p>
-      </div>
     </div>
   );
 }

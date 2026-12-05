@@ -5,7 +5,7 @@
  * whichever request is open.
  */
 
-export type ConfirmOptions = {
+type ConfirmOptions = {
   title: string;
   description?: string;
   confirmLabel?: string;

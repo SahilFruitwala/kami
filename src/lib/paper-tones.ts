@@ -1,6 +1,6 @@
 export type PaperTone = "pale" | "aged" | "sumi";
 
-export type PaperToneDef = {
+type PaperToneDef = {
   id: PaperTone;
   /** Full label for tooltips and accessibility. */
   label: string;

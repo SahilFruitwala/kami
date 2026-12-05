@@ -18,7 +18,7 @@ export class ApiError extends Error {
   }
 }
 
-export function isApiError(err: unknown, status?: number): err is ApiError {
+function isApiError(err: unknown, status?: number): err is ApiError {
   return err instanceof ApiError && (status === undefined || err.status === status);
 }
 

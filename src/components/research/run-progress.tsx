@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils.ts";
  */
 
 /** The part of a run both views have. */
-export type ProgressRun = {
+type ProgressRun = {
   kind: string;
   state: string;
   step: string | null;

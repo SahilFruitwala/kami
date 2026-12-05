@@ -6,7 +6,7 @@ import type { ShelfTab } from "@/lib/shelves.ts";
  * Shared React Query client. Shelves lists/lookups are the primary consumers;
  * the article library stays on zustand (optimistic writes + offline outbox).
  */
-export function createAppQueryClient() {
+function createAppQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {

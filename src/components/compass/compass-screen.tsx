@@ -46,7 +46,7 @@ import {
 } from "./compass-ui.tsx";
 
 /** `goalId` "ongoing" shows the habits that aren't tied to a goal. */
-export type CompassView =
+type CompassView =
   | { page: "overview" }
   | { page: "goal"; goalId: string }
   | { page: "quarter"; id: string }

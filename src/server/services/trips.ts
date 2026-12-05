@@ -39,10 +39,10 @@ import { badRequest, notFound } from "@/server/http";
  */
 
 /** Active = every status but archived; archived trips have their own, larger cap. */
-export const MAX_TRIPS = 50;
-export const MAX_ARCHIVED_TRIPS = 200;
-export const MAX_HOTELS = 30;
-export const MAX_ITEMS = 300;
+const MAX_TRIPS = 50;
+const MAX_ARCHIVED_TRIPS = 200;
+const MAX_HOTELS = 30;
+const MAX_ITEMS = 300;
 
 // ---------- Schemas ----------
 

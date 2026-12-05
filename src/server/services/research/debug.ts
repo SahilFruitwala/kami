@@ -38,7 +38,7 @@ function debugEmails(): Set<string> {
   );
 }
 
-export async function requireResearchDebug(userId: string): Promise<void> {
+async function requireResearchDebug(userId: string): Promise<void> {
   const allowed = debugEmails();
   if (!allowed.size) throw notFound();
   const db = await getDb();

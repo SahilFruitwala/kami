@@ -11,7 +11,7 @@
  *   restored → the reader put the Original copy back
  */
 
-export const TIDY_STATES = ["pending", "tidied", "skipped", "failed", "restored"] as const;
+const TIDY_STATES = ["pending", "tidied", "skipped", "failed", "restored"] as const;
 export type TidyState = (typeof TIDY_STATES)[number];
 
 export type TidyRecord = {

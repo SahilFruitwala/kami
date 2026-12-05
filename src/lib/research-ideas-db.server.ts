@@ -22,7 +22,7 @@ import {
 type Db = NodePgDatabase<any>;
 
 export type IdeaRow = typeof researchIdeas.$inferSelect;
-export type IdeaBrief = { id: string; title: string; summary: string };
+type IdeaBrief = { id: string; title: string; summary: string };
 
 /** The topic's open and starred ideas, best first, for matching. */
 export async function liveIdeasForMatching(

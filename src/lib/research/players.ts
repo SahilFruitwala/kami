@@ -13,7 +13,7 @@ import { siteOf } from "./sources.ts";
 export const PLAYER_AUDIENCES = ["b2b", "b2c", "both"] as const;
 export type PlayerAudience = (typeof PLAYER_AUDIENCES)[number];
 
-export type PlayerPlan = { name: string; price: string };
+type PlayerPlan = { name: string; price: string };
 export type PlayerPricing = { plans: PlayerPlan[] };
 
 /** Players one run fills in _(start values)_. */
@@ -146,7 +146,7 @@ type Sortable = {
 };
 
 /** Sort comparator for the Players table; ties fall back to name. */
-export function comparePlayers(key: PlayerSortKey, a: Sortable, b: Sortable): number {
+function comparePlayers(key: PlayerSortKey, a: Sortable, b: Sortable): number {
   const by =
     key === "name"
       ? a.name.localeCompare(b.name)

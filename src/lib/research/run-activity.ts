@@ -6,14 +6,14 @@ import type { PlanQuery, RunProgress } from "./kinds.ts";
  * and debug) say the same thing. Tested in tests/research-run-activity.test.mjs.
  */
 
-export type ActivityRun = {
+type ActivityRun = {
   state: string;
   step: string | null;
   plan: PlanQuery[];
   progress: RunProgress;
 };
 
-export type RunActivity = { headline: string; detail: string | null };
+type RunActivity = { headline: string; detail: string | null };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

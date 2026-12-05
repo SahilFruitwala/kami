@@ -17,7 +17,7 @@ const SAMPLE_RATES: Record<number, number[]> = {
   0: [11025, 12000, 8000], // MPEG-2.5
 };
 
-export type Mp3Frame = { offset: number; length: number; samples: number; sampleRate: number };
+type Mp3Frame = { offset: number; length: number; samples: number; sampleRate: number };
 
 /** Parse the 4-byte frame header at `i`, or null when it isn't a Layer III frame. */
 export function readFrameHeader(bytes: Uint8Array, i: number): Omit<Mp3Frame, "offset"> | null {
@@ -88,7 +88,7 @@ export function audioFrames(bytes: Uint8Array): Mp3Frame[] {
   return frames;
 }
 
-export type JoinedMp3 = { bytes: Uint8Array; frames: number; durationSeconds: number };
+type JoinedMp3 = { bytes: Uint8Array; frames: number; durationSeconds: number };
 
 /** Concatenate the audio frames of every part, in order. */
 export function joinMp3(parts: Uint8Array[]): JoinedMp3 {

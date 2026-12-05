@@ -12,7 +12,7 @@ import { user } from "@/lib/schema";
 /** True when sign-in is on. Clerk may use env keys or keyless/dev credentials;
  * either way we resolve the user via `auth()` rather than a shared dev id.
  */
-export const authConfigured = process.env.VITE_AUTH_ENABLED !== "false";
+const authConfigured = process.env.VITE_AUTH_ENABLED !== "false";
 
 if (!authConfigured) {
   console.error(
@@ -33,8 +33,6 @@ export class UnauthorizedError extends Error {
     this.name = "UnauthorizedError";
   }
 }
-
-export type VerifiedUser = { id: string; email: string | null };
 
 /**
  * Ensure a local `user` row exists for FK'd library tables.

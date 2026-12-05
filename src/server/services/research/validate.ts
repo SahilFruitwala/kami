@@ -53,13 +53,13 @@ import {
  * whose sections the writer chooses, with the same claim and citation rules.
  */
 
-export const VALIDATE_PLAN_PROMPT_VERSION = "validate-plan-v1";
-export const REPORT_PROMPT_VERSION = "validate-report-v1";
-export const QUESTION_PLAN_PROMPT_VERSION = "question-plan-v1";
-export const QUESTION_REPORT_PROMPT_VERSION = "question-report-v1";
+const VALIDATE_PLAN_PROMPT_VERSION = "validate-plan-v1";
+const REPORT_PROMPT_VERSION = "validate-report-v1";
+const QUESTION_PLAN_PROMPT_VERSION = "question-plan-v1";
+const QUESTION_REPORT_PROMPT_VERSION = "question-report-v1";
 
 /** Quotes a report draft is shown, and the longest one it sees. */
-export const REPORT_EVIDENCE_LIMIT = 60;
+const REPORT_EVIDENCE_LIMIT = 60;
 const REPORT_QUOTE_CHARS = 500;
 
 const VALIDATE_PLAN_INSTRUCTIONS = `${PLAN_INSTRUCTIONS}
@@ -219,7 +219,7 @@ function searchedQueries(run: RunRow): string[] {
  * no quotes it stores an honest empty report without calling a model, and
  * when the budget is gone it stores a partial one built without a model.
  */
-export function reportStep(
+function reportStep(
   deps: { generate?: Generate } = {},
   kind: "validate" | "question" = "validate",
 ): ResearchStep {
@@ -308,7 +308,7 @@ export function reportStep(
 }
 
 /** The steps of a Validate or question run, in order. */
-export function validateSteps(
+function validateSteps(
   deps: DiscoverDeps = {},
   kind: "validate" | "question" = "validate",
 ): ResearchStep[] {

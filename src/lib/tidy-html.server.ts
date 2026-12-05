@@ -7,7 +7,7 @@ import { parseHTML } from "linkedom";
  * divs/tables) are descended into first. Tested in scripts/ai.test.mjs.
  */
 
-export type HtmlBlocks = { blocks: string[]; previews: string[] };
+type HtmlBlocks = { blocks: string[]; previews: string[] };
 
 const MAX_BLOCKS = 250;
 
@@ -72,7 +72,7 @@ const NOISE_SELECTOR =
   "script,style,noscript,template,svg,nav,header,footer,aside,form,iframe,button";
 const MAX_CONTENT_BLOCKS = 400;
 
-export type ContentBlock = { tag: string; html: string };
+type ContentBlock = { tag: string; html: string };
 
 /**
  * Collect a whole page's readable blocks (headings, paragraphs, list items,

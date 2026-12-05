@@ -130,7 +130,7 @@ export async function searchForRun(
   return results.map(({ url, title, description }) => ({ url, title, description }));
 }
 
-export type SourceRequest = {
+type SourceRequest = {
   userId: string;
   topicId: string;
   runId: string | null;
@@ -139,7 +139,7 @@ export type SourceRequest = {
   maxPageChars: number;
 };
 
-export type FetchedSource = { source: SourceRow; cached: boolean };
+type FetchedSource = { source: SourceRow; cached: boolean };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 

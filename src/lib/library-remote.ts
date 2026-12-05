@@ -44,7 +44,7 @@ const queue = createSyncQueue("library", runLibraryOp, {
 const sync = queue.sync;
 const legacyMigrated = localOnceFlag(MIGRATED_FLAG);
 
-export function hydrateLibrary(snapshot: LibrarySnapshot) {
+function hydrateLibrary(snapshot: LibrarySnapshot) {
   useLibraryStore
     .getState()
     .setLibrarySnapshot(snapshot.library, snapshot.folders, snapshot.library.length, true);

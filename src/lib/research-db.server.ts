@@ -43,7 +43,7 @@ export function topicName(raw: string): string {
 
 // ---------- Topics ----------
 
-export type TopicSummary = TopicRow & { liveIdeas: number; lastRunAt: Date | null };
+type TopicSummary = TopicRow & { liveIdeas: number; lastRunAt: Date | null };
 
 /** The user's topics, newest activity first, with live idea counts and the last run. */
 export async function listTopics(db: Db, userId: string): Promise<TopicSummary[]> {
@@ -178,7 +178,7 @@ export async function sourcesByUrlKey(
   return new Map(rows.map((r) => [r.urlKey, r]));
 }
 
-export type SourceInput = {
+type SourceInput = {
   url: string;
   urlKey: string;
   site: string;

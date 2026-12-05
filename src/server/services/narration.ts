@@ -54,7 +54,7 @@ import { HttpError, notFound } from "@/server/http";
  */
 
 /** Presigned audio URLs last this long; the player asks again when one expires. */
-export const AUDIO_URL_SECONDS = 15 * 60;
+const AUDIO_URL_SECONDS = 15 * 60;
 /** Without a platform deadline (local dev), give each run this long. */
 const FALLBACK_RUN_MS = 240_000;
 

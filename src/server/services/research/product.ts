@@ -114,7 +114,7 @@ export const linkInput = z.object({ url: z.string().trim().url().max(2000) });
 
 // ---------- Views ----------
 
-export function ideaCard(idea: IdeaRow, latestRunId: string | null): IdeaCard {
+function ideaCard(idea: IdeaRow, latestRunId: string | null): IdeaCard {
   const fromLatest = latestRunId !== null && idea.lastRunId === latestRunId;
   return {
     id: idea.id,

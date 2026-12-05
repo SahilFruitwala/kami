@@ -27,14 +27,14 @@ export function r2ObjectUrl(cfg: Pick<R2Config, "accountId" | "bucket">, key: st
 }
 
 /** Presigned URLs may live at most seven days. */
-export const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
+const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 
 /** R2 occasionally answers 500 InternalError; these are worth repeating. */
 const RETRYABLE = (status: number) => status === 429 || status >= 500;
 const ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 60_000;
 
-export type R2StoreOptions = {
+type R2StoreOptions = {
   fetchImpl?: typeof fetch;
   /** Waits between attempts, in ms (tests pass zeros). */
   backoffMs?: number[];

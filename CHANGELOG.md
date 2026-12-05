@@ -12,6 +12,18 @@ separately in `extension/manifest.json`.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 
+### Fixed
+
+- Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
+  (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
+  rendered.
+
+### Removed
+
+- About 3,500 lines of dead code left over from the redesign: unused components (the list view,
+  home capture tabs, recent-saved strip, topics grid, the 3D pull-out, VHS/DVD/gift-box shelf
+  art), their CSS, unused keyframes, and exports nothing imported.
+
 ## [2.1.0]
 
 ### Added

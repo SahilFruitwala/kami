@@ -9,7 +9,7 @@
  * number on a white ring, and light pins use dark text.
  */
 
-export type DayColor = { fill: string; ink: string };
+type DayColor = { fill: string; ink: string };
 
 const DARK_INK = "#201b14";
 const WHITE = "#ffffff";

@@ -16,14 +16,14 @@ export const MAX_SCRIPT_CHARS = 120_000;
 export const CODE_SKIPPED = "Code sample skipped.";
 export const TABLE_SKIPPED = "Table skipped.";
 
-export type NarrationScriptInput = {
+type NarrationScriptInput = {
   title: string;
   author: string;
   siteName: string;
   html: string;
 };
 
-export type NarrationScript = {
+type NarrationScript = {
   /** Text for each Deepgram call, in order; never empty, never over MAX_PART_CHARS. */
   parts: string[];
   /** Total characters across parts: what Deepgram bills. */

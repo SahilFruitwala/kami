@@ -27,11 +27,7 @@ export function writeLocal(key: string, value: string | null): void {
 }
 
 /** `readLocal` narrowed to one of `allowed`, else `fallback`. */
-export function readLocalChoice<T extends string>(
-  key: string,
-  allowed: readonly T[],
-  fallback: T,
-): T {
+function readLocalChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   const value = readLocal(key);
   return allowed.includes(value as T) ? (value as T) : fallback;
 }

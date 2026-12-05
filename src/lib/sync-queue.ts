@@ -17,9 +17,9 @@ import { readLocal, writeLocal } from "@/lib/local-pref";
 type Entry<Op> = { label: string; op: Op; at: number };
 type Listener = (count: number) => void;
 
-export type FlushResult = { done: number; failed: number };
+type FlushResult = { done: number; failed: number };
 
-export type SyncQueue<Op> = {
+type SyncQueue<Op> = {
   /** Load and replay `userId`'s saved ops; accept new writes. */
   start: (userId: string) => void;
   /** Stop accepting writes (sign-out). Saved ops stay for that user's next boot. */

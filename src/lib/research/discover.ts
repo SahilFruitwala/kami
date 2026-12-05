@@ -8,7 +8,7 @@ import { inferSourceKind, isReadableUrl, siteOf, urlKey } from "./sources.ts";
  * Tested in tests/research-discover.test.mjs.
  */
 
-export type DepthLimits = {
+type DepthLimits = {
   /** Most queries a plan may hold. */
   maxQueries: number;
   /** Results asked for per query (Firecrawl bills 2 credits per 10). */
@@ -25,7 +25,7 @@ export const DEPTH_LIMITS: Record<Depth, DepthLimits> = {
   deep: { maxQueries: 20, resultsPerQuery: 10, pagesToRead: 40, maxCandidates: 120 },
 };
 
-export const MAX_QUERY_CHARS = 200;
+const MAX_QUERY_CHARS = 200;
 
 /** A topic's stored search results are reused for the same query this long, for free _(start value)_. */
 export const SEARCH_REUSE_DAYS = 14;

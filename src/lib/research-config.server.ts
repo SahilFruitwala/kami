@@ -24,7 +24,7 @@ type Env = Record<string, string | undefined>;
 
 const read = (env: Env, name: string) => env[name]?.trim() || "";
 
-export const DEFAULT_MAX_PAGE_CHARS = 60_000;
+const DEFAULT_MAX_PAGE_CHARS = 60_000;
 
 /** A positive integer from the environment, or the fallback when unset or invalid. */
 function positiveInt(env: Env, name: string, fallback: number): number {

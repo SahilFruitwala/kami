@@ -12,7 +12,7 @@ import { getDb } from "@/lib/db.server";
  * the table stays bounded by users × buckets.
  */
 
-export const RATE_LIMITS = {
+const RATE_LIMITS = {
   /** Page extraction (single save, manual import, bulk save — cost per URL). */
   extract: { limit: 120, windowSeconds: 600 },
   /** Metadata lookups: TMDB search/providers/seasons, Open Library, link preview. */

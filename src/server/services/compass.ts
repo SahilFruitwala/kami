@@ -97,7 +97,7 @@ export {
 const DELETE_WINDOW_DAYS = 7;
 
 type Settings = { timezone: string; weekStart: WeekStart };
-export type Clock = Settings & { today: IsoDay; quarter: QuarterKey };
+type Clock = Settings & { today: IsoDay; quarter: QuarterKey };
 
 export async function clockFor(db: AppDb, userId: string): Promise<Clock> {
   const [row] = await db

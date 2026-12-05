@@ -82,7 +82,7 @@ const EVIDENCE_COLUMNS = {
   site: researchSources.site,
 };
 
-export type ReportEvidence = {
+type ReportEvidence = {
   id: string;
   quote: string;
   kind: string;

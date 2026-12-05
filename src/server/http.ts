@@ -44,7 +44,7 @@ export const conflict = (message: string) => new HttpError(409, message);
 type Schema = z.ZodType;
 type Parsed<S> = S extends Schema ? z.output<S> : undefined;
 
-export type ApiContext<P, Q, B> = {
+type ApiContext<P, Q, B> = {
   request: Request;
   userId: string;
   params: Parsed<P>;

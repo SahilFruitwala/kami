@@ -12,8 +12,8 @@ import type { DiscussionPage } from "./reddit.server.ts";
  * Request building and parsing are pure; tested in tests/hackernews.test.mjs.
  */
 
-export const HN_SEARCH_URL = "https://hn.algolia.com/api/v1/search";
-export const HN_ITEM_URL = "https://hn.algolia.com/api/v1/items";
+const HN_SEARCH_URL = "https://hn.algolia.com/api/v1/search";
+const HN_ITEM_URL = "https://hn.algolia.com/api/v1/items";
 export const HN_SITE = "news.ycombinator.com";
 const TIMEOUT_MS = 20_000;
 /** Comments kept per discussion; the page cap trims further. */
@@ -38,7 +38,7 @@ export function hnHtmlToText(html: string): string {
     .trim();
 }
 
-export function hnDiscussionUrl(id: string | number): string {
+function hnDiscussionUrl(id: string | number): string {
   return `https://${HN_SITE}/item?id=${id}`;
 }
 

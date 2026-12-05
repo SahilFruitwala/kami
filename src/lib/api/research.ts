@@ -95,7 +95,7 @@ export type DebugRun = {
   }>;
 };
 
-export type DebugDraftInput = {
+type DebugDraftInput = {
   seed: string;
   depth: "quick" | "deep";
   topicId?: string;
@@ -120,7 +120,7 @@ export const researchDebugApi = {
 
 export type ResearchStatus = { enabled: boolean; balance: number; writerModel: boolean };
 
-export type ResearchCredits = { enabled: boolean; balance: number; entries: ResearchCreditEntry[] };
+type ResearchCredits = { enabled: boolean; balance: number; entries: ResearchCreditEntry[] };
 
 export type ResearchTopic = { id: string; name: string; createdAt: number; updatedAt: number };
 

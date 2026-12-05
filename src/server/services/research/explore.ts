@@ -58,8 +58,8 @@ import {
  * from those pages only, and every price must appear on the pricing page.
  */
 
-export const EXPLORE_PLAN_PROMPT_VERSION = "explore-plan-v1";
-export const PLAYER_PROMPT_VERSION = "explore-player-v2";
+const EXPLORE_PLAN_PROMPT_VERSION = "explore-plan-v1";
+const PLAYER_PROMPT_VERSION = "explore-player-v2";
 
 const EXPLORE_PLAN_INSTRUCTIONS = `${PLAN_INSTRUCTIONS}
 
@@ -260,7 +260,7 @@ async function fillPlayer(ctx: StepContext, player: PlayerRow, deps: StepDeps): 
  * Players already filled (by an earlier run) are skipped, and one that was
  * looked up but not found is never looked up again.
  */
-export function fillStep(deps: StepDeps): ResearchStep {
+function fillStep(deps: StepDeps): ResearchStep {
   return {
     name: "fill",
     // A search, two page reads, a model call, and rate-limit waits.
@@ -286,7 +286,7 @@ export function fillStep(deps: StepDeps): ResearchStep {
 }
 
 /** Explore's steps, in order. */
-export function exploreSteps(deps: DiscoverDeps = {}): ResearchStep[] {
+function exploreSteps(deps: DiscoverDeps = {}): ResearchStep[] {
   return [
     searchStep(deps),
     triageStep(deps, "explore"),

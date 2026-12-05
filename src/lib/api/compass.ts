@@ -13,7 +13,7 @@ import type {
   settingsInput,
 } from "./schemas/compass";
 
-export type CompassMilestone = {
+type CompassMilestone = {
   id: string;
   title: string;
   dueOn: IsoDay | null;
@@ -49,7 +49,7 @@ export type CompassHabit = {
 /** `auto` marks a day ticked by linked reading rather than by hand. */
 export type CompassLog = { habitId: string; day: IsoDay; value: number; auto?: true };
 
-export type ContributionUnit = "pages" | "percent" | "minutes" | "articles";
+type ContributionUnit = "pages" | "percent" | "minutes" | "articles";
 
 /** What a linked book or article added to a habit on one day. */
 export type CompassContribution = {
@@ -120,8 +120,8 @@ export type CompassSnapshot = {
 export type GoalInput = z.input<typeof goalInput>;
 export type HabitInput = z.input<typeof habitInput>;
 export type HabitPatch = z.input<typeof habitPatch>;
-export type LogInput = z.input<typeof logInput>;
-export type SettingsInput = z.input<typeof settingsInput>;
+type LogInput = z.input<typeof logInput>;
+type SettingsInput = z.input<typeof settingsInput>;
 export type ReviewInput = z.input<typeof reviewInput>;
 export type RetroInput = z.input<typeof retroInput>;
 

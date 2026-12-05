@@ -34,7 +34,7 @@ export function amount(value: number, unit: string | null): string {
 }
 
 /** Step size for the − / + buttons, scaled to the target. */
-export function stepFor(habit: CompassHabit): number {
+function stepFor(habit: CompassHabit): number {
   const t = habit.target ?? 1;
   if (t >= 5000) return 1000;
   if (t >= 500) return 100;
@@ -123,7 +123,7 @@ export function Passes({ left, total }: { left: number; total: number }) {
   );
 }
 
-export function StreakBadge({ view }: { view: HabitView }) {
+function StreakBadge({ view }: { view: HabitView }) {
   const n = view.streak.current;
   if (n < 2) return null;
   return (

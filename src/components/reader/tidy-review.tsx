@@ -121,7 +121,7 @@ type Pane = "before" | "after";
  * Compare the Original copy with the cleaned one. The clean-up is already
  * saved: keeping it just closes; restoring puts the original back.
  */
-export function TidyReview({
+function TidyReview({
   item,
   originalHtml,
   cleanedHtml,

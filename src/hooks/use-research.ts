@@ -3,7 +3,7 @@ import { researchApi } from "@/lib/api/research.ts";
 import { queryKeys } from "@/lib/query-client.ts";
 
 /** Run states in which a run is still working (poll while in one). */
-export const ACTIVE_RUN = new Set(["drafting", "queued", "running"]);
+const ACTIVE_RUN = new Set(["drafting", "queued", "running"]);
 
 /** Whether Research is on for this server, and the caller's balance. */
 export function useResearchStatus() {

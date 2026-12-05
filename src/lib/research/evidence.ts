@@ -10,7 +10,7 @@ import { chunkMarkdown } from "./sources.ts";
  */
 
 /** Characters per page chunk; a comment or review usually fits whole. */
-export const CHUNK_CHARS = 3_000;
+const CHUNK_CHARS = 3_000;
 /** Most chunks of one page sent to extraction _(start value)_. */
 export const MAX_CHUNKS_PER_PAGE = 5;
 

@@ -54,9 +54,9 @@ import {
  * scored ideas.
  */
 
-export const PLAN_PROMPT_VERSION = "discover-plan-v2";
-export const TRIAGE_PROMPT_VERSION = "discover-triage-v1";
-export const EXPLORE_TRIAGE_PROMPT_VERSION = "explore-triage-v1";
+const PLAN_PROMPT_VERSION = "discover-plan-v2";
+const TRIAGE_PROMPT_VERSION = "discover-triage-v1";
+const EXPLORE_TRIAGE_PROMPT_VERSION = "explore-triage-v1";
 
 /** Results per triage call, and the characters they may take. */
 const TRIAGE_BATCH = { maxItems: 40, maxChars: 24_000 };

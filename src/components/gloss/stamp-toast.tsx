@@ -8,7 +8,7 @@ const MESSAGES = {
   welcome: "Welcome in,",
 } as const;
 
-export type StampKind = keyof typeof MESSAGES;
+type StampKind = keyof typeof MESSAGES;
 
 /** A toast led by a freshly pressed persimmon tick, for "done" moments. */
 export function stampToast(kind: StampKind, detail?: string) {

@@ -12,7 +12,7 @@ import { researchModelCache } from "./schema.ts";
 type Db = NodePgDatabase<any>;
 
 /** How long a cached answer is kept. */
-export const MODEL_CACHE_DAYS = 30;
+const MODEL_CACHE_DAYS = 30;
 
 export async function cachedAnswer(db: Db, key: string): Promise<unknown | null> {
   const [row] = await db

@@ -35,8 +35,8 @@ import type { ResearchStep, StepContext } from "./runs";
  * the run is stopping, so what was gathered is always scored.
  */
 
-export const MATCH_PROMPT_VERSION = "discover-match-v2";
-export const NAME_PROMPT_VERSION = "discover-name-v1";
+const MATCH_PROMPT_VERSION = "discover-match-v2";
+const NAME_PROMPT_VERSION = "discover-name-v1";
 
 /** Quotes per matching call; live and dismissed ideas a matcher sees _(start values)_. */
 /** Quotes per matching call; 40 ran past the output cap with no usable answer (run 77cd5966). */
@@ -46,7 +46,7 @@ const MAX_DISMISSED_IDEAS = 100;
 /** New ideas the naming pass renames in its one call. */
 const MAX_NAMED = 40;
 
-export type MatchInput = {
+type MatchInput = {
   seed: string;
   quotes: Array<LabelledQuote & { quote: string }>;
   live: Array<LabelledIdea & { summary: string }>;
@@ -57,7 +57,7 @@ export type MatchInput = {
  * Anything that can say which idea each quote supports. The model does it
  * today; an embedding matcher can replace it without touching the steps.
  */
-export type Matcher = (ctx: StepContext, input: MatchInput) => Promise<MatchAnswer[]>;
+type Matcher = (ctx: StepContext, input: MatchInput) => Promise<MatchAnswer[]>;
 
 export type IdeaDeps = { generate?: Generate; matcher?: Matcher };
 
@@ -86,7 +86,7 @@ Keep ideas narrow. A quote about a more specific problem than an existing idea (
 Quotes about the same new problem get exactly the same new title. Answer for every quote.`;
 
 /** The model matcher: one worker call per batch, with quotes and ideas as untrusted text. */
-export function modelMatcher(generate?: Generate): Matcher {
+function modelMatcher(generate?: Generate): Matcher {
   return async (ctx, input) => {
     const ideas = input.live.map((i) => `${i.label}: ${i.title} — ${i.summary}`).join("\n");
     const dismissed = input.dismissed.map((i) => `${i.label}: ${i.title}`).join("\n");
@@ -124,7 +124,7 @@ export function modelMatcher(generate?: Generate): Matcher {
  * the model cache, its new titles now match the ideas it created, and quotes
  * already attached stay put, so nothing is duplicated.
  */
-export function matchStep(deps: IdeaDeps): ResearchStep {
+function matchStep(deps: IdeaDeps): ResearchStep {
   const matcher = deps.matcher ?? modelMatcher(deps.generate);
   return {
     name: "match",
@@ -184,7 +184,7 @@ For each idea give a title that states the problem plainly (under 10 words, no p
  * few of their quotes. Ideas the user renamed are never touched. Skipped
  * when the run is stopping; the matcher's names stand.
  */
-export function nameStep(deps: IdeaDeps): ResearchStep {
+function nameStep(deps: IdeaDeps): ResearchStep {
   return {
     name: "name",
     async work(ctx) {
@@ -228,7 +228,7 @@ export function nameStep(deps: IdeaDeps): ResearchStep {
  * `score` (final): recompute every idea the run created or added to, from
  * all of its evidence, and record what this run added. Plain code, no model.
  */
-export function scoreStep(): ResearchStep {
+function scoreStep(): ResearchStep {
   return {
     name: "score",
     final: true,

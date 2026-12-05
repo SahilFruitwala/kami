@@ -10,7 +10,7 @@
 import { PageReadError, parseRetryAfter } from "./page-read-error.ts";
 import { SCRAPE_CREDIT_COST, searchCreditCost } from "./research/estimate.ts";
 
-export const FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape";
+const FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape";
 /** Reuse a Firecrawl-cached copy of the page up to this old (2 days). */
 export const DEFAULT_MAX_AGE_MS = 172_800_000;
 /** Firecrawl scrapes can take a while (JS rendering). */
@@ -85,14 +85,14 @@ async function firecrawlPost(url: string, body: unknown, timeoutMs = TIMEOUT_MS)
 
 // ---------- Web search + page reading (trip agent research) ----------
 
-export const FIRECRAWL_SEARCH_URL = "https://api.firecrawl.dev/v2/search";
+const FIRECRAWL_SEARCH_URL = "https://api.firecrawl.dev/v2/search";
 /** Research calls run inside a chat turn, so they get a shorter leash. */
 const RESEARCH_TIMEOUT_MS = 45_000;
 export const MAX_SEARCH_RESULTS = 8;
 /** Page text handed to a model is capped so one page can't flood its context. */
 export const MAX_PAGE_CHARS = 12_000;
 
-export type SearchResult = { title: string; url: string; description: string };
+type SearchResult = { title: string; url: string; description: string };
 
 export function buildSearchBody(query: string, limit = 5) {
   return {
@@ -182,7 +182,7 @@ export async function readPage(url: string): Promise<{ markdown: string; truncat
   );
 }
 
-export type PageMetadata = {
+type PageMetadata = {
   title?: string;
   imageUrl?: string;
   description?: string;
@@ -190,7 +190,7 @@ export type PageMetadata = {
 };
 
 /** Pull title / image / description out of a scrape response's `metadata`. */
-export function parseMetadataResponse(payload: unknown): PageMetadata {
+function parseMetadataResponse(payload: unknown): PageMetadata {
   const data = (payload as { data?: { metadata?: Record<string, unknown> } } | null)?.data;
   const m = data?.metadata ?? {};
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -216,7 +216,7 @@ export async function readPageMetadata(url: string): Promise<PageMetadata> {
 // ---------- Research search + page reads (metered) ----------
 
 /** Research asks for more results per query than the trip agent; Firecrawl bills per 10. */
-export const RESEARCH_MAX_SEARCH_RESULTS = 20;
+const RESEARCH_MAX_SEARCH_RESULTS = 20;
 /** Research reads run in the background, so they get the full scrape timeout. */
 const RESEARCH_SCRAPE_TIMEOUT_MS = 60_000;
 
@@ -237,7 +237,7 @@ export function parseCreditsUsed(payload: unknown): number | null {
 }
 
 /** `tbs` for "results from the last `months` months" (Google's custom date range). */
-export function sinceMonthsTbs(months: number, now: Date): string {
+function sinceMonthsTbs(months: number, now: Date): string {
   const from = new Date(now);
   from.setUTCMonth(from.getUTCMonth() - Math.max(1, Math.floor(months)));
   const day = `${from.getUTCMonth() + 1}/${from.getUTCDate()}/${from.getUTCFullYear()}`;
@@ -259,7 +259,7 @@ export function buildResearchSearchBody(
   };
 }
 
-export type ResearchSearch = { results: SearchResult[]; credits: number };
+type ResearchSearch = { results: SearchResult[]; credits: number };
 
 /** Search the web for a research run, with what it cost. */
 export async function researchSearch(

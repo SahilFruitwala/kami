@@ -9,7 +9,6 @@ import {
   vhsLook,
   type MediaShelfKind,
 } from "@/lib/gloss/palette.ts";
-import { Endpaper } from "@/components/gloss/book.tsx";
 import { statusLabels, statusText } from "@/lib/shelf-labels.ts";
 import type { ShelfCard } from "@/lib/shelves.ts";
 import { cn } from "@/lib/utils.ts";
@@ -51,61 +50,7 @@ function WatchedSticker({ size = 18 }: { size?: number }) {
   );
 }
 
-/* ——— VHS ——— */
-
-export function VhsSpine({ item }: { item: ShelfCard }) {
-  const look = vhsLook(item.id, item.title);
-  const style = {
-    width: look.width,
-    height: look.height,
-    "--sleeve": look.sleeve,
-    "--sleeve-ink": look.ink,
-    "--band": look.band,
-  } as CSSProperties;
-  return (
-    <span
-      className={cn("g-vhs-spine", item.status === "abandoned" && "opacity-60 saturate-50")}
-      style={style}
-      aria-hidden="true"
-    >
-      <span className="font-sans text-[8px] font-bold tabular-nums opacity-80">
-        {item.year ?? ""}
-      </span>
-      <span className="g-vhs-band" />
-      {look.sticker ? (
-        <span
-          className="g-sticker"
-          style={{
-            position: "relative",
-            flexShrink: 0,
-            marginTop: 4,
-            width: look.width - 12,
-            height: look.width - 12,
-            background: look.stickerColor,
-            color: "#1b1712",
-            fontSize: 4.5,
-            padding: 2,
-            transform: `rotate(${(item.title.length % 5) * 7 - 14}deg)`,
-          }}
-        >
-          {look.sticker}
-        </span>
-      ) : null}
-      <span className="g-vhs-title min-h-0 flex-1 py-2" style={{ fontSize: look.titleSize }}>
-        {item.title}
-      </span>
-      <span className="g-vhs-band !h-1.5" />
-      <span className="g-vhs-logo mt-1.5">VHS</span>
-      {item.status === "done" ? (
-        <span className="absolute top-[30px] right-1">
-          <WatchedSticker size={14} />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-export function VhsSpineFace({ item }: { item: ShelfCard }) {
+function VhsSpineFace({ item }: { item: ShelfCard }) {
   const look = vhsLook(item.id, item.title);
   return (
     <span
@@ -123,7 +68,7 @@ export function VhsSpineFace({ item }: { item: ShelfCard }) {
   );
 }
 
-export function VhsSleeve({ item }: { item: ShelfCard }) {
+function VhsSleeve({ item }: { item: ShelfCard }) {
   const look = vhsLook(item.id, item.title);
   return (
     <div
@@ -156,111 +101,7 @@ export function VhsSleeve({ item }: { item: ShelfCard }) {
   );
 }
 
-/** Inside of the clamshell: the cassette, with a hand-written label. */
-export function VhsInside({ item, spinning }: { item: ShelfCard; spinning: boolean }) {
-  // Tape on each reel tells you how far through it you are.
-  const progress = item.status === "done" ? 1 : item.status === "in_progress" ? 0.5 : 0;
-  const look = vhsLook(item.id, item.title);
-  return (
-    <div className="g-clam">
-      {/* The sleeve art, seen through the clamshell's clear front. */}
-      <InsideArt item={item} bg={look.sleeve} ink={look.ink} />
-      <div className="g-cassette g-cassette--flat">
-        <div className="g-cassette-label">{item.title}</div>
-        <div className="g-cassette-window">
-          <span
-            className={cn("g-reel", spinning && "g-reel--spin")}
-            style={{ "--tape": `${2 + (1 - progress) * 9}px` } as CSSProperties}
-          />
-          <span
-            className={cn("g-reel", spinning && "g-reel--spin")}
-            style={{ "--tape": `${2 + progress * 9}px` } as CSSProperties}
-          />
-        </div>
-        <span className="absolute bottom-[5%] left-[6%] font-sans text-[9px] font-black tracking-wider text-white/40">
-          VHS
-        </span>
-        <span className="absolute right-[6%] bottom-[5%] font-sans text-[9px] font-bold text-white/30">
-          T-120
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** Poster filling the inside of a case, under a sheet of clear plastic. */
-function InsideArt({ item, bg, ink }: { item: ShelfCard; bg: string; ink: string }) {
-  return (
-    <div className="g-inside-art" style={{ background: bg, color: ink }}>
-      <div className="absolute inset-0 flex flex-col justify-start p-[8%]">
-        <p className="font-sans text-[26px] leading-[0.95] font-extrabold uppercase">
-          {item.title}
-        </p>
-        {item.year ? (
-          <p className="mt-2 font-sans text-sm font-semibold opacity-70">{item.year}</p>
-        ) : null}
-      </div>
-      <Poster src={item.imageUrl} />
-    </div>
-  );
-}
-
-/* ——— DVD ——— */
-
-export function DvdSpine({ item }: { item: ShelfCard }) {
-  const look = dvdLook(item.id, item.title, item.totalEpisodes);
-  const pct =
-    item.totalEpisodes && item.totalEpisodes > 0
-      ? Math.min(1, (item.episodesWatched ?? 0) / item.totalEpisodes)
-      : item.status === "done"
-        ? 1
-        : 0;
-  const style = {
-    width: look.width,
-    height: look.height,
-    "--case": look.case,
-    "--case-ink": look.ink,
-  } as CSSProperties;
-  return (
-    <span
-      className={cn("g-dvd-spine", item.status === "abandoned" && "opacity-60 saturate-50")}
-      style={style}
-      aria-hidden="true"
-    >
-      <span className="g-dvd-logo">DVD</span>
-      <span className="g-dvd-title min-h-0 flex-1 py-2" style={{ fontSize: look.titleSize }}>
-        {item.title}
-      </span>
-      {look.discs > 1 ? (
-        <span className="mb-1 flex gap-[3px]">
-          {Array.from({ length: look.discs }).map((_, i) => (
-            <span
-              key={i}
-              className="block size-[5px] rounded-full"
-              style={{
-                background: i < Math.round(pct * look.discs) ? "#E8C66A" : "rgba(255,255,255,0.25)",
-              }}
-            />
-          ))}
-        </span>
-      ) : null}
-      {/* Episode progress runs up the spine like a fill line. */}
-      {pct > 0 && pct < 1 ? (
-        <span
-          className="absolute bottom-0 left-0 w-[2px] bg-[#E8C66A]"
-          style={{ height: `${pct * 100}%` }}
-        />
-      ) : null}
-      {item.status === "done" ? (
-        <span className="mb-0.5">
-          <WatchedSticker size={Math.min(14, look.width - 6)} />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-export function DvdSpineFace({ item }: { item: ShelfCard }) {
+function DvdSpineFace({ item }: { item: ShelfCard }) {
   const look = dvdLook(item.id, item.title, item.totalEpisodes);
   return (
     <span
@@ -275,7 +116,7 @@ export function DvdSpineFace({ item }: { item: ShelfCard }) {
   );
 }
 
-export function DvdCase({ item }: { item: ShelfCard }) {
+function DvdCase({ item }: { item: ShelfCard }) {
   const look = dvdLook(item.id, item.title, item.totalEpisodes);
   return (
     // Container on a wrapper: the case's own padding is in cqw, which can't
@@ -307,73 +148,7 @@ export function DvdCase({ item }: { item: ShelfCard }) {
   );
 }
 
-/** Inside the keepcase: the disc on its hub, printed with the poster. */
-export function DvdInside({ item, spinning }: { item: ShelfCard; spinning: boolean }) {
-  const look = dvdLook(item.id, item.title, item.totalEpisodes);
-  return (
-    <div className="g-tray" style={{ "--case": look.case } as CSSProperties}>
-      {/* Cover insert seen through the clear sleeve, disc resting on the hub. */}
-      <InsideArt item={item} bg="#15161a" ink="#f2f2f2" />
-      <div className={cn("g-disc g-disc--tucked", spinning && "g-disc--spin")}>
-        <div className="g-disc-label" style={{ "--case": look.case } as CSSProperties}>
-          <Poster src={item.imageUrl} />
-        </div>
-      </div>
-      <span className="g-disc-caption">
-        {look.discs > 1 ? `Disc 1 of ${look.discs}` : "Disc 1"}
-      </span>
-    </div>
-  );
-}
-
-/* ——— Books on the shelf ——— */
-
-export function ShelfBookSpine({ item }: { item: ShelfCard }) {
-  const look = shelfBookLook(item);
-  const pct = Math.min(100, Math.max(0, item.progressPercent ?? 0));
-  return (
-    <span
-      className={cn("g-book-spine", item.status === "abandoned" && "opacity-60 saturate-50")}
-      style={
-        {
-          width: look.width,
-          height: look.height,
-          "--spine": look.color,
-          "--spine-ink": look.ink,
-          "--spine-dark": look.fam.dark,
-        } as CSSProperties
-      }
-      aria-hidden="true"
-    >
-      <span className="flex h-full w-full flex-col items-center justify-between pt-[22px] pb-[22px]">
-        <span className="h-3" />
-        <span
-          className={cn(
-            "g-spine-title min-h-0 max-h-[68%] shrink px-0.5",
-            look.italic ? "font-display text-[14px] italic" : "font-display text-[13.5px]",
-          )}
-        >
-          {item.title}
-        </span>
-        {item.status === "done" ? (
-          <WatchedSticker size={Math.min(14, look.width - 6)} />
-        ) : (
-          <span className="font-sans text-[8px] font-semibold tracking-[0.12em] uppercase opacity-60">
-            {(item.subtitle ?? "").split(/\s+/).pop()?.slice(0, 7)}
-          </span>
-        )}
-      </span>
-      {item.status === "in_progress" && pct > 0 && pct < 100 ? (
-        <span
-          className="absolute bottom-0 left-0 w-[2px] bg-[#E8C66A]"
-          style={{ height: `${pct}%` }}
-        />
-      ) : null}
-    </span>
-  );
-}
-
-export function ShelfBookSpineFace({ item }: { item: ShelfCard }) {
+function ShelfBookSpineFace({ item }: { item: ShelfCard }) {
   const look = shelfBookLook(item);
   return (
     <span
@@ -387,7 +162,7 @@ export function ShelfBookSpineFace({ item }: { item: ShelfCard }) {
   );
 }
 
-export function ShelfBookCover({ item }: { item: ShelfCard }) {
+function ShelfBookCover({ item }: { item: ShelfCard }) {
   const look = shelfBookLook(item);
   return (
     <div className="g-cover" style={familyVars(look.fam) as CSSProperties}>
@@ -415,55 +190,7 @@ export function ShelfBookCover({ item }: { item: ShelfCard }) {
   );
 }
 
-export function ShelfBookInside({ item, number }: { item: ShelfCard; number: number }) {
-  return (
-    <Endpaper
-      topic={shelfBookLook(item).topic}
-      number={number}
-      shelvedAt={item.createdAt}
-      owner="Your copy"
-    />
-  );
-}
-
-/* ——— Wishlist: wrapped gift boxes ——— */
-
-export function GiftSpine({ item }: { item: ShelfCard }) {
-  const look = giftLook(item.id, item.title);
-  return (
-    <span
-      className={cn("g-book-spine", item.status === "done" && "opacity-70")}
-      style={
-        {
-          width: look.width,
-          height: look.height,
-          "--spine": look.paper,
-          "--spine-ink": look.ink,
-          "--spine-dark": look.paper,
-        } as CSSProperties
-      }
-      aria-hidden="true"
-    >
-      <span className="absolute inset-x-0 top-[18px] h-[7px]" style={{ background: look.ribbon }} />
-      <span
-        className="absolute inset-x-0 bottom-[18px] h-[7px]"
-        style={{ background: look.ribbon }}
-      />
-      <span className="flex h-full w-full flex-col items-center justify-center py-[34px]">
-        <span className="g-spine-title max-h-full px-0.5 font-display text-[13px]">
-          {item.title}
-        </span>
-      </span>
-      {item.status === "done" ? (
-        <span className="absolute top-[30px] right-1">
-          <WatchedSticker size={14} />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-export function GiftSpineFace({ item }: { item: ShelfCard }) {
+function GiftSpineFace({ item }: { item: ShelfCard }) {
   const look = giftLook(item.id, item.title);
   return (
     <span
@@ -479,7 +206,7 @@ export function GiftSpineFace({ item }: { item: ShelfCard }) {
   );
 }
 
-export function GiftBox({ item }: { item: ShelfCard }) {
+function GiftBox({ item }: { item: ShelfCard }) {
   const look = giftLook(item.id, item.title);
   return (
     <div className="size-full" style={{ containerType: "inline-size" }}>
@@ -522,37 +249,6 @@ export function GiftBox({ item }: { item: ShelfCard }) {
   );
 }
 
-/** Inside the box: a gift tag with the price and where to get it. */
-export function GiftInside({ item }: { item: ShelfCard }) {
-  const look = giftLook(item.id, item.title);
-  const date = new Date(item.createdAt).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  return (
-    <div className="g-endpaper" style={{ background: look.paper, color: look.ink }}>
-      <div className="g-plate" style={{ color: "#1b1712" }}>
-        <p className="g-caps text-[11px] tracking-[0.32em]">A wish</p>
-        <p className="mt-3 font-display text-xl italic">{item.title}</p>
-        {item.subtitle ? (
-          <p className="mt-2 font-sans text-sm font-semibold tabular-nums">{item.subtitle}</p>
-        ) : null}
-        <p className="mt-2 font-sans text-[11px] text-[#7a7365]">wished {date}</p>
-      </div>
-    </div>
-  );
-}
-
-/* ——— Per-kind dispatch ——— */
-
-export function MediaSpine({ kind, item }: { kind: MediaKind; item: ShelfCard }) {
-  if (kind === "vhs") return <VhsSpine item={item} />;
-  if (kind === "dvd") return <DvdSpine item={item} />;
-  if (kind === "book") return <ShelfBookSpine item={item} />;
-  return <GiftSpine item={item} />;
-}
-
 export function MediaSpineFace({ kind, item }: { kind: MediaKind; item: ShelfCard }) {
   if (kind === "vhs") return <VhsSpineFace item={item} />;
   if (kind === "dvd") return <DvdSpineFace item={item} />;
@@ -565,23 +261,6 @@ export function MediaCover({ kind, item }: { kind: MediaKind; item: ShelfCard })
   if (kind === "dvd") return <DvdCase item={item} />;
   if (kind === "book") return <ShelfBookCover item={item} />;
   return <GiftBox item={item} />;
-}
-
-export function MediaInside({
-  kind,
-  item,
-  spinning,
-  number,
-}: {
-  kind: MediaKind;
-  item: ShelfCard;
-  spinning: boolean;
-  number: number;
-}) {
-  if (kind === "vhs") return <VhsInside item={item} spinning={spinning} />;
-  if (kind === "dvd") return <DvdInside item={item} spinning={spinning} />;
-  if (kind === "book") return <ShelfBookInside item={item} number={number} />;
-  return <GiftInside item={item} />;
 }
 
 /* ——— Right page ——— */

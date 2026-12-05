@@ -6,7 +6,7 @@
  * free of SDK / framework imports so it can be unit-tested (scripts/ai.test.mjs).
  */
 
-export const MODEL_PROVIDERS = ["google", "openrouter"] as const;
+const MODEL_PROVIDERS = ["google", "openrouter"] as const;
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
 
 /** DeepSeek through OpenRouter. Add more entries via `AI_MODELS` for a fallback chain. */
@@ -38,7 +38,7 @@ export function openrouterIgnoredProviders(model: string): string[] {
 }
 
 /** Parse one `provider:model` id; null when the provider is unknown or the model is blank. */
-export function parseModelId(raw: string): AiModel | null {
+function parseModelId(raw: string): AiModel | null {
   const value = raw.trim();
   const colon = value.indexOf(":");
   if (colon <= 0) return null;

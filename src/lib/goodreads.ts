@@ -4,7 +4,7 @@
  * into book shelf rows. Pure — shared by the settings UI and tests.
  */
 
-export type GoodreadsStatus = "to_try" | "in_progress" | "done" | "abandoned";
+type GoodreadsStatus = "to_try" | "in_progress" | "done" | "abandoned";
 
 export type GoodreadsBook = {
   title: string;
@@ -124,7 +124,7 @@ export function parseBookCsv(text: string): { source: BookCsvSource; books: Good
 }
 
 /** Parse a StoryGraph export CSV. Throws when the header doesn't look like one. */
-export function parseStoryGraphCsv(text: string): GoodreadsBook[] {
+function parseStoryGraphCsv(text: string): GoodreadsBook[] {
   const [header, ...rows] = parseCsv(text);
   if (!header) throw new Error("That file is empty.");
   const col = new Map(header.map((name, i) => [name.trim().toLowerCase(), i]));

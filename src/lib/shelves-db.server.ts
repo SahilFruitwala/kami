@@ -100,7 +100,7 @@ export async function getOrCreateDefaultList(userId: string, type: ItemType): Pr
 
 export type AppDb = Awaited<ReturnType<typeof getDb>>;
 /** A database handle or an open transaction on it. */
-export type DbOrTx = AppDb | Parameters<Parameters<AppDb["transaction"]>[0]>[0];
+type DbOrTx = AppDb | Parameters<Parameters<AppDb["transaction"]>[0]>[0];
 
 export async function syncGenres(
   db: DbOrTx,

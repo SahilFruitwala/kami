@@ -62,7 +62,7 @@ export const topicNameInput = z.object({ name: z.string().trim().min(1).max(TOPI
 
 const time = (d: Date | null) => (d ? d.getTime() : null);
 
-export function topicView(t: TopicRow): ResearchTopic {
+function topicView(t: TopicRow): ResearchTopic {
   return {
     id: t.id,
     name: t.name,
@@ -71,7 +71,7 @@ export function topicView(t: TopicRow): ResearchTopic {
   };
 }
 
-export function runSummary(r: RunRow): RunSummary {
+function runSummary(r: RunRow): RunSummary {
   return {
     id: r.id,
     topicId: r.topicId,

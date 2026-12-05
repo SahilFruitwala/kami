@@ -27,7 +27,7 @@ import { RunStepError, type ResearchStep, type StepContext } from "./runs";
  * aren't on the page are dropped and counted, never stored.
  */
 
-export const EXTRACT_PROMPT_VERSION = "discover-extract-v2";
+const EXTRACT_PROMPT_VERSION = "discover-extract-v2";
 
 /** Chunks per extraction call, and the characters they may take. */
 const EXTRACT_BATCH = { maxItems: 12, maxChars: 24_000 };
@@ -134,7 +134,7 @@ For each quote give:
 - date: the date shown with the quote, if any, as YYYY-MM-DD`;
 
 /** Explore reads for the products people name, not their problems. */
-export const EXPLORE_EXTRACT_PROMPT_VERSION = "explore-extract-v1";
+const EXPLORE_EXTRACT_PROMPT_VERSION = "explore-extract-v1";
 
 const EXPLORE_EXTRACT_INSTRUCTIONS = `You pull out which products and companies already exist in a space, as exact quotes. Each part of a page is in a <document source="S1"> block; several blocks can come from the same page.
 

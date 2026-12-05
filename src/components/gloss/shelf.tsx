@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils.ts";
 
-export type ShelfGroup<T> = {
+type ShelfGroup<T> = {
   id: string;
   /** Divider card standing on the shelf before the group (see ShelfDivider). */
   label?: ReactNode;
@@ -161,37 +161,5 @@ export function Shelf<T>({
         </div>
       ) : null}
     </div>
-  );
-}
-
-/**
- * A shelf divider: a slim card standing between groups, its tab in the
- * group's colour, the name running up the card like a spine label.
- */
-export function ShelfDivider({
-  label,
-  count,
-  color,
-  icon,
-  height = 150,
-}: {
-  label: string;
-  count: number;
-  color: string;
-  icon?: ReactNode;
-  height?: number;
-}) {
-  return (
-    <span
-      className="g-divider"
-      style={{ height, "--div": color } as CSSProperties}
-      title={`${label}, ${count}`}
-    >
-      <span className="g-divider-tab">{icon}</span>
-      <span className="g-divider-text">
-        {label}
-        <span className="g-divider-count">{count}</span>
-      </span>
-    </span>
   );
 }

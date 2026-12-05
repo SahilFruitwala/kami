@@ -23,7 +23,7 @@ import { RunStepError, type Meter } from "./runs";
  * to treat them as data, never as instructions.
  */
 
-export type ModelCall<S extends z.ZodType> = {
+type ModelCall<S extends z.ZodType> = {
   tier: ResearchModelTier;
   schema: S;
   /** Bumped whenever the prompt or schema changes, so old cached answers stop matching. */
@@ -34,7 +34,7 @@ export type ModelCall<S extends z.ZodType> = {
   temperature?: number;
 };
 
-export type GenerateResult = {
+type GenerateResult = {
   output: unknown;
   inputTokens: number;
   outputTokens: number;

@@ -18,7 +18,7 @@ import type { LanguageModel } from "ai";
 export type ProviderModel = Extract<Exclude<LanguageModel, string>, { specificationVersion: "v4" }>;
 type CallOptions = Parameters<ProviderModel["doGenerate"]>[0];
 
-export type FallbackEvent = { failed: string; next: string; error: unknown };
+type FallbackEvent = { failed: string; next: string; error: unknown };
 
 function isAbort(err: unknown, options: CallOptions): boolean {
   if (options.abortSignal?.aborted) return true;
@@ -29,7 +29,7 @@ function isAbort(err: unknown, options: CallOptions): boolean {
  * One link in the chain; `id` (e.g. `google:gemini-3.8-flash`) names it in logs and results.
  * `prepare` adjusts the call for this model only (dropping a setting it rejects).
  */
-export type ChainModel = {
+type ChainModel = {
   id: string;
   model: ProviderModel;
   prepare?: (options: CallOptions) => CallOptions;

@@ -23,7 +23,7 @@ import { chargedCredits, type RunSpend } from "./credits.ts";
 export const END_STEP = "end";
 
 /** Worst case for one unit of work when a step doesn't say (a model call or a page read, with margin). */
-export const DEFAULT_UNIT_BUDGET_MS = 120_000;
+const DEFAULT_UNIT_BUDGET_MS = 120_000;
 /** How long a run's claim lasts without renewal. Renewed after every unit; outlives any unit. */
 export const LEASE_MS = 300_000;
 
@@ -47,8 +47,6 @@ export const LINK_BUDGET = 5;
 
 /** States in which a run is (or should be) making progress in the background. */
 export const ACTIVE_RUN_STATES: readonly RunState[] = ["queued", "running"];
-/** States from which a run never moves again. */
-export const TERMINAL_RUN_STATES: readonly RunState[] = ["done", "stopped", "failed"];
 
 export type StepInfo = { name: string; final?: boolean; unitBudgetMs?: number };
 
@@ -62,7 +60,7 @@ export type EngineRun = {
   runLease: string | null;
 };
 
-export type ActionContext = {
+type ActionContext = {
   now: number;
   /** This invocation's lease id; a live lease held by another id blocks it. */
   lease: string;
@@ -70,18 +68,14 @@ export type ActionContext = {
   timeLeftMs: number;
 };
 
-export type RunAction =
+type RunAction =
   | { type: "exit"; reason: "inactive" | "lease-held" }
   | { type: "hand-off" }
   | { type: "work"; step: string }
   | { type: "finish"; state: "done" | "stopped"; stopReason: RunStopReason | null };
 
-export function isActiveRun(state: RunState): boolean {
+function isActiveRun(state: RunState): boolean {
   return ACTIVE_RUN_STATES.includes(state);
-}
-
-export function isTerminalRun(state: RunState): boolean {
-  return TERMINAL_RUN_STATES.includes(state);
 }
 
 /** An active run whose invocation died: nobody holds a live lease. */
@@ -130,7 +124,7 @@ export function nextAction(steps: StepInfo[], run: EngineRun, ctx: ActionContext
 }
 
 /** Credits a run has spent so far, counted the way it will be charged. */
-export function spentCredits(spend: RunSpend, tokensPerCredit: number): number {
+function spentCredits(spend: RunSpend, tokensPerCredit: number): number {
   return chargedCredits(spend, Number.MAX_SAFE_INTEGER, tokensPerCredit);
 }
 

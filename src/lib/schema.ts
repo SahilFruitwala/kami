@@ -92,22 +92,20 @@ export const articles = pgTable(
 );
 
 export type User = typeof user.$inferSelect;
-export type FolderRow = typeof folders.$inferSelect;
-export type ArticleRow = typeof articles.$inferSelect;
 
 // ---------- Shelves (TV / Movies / Books / Places / Restaurants / Wishlist) ----------
 // Postgres port of the SQLite shelf app. Snake_case columns keep the import 1:1.
 
-export const ITEM_TYPES = ["restaurant", "movie", "tv", "book", "place", "wishlist"] as const;
+const ITEM_TYPES = ["restaurant", "movie", "tv", "book", "place", "wishlist"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 export const LIST_TYPES = [...ITEM_TYPES, "mixed", "trip"] as const;
-export type ListType = (typeof LIST_TYPES)[number];
+type ListType = (typeof LIST_TYPES)[number];
 
 export const ITEM_STATUSES = ["to_try", "in_progress", "done", "abandoned"] as const;
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 
-export type ItemMetadata = Record<string, string | undefined>;
+type ItemMetadata = Record<string, string | undefined>;
 
 export const userFeatureFlags = pgTable("user_feature_flags", {
   userId: text("user_id")
@@ -119,7 +117,7 @@ export const userFeatureFlags = pgTable("user_feature_flags", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const rateLimits = pgTable("rate_limits", {
+const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull().default(0),
   windowStart: integer("window_start").notNull(),
@@ -310,7 +308,7 @@ export const ACTIVITY_ACTIONS = [
   "removed",
   "joined",
 ] as const;
-export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
+type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
 export const activity = pgTable(
   "activity",
@@ -330,7 +328,7 @@ export const activity = pgTable(
   (t) => [index("activity_list_idx").on(t.listId)],
 );
 
-export const itemReactions = pgTable(
+const itemReactions = pgTable(
   "item_reactions",
   {
     id: text("id").primaryKey(),
@@ -363,12 +361,6 @@ export const watchedEpisodes = pgTable(
     uniqueIndex("watched_episodes_item_ep_uidx").on(t.itemId, t.season, t.number),
   ],
 );
-
-export type ShelfList = typeof lists.$inferSelect;
-export type ShelfMovie = typeof movies.$inferSelect;
-export type ShelfTvShow = typeof tvShows.$inferSelect;
-export type ShelfBook = typeof books.$inferSelect;
-export type ShelfWishlistItem = typeof wishlistItems.$inferSelect;
 
 // ---------- Trips (planner: details, hotel shortlist, itinerary) ----------
 // Snake_case columns match `migrations/0012_trips.sql`.
@@ -515,7 +507,7 @@ export const articleAi = pgTable(
 );
 
 /** Generated write-ups kept per user: feed entry summaries (0018_ai_notes.sql). Older weekly recaps and digests may remain. */
-export const aiNotes = pgTable(
+const aiNotes = pgTable(
   "ai_notes",
   {
     userId: text("user_id")
@@ -1147,7 +1139,6 @@ export const compassLogContributions = pgTable(
 );
 
 export type CompassGoalRow = typeof compassGoals.$inferSelect;
-export type CompassMilestoneRow = typeof compassMilestones.$inferSelect;
 export type CompassHabitRow = typeof compassHabits.$inferSelect;
 export type CompassScheduleRow = typeof compassHabitSchedules.$inferSelect;
 
@@ -1170,5 +1161,3 @@ export const compassReviews = pgTable(
   },
   (t) => [uniqueIndex("compass_reviews_week_idx").on(t.quarterId, t.weekStart)],
 );
-
-export type CompassQuarterRow = typeof compassQuarters.$inferSelect;

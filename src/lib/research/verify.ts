@@ -13,14 +13,14 @@
  */
 
 /** Share of a quote's words a window of the page must hold to count as close _(start value)_. */
-export const CLOSE_MATCH = 0.9;
+const CLOSE_MATCH = 0.9;
 /** Quotes shorter than this say too little; longer ones aren't one point. */
-export const MIN_QUOTE_CHARS = 20;
-export const MAX_QUOTE_CHARS = 600;
+const MIN_QUOTE_CHARS = 20;
+const MAX_QUOTE_CHARS = 600;
 /** A close match needs at least this many words, or chance overlaps would pass. */
 const MIN_CLOSE_WORDS = 6;
 
-export type VerifiedQuote = { match: "exact" | "close"; quote: string };
+type VerifiedQuote = { match: "exact" | "close"; quote: string };
 
 /** Markdown emphasis and code marks, which change how text looks, not what it says. */
 const EMPHASIS = /[*_`~]+/g;

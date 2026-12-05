@@ -15,7 +15,7 @@ import { PageReadError, parseRetryAfter } from "./page-read-error.ts";
  * Request building and parsing are pure; tested in tests/reddit.test.mjs.
  */
 
-export const REDDIT_USER_AGENT =
+const REDDIT_USER_AGENT =
   "web:kami-research:1.0 (personal research tool; https://github.com/SahilFruitwala/kami)";
 /** About 60 reads a minute, well under Reddit's ~100 for OAuth clients. */
 export const REDDIT_MIN_GAP_MS = 1_000;

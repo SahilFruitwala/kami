@@ -6,7 +6,7 @@
 import type { Slot } from "./trip-days.ts";
 
 /** When a plan without a start time is assumed to begin, and how long it lasts. */
-export const SLOT_DEFAULTS: Record<Slot, { start: number; minutes: number }> = {
+const SLOT_DEFAULTS: Record<Slot, { start: number; minutes: number }> = {
   morning: { start: 9 * 60, minutes: 180 },
   afternoon: { start: 14 * 60, minutes: 180 },
   evening: { start: 19 * 60, minutes: 120 },
@@ -30,7 +30,7 @@ export function formatDuration(minutes: number): string {
 }
 
 /** Planned time (activities) beyond this makes a day "packed". */
-export const BUSY_DAY_MINUTES = 12 * 60;
+const BUSY_DAY_MINUTES = 12 * 60;
 
 type DayItem = {
   id: string;
@@ -55,7 +55,7 @@ export function itemTiming(item: Pick<DayItem, "slot" | "startTime" | "durationM
   };
 }
 
-export type DayWarning = { kind: "busy" | "overlap"; message: string };
+type DayWarning = { kind: "busy" | "overlap"; message: string };
 
 /**
  * Warnings for one day: overlapping start times, and more planned activity
