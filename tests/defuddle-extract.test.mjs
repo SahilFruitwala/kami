@@ -53,3 +53,37 @@ describe("Defuddle extraction", () => {
     );
   });
 });
+
+describe("metadata Defuddle gets wrong", () => {
+  const words =
+    "<p>Some real words that make up a paragraph in the article body for counting.</p>".repeat(6);
+  const capture = (head) =>
+    articleFromCapturedPage({
+      url: "https://ex.example.com/p",
+      title: "",
+      html: `<html><head>${head}</head><body><article><h1>Post</h1>${words}</article></body></html>`,
+    });
+
+  it("does not report the author as the site in a JSON-LD @graph", () => {
+    const article = capture(
+      `<script type="application/ld+json">{"@graph":[{"@type":"WebSite","name":"Site"},{"@type":"BlogPosting","headline":"Graph Head","author":{"@type":"Person","name":"Gee"},"image":"https://ex.example.com/g.png"}]}</script>`,
+    );
+    assert.equal(article.author, "Gee");
+    assert.notEqual(article.siteName, "Gee");
+    assert.equal(article.heroImage, "https://ex.example.com/g.png");
+  });
+
+  it("reads a plain-string JSON-LD author", () => {
+    const article = capture(
+      `<script type="application/ld+json">{"@type":"Article","headline":"H","author":"Plain Name"}</script>`,
+    );
+    assert.equal(article.author, "Plain Name");
+  });
+
+  it("ignores an article:author profile URL", () => {
+    const article = capture(
+      `<meta property="og:title" content="X"><meta property="article:author" content="https://facebook.com/someone">`,
+    );
+    assert.equal(article.author, "");
+  });
+});

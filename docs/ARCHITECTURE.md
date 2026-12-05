@@ -209,7 +209,7 @@ Extraction lives in `src/lib/extract.server.ts`. Public URL checks and redirect 
 
 Site rules run before Readability when a site's markup is known: `src/lib/extract-substack.server.ts` takes Substack's `.body.markup` directly (custom domains included) and strips subscribe widgets / share buttons, unwraps image links, renders footnotes and embeds, and notes paywalled tails. Add new site rules alongside it.
 
-Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags for title, author, date and image. It runs with `useAsync: false`, so it never calls third-party APIs from the server. If it finds fewer than 40 words, Readability gets a fresh copy of the page.
+Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags too. Our own metadata reading (`extractJsonLd`, og/meta tags) still wins for site name and date, and fills gaps: Defuddle misses plain-string JSON-LD authors and images inside `@graph`, and can report the author as the site. The Substack rule stays because Defuddle's Substack handling drops footnotes, the paywall note and custom-domain detection. It runs with `useAsync: false`, so it never calls third-party APIs from the server. If it finds fewer than 40 words, Readability gets a fresh copy of the page.
 
 ### Browser capture handoff
 

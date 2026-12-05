@@ -115,10 +115,12 @@ function readabilityResult(
     "title",
   ]);
   const ogSite = metaContent(document as unknown as Document, ['meta[property="og:site_name"]']);
-  const ogAuthor = metaContent(document as unknown as Document, [
+  // article:author is often a profile URL, not a name.
+  const ogAuthorRaw = metaContent(document as unknown as Document, [
     'meta[name="author"]',
     'meta[property="article:author"]',
   ]);
+  const ogAuthor = /^https?:\/\//i.test(ogAuthorRaw) ? "" : ogAuthorRaw;
   const ogDate = metaContent(document as unknown as Document, [
     'meta[property="article:published_time"]',
     'meta[name="date"]',
@@ -238,7 +240,8 @@ function defuddleArticle(
     canonicalUrl: pageUrl,
     title: (result.title || meta.title || "").trim(),
     author: (result.author || meta.author || "").trim(),
-    siteName: result.site || meta.siteName,
+    // og:site_name first: in a JSON-LD @graph Defuddle can report the author as the site.
+    siteName: meta.siteName || (result.site && result.site !== result.author ? result.site : ""),
     published: meta.published || formatTweetDate(result.published),
     contentHtml: result.content,
     source,
