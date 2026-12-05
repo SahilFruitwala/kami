@@ -1,4 +1,5 @@
 import { Readability } from "@mozilla/readability";
+import { DefuddleClass } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import type { Article, ExtractResult } from "./article-types.ts";
 import { absoluteUrl, assertPublicHttpUrl } from "./safe-url.ts";
@@ -153,6 +154,22 @@ function readabilityResult(
     if (article) return { article, readable: true };
   }
 
+  const fromDefuddle = defuddleArticle(html, pageUrl, source, {
+    title: ld.title || ogTitle,
+    author: ld.author || ogAuthor,
+    siteName: ogSite,
+    published,
+    heroImage,
+  });
+  if (fromDefuddle) return { article: fromDefuddle, readable: true };
+
+  // Defuddle found nothing usable: Readability gets a fresh copy of the page,
+  // since both extractors strip the document they are given.
+  const { document: freshDocument } = parseHTML(html);
+  const freshBase = freshDocument.createElement("base");
+  freshBase.setAttribute("href", pageUrl);
+  freshDocument.head?.appendChild(freshBase);
+
   let parsed: {
     title?: string | null;
     byline?: string | null;
@@ -160,7 +177,7 @@ function readabilityResult(
     excerpt?: string | null;
   } | null = null;
   try {
-    parsed = new Readability(document as never, {
+    parsed = new Readability(freshDocument as never, {
       charThreshold: 80,
     }).parse();
   } catch {
@@ -183,6 +200,51 @@ function readabilityResult(
     heroImage,
   });
   return { article, readable: Boolean(contentHtml) && article !== null };
+}
+
+/**
+ * Defuddle: the main extractor. It keeps footnotes, code and math that
+ * Readability tends to drop, has rules for many sites, and reads schema.org
+ * and meta tags itself. Runs synchronously with `useAsync: false`, so it never
+ * calls third-party APIs. Returns null when it finds too little to be an
+ * article (buildArticle's word floor), leaving the page to Readability.
+ */
+function defuddleArticle(
+  html: string,
+  pageUrl: string,
+  source: Article["source"],
+  meta: {
+    title: string;
+    author: string;
+    siteName: string;
+    published: string | null;
+    heroImage: string | null;
+  },
+): Article | null {
+  const { document } = parseHTML(html);
+  let result: ReturnType<InstanceType<typeof DefuddleClass>["parse"]>;
+  try {
+    result = new DefuddleClass(document as unknown as Document, {
+      url: pageUrl,
+      useAsync: false,
+    }).parse();
+  } catch {
+    return null;
+  }
+  if (!result?.content?.trim()) return null;
+  const image = result.image ? absoluteUrl(result.image, pageUrl) : null;
+  return buildArticle({
+    url: pageUrl,
+    canonicalUrl: pageUrl,
+    title: (result.title || meta.title || "").trim(),
+    author: (result.author || meta.author || "").trim(),
+    siteName: result.site || meta.siteName,
+    published: meta.published || formatTweetDate(result.published),
+    contentHtml: result.content,
+    source,
+    heroImage: meta.heroImage || image,
+    excerpt: result.description || undefined,
+  });
 }
 
 async function extractViaJina(url: string): Promise<Article | null> {
@@ -306,7 +368,8 @@ export function articleFromManualImport(input: {
 
 /**
  * A page captured in the user's browser (bookmarklet / extension): run it
- * through the same extraction as a server fetch — site rules, Readability,
+ * through the same extraction as a server fetch — site rules, Defuddle,
+ * Readability,
  * metadata — and only fall back to sanitizing the raw HTML if that fails.
  */
 export function articleFromCapturedPage(input: {
@@ -331,7 +394,8 @@ export function articleFromCapturedPage(input: {
 }
 
 /**
- * Last-resort extractor for a fetched page that Readability couldn't parse
+ * Last-resort extractor for a fetched page that neither Defuddle nor
+ * Readability could parse
  * (the AI block picker, when configured). Returns null to fall through.
  */
 export type ExtractFallback = (page: {
