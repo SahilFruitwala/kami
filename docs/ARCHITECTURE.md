@@ -234,128 +234,10 @@ A future phone app uses the same endpoints as the web app:
 
 ---
 
-## Trips
-
-`/trips` is a private trip planner: a list of trips, and per trip a board with
-the details (destination, start date, length, travellers, budget, what you
-like), a **hotel shortlist**, and a **day-by-day itinerary**, plus an optional
-**trip agent**: a chat in a drawer that researches with Firecrawl and edits the
-board through the same service a person uses. Every trip also has a **status**
-(planning, booked, done, archived), a plain label set by hand.
-
-| Concern   | Approach                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dates     | A trip stores `start_date` (optional) and `day_count` (1–30); the end date is derived, so the two can't disagree. Date math is UTC on `YYYY-MM-DD` strings (`src/lib/trip-days.ts`, tested).                                                                                                                                                                                                                                                                                                                        |
-| Itinerary | Items carry a 0-based `day_index` and a `slot` (`morning` → `night`), ordered by day, slot, then `sort`. Moving an item to another day or slot puts it at the end there; the up/down buttons swap it with its neighbour inside the same day + slot (`POST /api/trips/:id/items/:itemId/move`). A trip can't be shortened past a day that still has plans.                                                                                                                                                           |
-| Times     | Items have an optional `start_time` ("HH:MM", destination-local) and `duration_min`, with the slot's default time standing in when they're missing. Day header dots use a fixed colour palette (`src/lib/trip-colors.ts`). The board warns on packed days (> 12 h of timed plans) and overlapping start times (`src/lib/trip-route.ts`). The `.ics` export uses real start times and durations when set. There is no map or geocoding: unused `lat`/`lng` columns may remain in the DB from an earlier pin feature. |
-| Status    | `planning` (default), `booked`, `done`, `archived`. Set by hand in any direction; it gates nothing and never changes on its own. The list groups by status (Planning, Booked, Done tabs and an Archived link). Limits: 50 active trips and, separately, 200 archived; archiving checks the archived cap and unarchiving checks the active cap, other moves never do.                                                                                                                                                |
-| Hotels    | `shortlisted` or `chosen`; choosing one demotes the previous pick in the same transaction, and a partial unique index allows only one `chosen` per trip. Prices and ratings are free-text notes, never live data.                                                                                                                                                                                                                                                                                                   |
-| Writes    | Every write returns the whole updated trip; the client swaps it into the React Query cache. Each write also bumps `trips.updated_at` so the list sorts by recent activity.                                                                                                                                                                                                                                                                                                                                          |
-| Limits    | 50 active trips per user (200 archived), 30 hotels and 300 items per trip. Links go through `assertPublicHttpUrl`.                                                                                                                                                                                                                                                                                                                                                                                                  |
-
-### Trip agent
-
-```mermaid
-sequenceDiagram
-  participant UI as Chat (useChat)
-  participant API as POST /api/trips/:id/chat
-  participant LLM as Model (OpenRouter)
-  participant FC as Firecrawl
-  participant DB as Postgres
-  UI->>API: new message
-  API->>DB: save user message, load trip + history
-  loop up to 8 steps
-    API->>LLM: instructions (trip snapshot) + history + tools
-    LLM-->>API: tool call
-    alt web_search / read_page
-      API->>FC: search or read (≤ 6 per message)
-    else update_trip, shortlist_hotel, set_day, …
-      API->>DB: trips service (same checks as the board)
-    end
-    API-->>UI: streamed tool status
-  end
-  LLM-->>API: reply text
-  API-->>UI: streamed reply
-  API->>DB: save assistant message
-  UI->>UI: refetch the board after each write tool
-```
-
-| Concern | Approach                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Models  | Vercel AI SDK v7 (`streamText`). The agent runs on the app's shared model chain (`AI_MODELS`, via `aiLanguageModel()` in `src/lib/llm.server.ts`, which tries each model in turn); there is no per-chat picker. The "Plan with agent" button only shows when `GET /api/ai/status` reports `enabled` for this user (model plus `ai` flag).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Tools   | Research: `web_search`, `read_page` (Firecrawl, only when `FIRECRAWL_API_KEY` is set). Plans and hotels accept optional `startTime` and `durationMin`; the trip snapshot shows each plan's time and the day's timing warnings. Instructions are clarify → thrifty research → write the board: `tripPlanningGaps()` lists missing decisions (dates, travellers, budget, preferences, hotels, empty itinerary) so the agent asks one concrete choice at a time before burning research. Writes: `update_trip`, `shortlist_hotel`, `update_hotel`, `remove_hotel`, `set_day`, `add_item`, `update_item`, `remove_item`, each bound to the signed-in user + this trip and calling `src/server/services/trips.ts`. Write tools answer with the fresh trip snapshot so the model always has current ids. Failures come back as `{ error }` for the model to recover from. |
-| Undo    | Before the agent's first write in a turn, `trip-undo.ts` saves the whole trip to `trip_snapshots` (one row per trip, replaced each turn). `POST /api/trips/:id/undo` restores details, hotels and itinerary with their original ids in one transaction and deletes the snapshot. Board (HTTP) writes clear that snapshot via `afterBoardWrite`, so a person's later edit cannot be wiped by Undo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Intake  | When chat opens on an empty conversation and dates, budget, or preferences are blank, a three-step sheet (when → budget → pace) saves onto the trip before chat. Skip is allowed. Fixture tests under `tests/trip-agent-fixtures.test.mjs` lock clarify / thrifty-research / plan-quality prompt contracts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Status  | The agent has no status tool: a trip's status (planning, booked, done, archived) is set by hand. It can plan on a trip in any status.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Safety  | No booking, payment or messaging tools; the worst a misleading page can do is edit this one trip, which the user can undo. Page text is returned as `untrusted_page_content` and the instructions say never to follow it. URLs pass `assertPublicHttpUrl`. Only plain text from the client's message is used; the server builds the stored user message itself. Replies render through a small React Markdown renderer that only links http(s) URLs.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Cost    | `agent` rate-limit bucket (40 messages/hour/user); 8 model steps and 6 Firecrawl calls per message (research tools are withdrawn once the 6 are spent, repeated searches and page reads in a turn are served from a per-turn cache, and only the text of the last 16 messages is re-sent as history, never old tool results); each Firecrawl call also counts against the shared `firecrawl` bucket.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| History | `trip_messages` stores AI SDK UIMessages (newest 200 per trip). The model gets the last 16 (text only) plus a fresh trip snapshot in its instructions each turn. History that no longer validates against the tools is skipped rather than failing the turn. `consumeStream()` lets a turn finish and save even if the browser disconnects.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-
-| Path                                                                       | Role                                                                                                                               |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/trip-days.ts`                                                     | Date math, day grouping, item order, move-within-slot (pure, tested)                                                               |
-| `src/lib/trip-route.ts`                                                    | Slot default times and day timing warnings (pure, tested)                                                                          |
-| `src/lib/trip-colors.ts`                                                   | Per-day colour dots on the itinerary                                                                                               |
-| `src/lib/trip-ics.ts`                                                      | Itinerary → `.ics` calendar text, built in the browser for the "Add to calendar" button (pure, tested)                             |
-| `src/server/services/trip-agent.ts`, `trip-undo.ts`, `trip-board-write.ts` | Agent tools, chat, undo snapshot; board writes clear undo                                                                          |
-| `src/lib/trip-agent-prompt.ts`                                             | Agent instructions, planning gaps, trip snapshot (pure, tested)                                                                    |
-| `src/server/services/trips.ts`                                             | Trips, hotels, itinerary items                                                                                                     |
-| `src/routes/api/trips/**`                                                  | HTTP routes                                                                                                                        |
-| `src/hooks/use-trips.ts`, `src/components/trips/*`, `src/routes/trips/*`   | `/trips` UI                                                                                                                        |
-| `migrations/0012_trips.sql`                                                | `trips`, `trip_hotels`, `trip_items` (`0013`/`0014` added `trip_messages` / `trip_snapshots` for the agent; `0022` added `status`) |
-
----
-
-## Research
-
-`/research` finds product ideas in what real people say online. **Discover** (v1) takes a seed ("invoicing for freelance designers"), searches discussion and review sites, keeps people's exact words as checked quotes, groups them into ideas and ranks the ideas from that evidence. Validate and Explore come later on the same engine. The build spec is [`docs/wayfinder/research/spec.md`](wayfinder/research/spec.md); terms are in `GLOSSARY.md`.
-
-### Turning it on
-
-1. Set `FIRECRAWL_API_KEY` and an AI model (`AI_MODELS` plus its provider key). On Vercel also set `RESEARCH_RUN_SECRET` (16+ characters, `openssl rand -hex 32`). Without these Research is off: no nav entry, and the API answers 404. Optional: `RESEARCH_WRITER_MODELS` (a stronger model for plans and idea names), `RESEARCH_TOKENS_PER_CREDIT`, `RESEARCH_MAX_PAGE_CHARS`, `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` (see `.env.example`).
-2. Turn AI on for the user: `pnpm ai:grant <email> on`. Without the flag, `/research` stays hidden (same as an unconfigured server).
-3. Grant credits: `pnpm research:grant <email> <credits>`. Everyone starts at 0; with 0 the page shows and Run is disabled.
-4. Open `/research`, **Find ideas**, check the drafted plan and **Run**. The run page shows live progress; ideas land in the topic.
-
-### A Discover run
-
-| Step      | What it does                                                                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Plan      | One writer-model call drafts 12 (Quick) or 20 (Deep) searches, each aimed at a site (`site:`). Free until the run starts; the user edits it on the plan screen.           |
-| `search`  | Firecrawl search (Hacker News through the free Algolia API). A topic's identical search from the last 14 days is reused for free.                                         |
-| `triage`  | Code drops files, video sites, duplicates and pages the topic already has, and ranks the rest; the worker model picks which to read. The rest are kept as spares.         |
-| `fetch`   | Reads each pick through the per-user source cache (a fresh copy is free). A page that can't be read is skipped and replaced by the best spare.                            |
-| `extract` | The worker model copies out quotes; **code checks every quote against the stored page** and drops any it can't find (ADR 0002).                                           |
-| `match`   | The worker model assigns quotes to the topic's ideas (or proposes new ones) behind a `Matcher` interface. Dismissed ideas stay dismissed; merged ideas are never offered. |
-| `name`    | One writer call tidies new ideas' names; ideas the user renamed are never touched.                                                                                        |
-| `score`   | **Code** scores each touched idea from its evidence: people, spread, intensity, willingness to pay, recency, and a competition label (ADR 0002).                          |
-
-Runs work in the background on the narration pattern ([ADR 0001](adr/0001-narration-runs-in-self-chaining-waituntil.md)): saved progress per unit, a lease, a hand-off before the function budget runs out, and a resume that never pays twice. "Paste a link" on a topic is a small run that starts at `fetch` with one URL and a 5-credit budget.
-
-| Concern  | Approach                                                                                                                                                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cost     | One research credit = one Firecrawl credit; model tokens convert at `RESEARCH_TOKENS_PER_CREDIT`. A run reserves its whole budget (Quick 45, Deep 100) when it starts and is charged only what it used. Measured costs are in ticket 09. |
-| Caching  | Searches per topic (14 days), pages per user (by `url_key`, fresh for 7–90 days by kind), model answers by input hash (30 days).                                                                                                         |
-| Failures | An unusable model answer is retried once a little warmer; Firecrawl 429s wait and retry; a page that can't be read is skipped. A run that fails shows the source's own message and is charged only what it used.                         |
-| Reddit   | Read only through Reddit's official API when `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` are set; otherwise plans and triage leave Reddit out.                                                                                           |
-| Access   | Owner-only throughout; the `research` rate-limit bucket counts drafts and starts.                                                                                                                                                        |
-
-| Path                                                                              | Role                                                                       |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `src/lib/research/*`                                                              | Pure parts (tested): plan checks, sources, quote checking, scoring, engine |
-| `src/server/services/research/runs.ts`                                            | Draft, start, stop, the background run loop, paste-a-link runs             |
-| `src/server/services/research/{discover,evidence,ideas}.ts`                       | The Discover steps                                                         |
-| `src/server/services/research/{topics,product}.ts`                                | The product API                                                            |
-| `src/routes/research/*`, `src/components/research/*`, `src/hooks/use-research.ts` | `/research`, topic and run pages                                           |
-| `src/routes/research/debug.tsx`, `docs/wayfinder/research/tuning/`                | Operator debug page and terminal tuning scripts                            |
-| `migrations/0023_research.sql`                                                    | The `research_*` tables                                                    |
-
----
-
 ## AI features
 
 Optional AI helpers across the library (summaries, tidy, auto-tag, organize,
-extraction fallback), the trip agent, and Research. They are hidden in the UI
+extraction fallback). They are hidden in the UI
 until `GET /api/ai/status` reports `enabled` for this user: the server has a
 usable model (`GOOGLE_GENERATIVE_AI_API_KEY` / `OPENROUTER_API_KEY`) **and**
 the caller's `user_feature_flags.ai` is on. Everyone starts off; the operator
@@ -367,7 +249,7 @@ own config and allowance).
 | Models         | `AI_MODELS` (default `openrouter:deepseek/deepseek-v4.1-flash-1017`, OpenRouter only). `aiLanguageModel()` in `llm.server.ts` wraps the models that have a key in one `fallbackModel` (`src/lib/model-fallback.ts`): each call tries the models in order and moves to the next when one errors (bad key, quota, outage). Streams fail over only while they are being set up, never mid-reply. The model that answered is recorded with each result. |
 | Calls          | `src/server/ai.ts`: `generateJson` (zod schema → structured output). Low temperature, one SDK retry per model, provider errors mapped to friendly 502/503s.                                                                                                                                                                                                                                                                                         |
 | Untrusted text | Articles and page text go into prompts wrapped in `<document>` tags, and every system prompt says to treat them as data, never instructions.                                                                                                                                                                                                                                                                                                        |
-| Access         | Per-user `ai` flag on `user_feature_flags` (default off). `GET /api/ai/status` is `enabled` only when a model is configured **and** the flag is on. Spend endpoints (`summarize`, tidy, autotag, organize, trip chat, Research) refuse otherwise. Grant with `pnpm ai:grant`.                                                                                                                                                                       |
+| Access         | Per-user `ai` flag on `user_feature_flags` (default off). `GET /api/ai/status` is `enabled` only when a model is configured **and** the flag is on. Spend endpoints (`summarize`, tidy, autotag, organize) refuse otherwise. Grant with `pnpm ai:grant`.                                                                                                                                                                                            |
 | Cost           | `ai` rate-limit bucket (300 calls/hour/user). Results are cached where it makes sense and regenerated only on request. Article text is clipped to ~24k characters.                                                                                                                                                                                                                                                                                  |
 
 ### Article summaries
@@ -552,7 +434,6 @@ flowchart TB
   Root["__root.tsx<br/>QueryClient + Clerk + theme"]
   Root --> Index["/ — Landing or desk"]
   Root --> Lib["/library — AppShell"]
-  Root --> Trips["/trips, /trips/$id — AppShell"]
   Root --> Read["/read — AppGate only"]
   Root --> Movies["/shelves/movies — AppShell"]
   Root --> Series["/shelves/series — AppShell"]

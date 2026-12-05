@@ -57,27 +57,6 @@ export const queryKeys = {
     status: () => [...queryKeys.ai.all, "status"] as const,
     summary: (articleId: string) => [...queryKeys.ai.all, "summary", articleId] as const,
   },
-  trips: {
-    all: ["trips"] as const,
-    list: () => [...queryKeys.trips.all, "list"] as const,
-    detail: (id: string) => [...queryKeys.trips.all, "detail", id] as const,
-    chat: (id: string) => [...queryKeys.trips.all, "chat", id] as const,
-  },
-  research: {
-    all: ["research"] as const,
-    status: () => [...queryKeys.research.all, "status"] as const,
-    credits: () => [...queryKeys.research.all, "credits"] as const,
-    topics: () => [...queryKeys.research.all, "topics"] as const,
-    topic: (id: string) => [...queryKeys.research.all, "topic", id] as const,
-    ideas: (topicId: string, status: string) =>
-      [...queryKeys.research.all, "ideas", topicId, status] as const,
-    idea: (id: string) => [...queryKeys.research.all, "idea", id] as const,
-    sources: (topicId: string) => [...queryKeys.research.all, "sources", topicId] as const,
-    run: (id: string) => [...queryKeys.research.all, "run", id] as const,
-    players: (topicId: string) => [...queryKeys.research.all, "players", topicId] as const,
-    reports: (topicId: string) => [...queryKeys.research.all, "reports", topicId] as const,
-    report: (id: string) => [...queryKeys.research.all, "report", id] as const,
-  },
   shelves: {
     all: ["shelves"] as const,
     counts: () => [...queryKeys.shelves.all, "counts"] as const,

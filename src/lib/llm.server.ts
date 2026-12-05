@@ -78,25 +78,3 @@ function chainModel(chain: AiModel[]): LanguageModel | null {
     { attemptTimeoutMs: AI_ATTEMPT_TIMEOUT_MS },
   );
 }
-
-/**
- * Research's model tiers. The worker tier (triage, extraction, matching) is
- * the `AI_MODELS` chain. The writer tier (plans, idea names, reports) is
- * `RESEARCH_WRITER_MODELS` when it names a model with a key, otherwise the
- * worker chain, so a stronger writer is something the operator opts into.
- * `id` names the chain (its model ids, comma-joined) for answer caching.
- */
-export type ResearchModelTier = "worker" | "writer";
-
-export function researchModel(
-  tier: ResearchModelTier,
-): { id: string; model: LanguageModel } | null {
-  const worker = aiModelChain();
-  const writer =
-    tier === "writer"
-      ? parseModelList(process.env.RESEARCH_WRITER_MODELS, "").filter((m) => hasKey(m.provider))
-      : [];
-  const chain = writer.length ? writer : worker;
-  const model = chainModel(chain);
-  return model ? { id: chain.map((m) => m.id).join(","), model } : null;
-}

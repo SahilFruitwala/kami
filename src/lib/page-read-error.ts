@@ -1,9 +1,7 @@
 /**
- * A failed read from a page source (Firecrawl, Reddit, Hacker News), with a
- * message written for people. `status` 429 means "rate limited, retry";
- * `retryAfterMs` carries the source's own hint when it gave one. Research
- * skips a page that fails this way and carries on, except for failures that
- * will fail every page (see services/research/evidence.ts).
+ * A failed read from a page source (Firecrawl), with a message written for
+ * people. `status` 429 means "rate limited, retry"; `retryAfterMs` carries
+ * the source's own hint when it gave one.
  *
  * Plain fields (no constructor parameter properties) so Node's type
  * stripping can load this file in tests.

@@ -37,7 +37,7 @@ type ChainModel = {
 
 /**
  * Claude through OpenRouter always reasons: asking it not to (`reasoning`
- * with effort "none", which the research and extraction calls send so that
+ * with effort "none", which the extraction calls send so that
  * DeepSeek doesn't spend its output budget thinking) is answered with a 400,
  * "Reasoning is mandatory for this endpoint and cannot be disabled". Links
  * for those models leave the option out.

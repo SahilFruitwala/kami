@@ -21,35 +21,22 @@ const RATE_LIMITS = {
   image: { limit: 600, windowSeconds: 60 },
   /** Images the proxy newly copies into R2 on view (saves warm theirs without it). */
   imageStore: { limit: 300, windowSeconds: 3600 },
-  /** Firecrawl-backed trip-agent research (each call spends paid Firecrawl credits). */
-  firecrawl: { limit: 30, windowSeconds: 3600 },
-  /** Trip agent chat messages (each runs a multi-step model loop). */
-  agent: { limit: 40, windowSeconds: 3600 },
   /** Library AI calls: summaries, tags, suggestions (one model call each). */
   ai: { limit: 300, windowSeconds: 3600 },
   /** Create audio (each start can spend Deepgram credit on a whole article). */
   narration: { limit: 30, windowSeconds: 3600 },
-  /** Research run drafts and starts (credits are the real limit; this stops scripted abuse). */
-  research: { limit: 20, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
 
 /**
- * Buckets that spend paid third-party credits (Firecrawl, model tokens) or
+ * Buckets that spend paid third-party credits (model tokens, Deepgram) or
  * our storage. If the limiter itself is down these fail *closed*: a database
  * blip must not become an unmetered window on someone else's bill. Everything
  * else fails open so normal reading/saving keeps working (a refused
  * `imageStore` still shows the image; it just isn't kept).
  */
-const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set([
-  "firecrawl",
-  "ai",
-  "narration",
-  "agent",
-  "research",
-  "imageStore",
-]);
+const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set(["ai", "narration", "imageStore"]);
 
 export class RateLimitError extends Error {
   readonly status = 429;
