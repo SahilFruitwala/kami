@@ -506,6 +506,11 @@ async function runNarration(narrationId: string, origin: string): Promise<void> 
       return;
     }
 
+    // Renew the lease before any work, so it outlasts this step (see LEASE_MS);
+    // a failed write means another run has taken the narration.
+    n = applyEvent(n, { type: "renewed", now: Date.now() });
+    if (!(await persist())) return;
+
     if (action.type === "tidy") {
       // No AI for this user: narrate as saved, without a "Cleaning up…" step.
       if (!(await userCanUseAi(row.userId))) {

@@ -11,12 +11,20 @@ separately in `extension/manifest.json`.
 
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
+- Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
+  lease, the AI model chain and Research Player keys, plus engine invariants.
 
 ### Fixed
 
 - Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
   (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
   rendered.
+- Narration: a slow part (a Deepgram call plus R2 retries) or a tidy step could outlast the run's
+  lease, so a status check restarted a live run and the same part was spoken, and billed, twice.
+  The lease is renewed at the start of every step and lasts 6 minutes (was 4), longer than any
+  step or invocation. A stalled narration therefore waits up to 6 minutes before it restarts.
+- Research: a Player written with both a domain and a company suffix ("notion.ai Corp") got a
+  different key from the plain name, so one product could become two Players.
 
 ### Removed
 

@@ -137,6 +137,10 @@ pnpm db:up && pnpm db:migrate
 ## Testing
 
 - Script unit tests: `pnpm test` (dotenv, migration plan, with-app-env).
+- Property tests: `tests/properties/*.prop.test.mjs` use [fast-check](https://fast-check.dev) to
+  check an invariant over generated inputs. When you fix a bug in pure logic, add the property it
+  broke there, name the fix commit in the file header, and check the property fails with the fix
+  reverted. A failure prints a shrunk counterexample; paste it into a plain test to debug it.
 - Manual: run `pnpm dev`, sign in, exercise capture → reader → vault → shelves.
 - Type safety: `pnpm typecheck` before pushing schema/API changes.
 

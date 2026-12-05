@@ -35,10 +35,11 @@ const TLD = /\.(?:com|io|ai|app|co|net|org|dev|so|me|xyz)$/;
  */
 export function nameKey(raw: string): string | null {
   let s = raw.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-  s = s.replace(TLD, "").trim();
+  // Each round can uncover another ending ("notion.ai Corp" → "notion.ai" → "notion").
   for (let i = 0; i < 2; i++)
     s = s
       .replace(/[\s,]+$/, "")
+      .replace(TLD, "")
       .replace(TRAILING_WORDS, (word, at) => (/(?:\band|&)\s*$/.test(s.slice(0, at)) ? word : ""))
       .replace(EDITION_WORDS, "")
       .trim();

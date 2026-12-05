@@ -34,14 +34,22 @@ export const ACTIVE_STATES: readonly NarrationState[] = [
 /**
  * One part (2,000 characters, about two minutes of speech) takes Deepgram
  * about a minute to synthesise. A speech call is cut off at
- * SPEECH_TIMEOUT_MS; a step's budget covers that plus the R2 write; and the
- * lease outlives a whole step so no second run can start mid-part.
+ * SPEECH_TIMEOUT_MS, and a step only starts with STEP_BUDGET_MS left.
+ *
+ * The lease is renewed at the start of every step and must outlast the
+ * longest a step can run, or a status check sees a live run as stalled and a
+ * second run speaks the same part (billed twice). No step outlives its
+ * invocation (RUN_MAX_MS), and a part is at most a speech call plus the R2
+ * write with its retries; LEASE_MS covers both with room to spare. Checked by
+ * tests/properties/narration-lease.prop.test.mjs.
  */
 export const SPEECH_TIMEOUT_MS = 150_000;
-/** Worst case for one step (a Deepgram call plus an R2 write) with margin. */
+/** Time left an invocation needs before it starts a part. */
 export const STEP_BUDGET_MS = 180_000;
-/** How long a run's claim lasts without renewal. Renewed after every step. */
-export const LEASE_MS = 240_000;
+/** The platform's limit on one narration invocation (maxDuration in vite.config.ts). */
+export const RUN_MAX_MS = 300_000;
+/** How long a run's claim lasts without renewal. Renewed at the start of every step. */
+export const LEASE_MS = 360_000;
 /** Joining reads every part, so it gets room too. */
 export const JOIN_BUDGET_MS = 90_000;
 
@@ -82,6 +90,7 @@ export type Action =
 
 type NarrationEvent =
   | { type: "claimed"; runId: string; now: number }
+  | { type: "renewed"; now: number }
   | { type: "tidying" }
   | { type: "tidied"; parts: string[] | null }
   | { type: "spoken"; index: number; chars: number; now: number }
@@ -127,6 +136,8 @@ export function applyEvent(n: Narration, event: NarrationEvent): Narration {
         leaseUntil: event.now + LEASE_MS,
         state: n.state === "queued" ? "narrating" : n.state,
       };
+    case "renewed":
+      return { ...n, leaseUntil: event.now + LEASE_MS };
     case "tidying":
       return { ...n, state: "tidying" };
     case "tidied": {
@@ -146,7 +157,8 @@ export function applyEvent(n: Narration, event: NarrationEvent): Narration {
       };
     }
     case "spoken":
-      if (event.index !== n.partsDone) return n;
+      // Only the next part counts, and only while the script has one.
+      if (event.index !== n.partsDone || event.index >= n.parts.length) return n;
       return {
         ...n,
         state: event.index + 1 >= n.parts.length ? "joining" : "narrating",

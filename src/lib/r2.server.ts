@@ -40,9 +40,14 @@ type R2StoreOptions = {
   backoffMs?: number[];
 };
 
+const DEFAULT_BACKOFF_MS = [500, 2000];
+/** The longest one store call can take: every attempt timing out, plus the waits. */
+export const R2_CALL_MAX_MS =
+  ATTEMPTS * REQUEST_TIMEOUT_MS + DEFAULT_BACKOFF_MS.reduce((a, b) => a + b, 0);
+
 export function createR2Store(
   cfg: R2Config,
-  { fetchImpl = fetch, backoffMs = [500, 2000] }: R2StoreOptions = {},
+  { fetchImpl = fetch, backoffMs = DEFAULT_BACKOFF_MS }: R2StoreOptions = {},
 ): ObjectStore {
   const client = new AwsClient({
     accessKeyId: cfg.accessKeyId,
