@@ -268,7 +268,7 @@ export function SlipCard({
 }
 
 /** Inline marginalia editor — ⌘/Ctrl+Enter saves, Escape cancels. */
-export function NoteEditor({
+function NoteEditor({
   initial,
   onSave,
   onCancel,

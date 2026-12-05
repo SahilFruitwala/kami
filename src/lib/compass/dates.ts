@@ -60,8 +60,7 @@ export function parseQuarterId(value: string): QuarterKey | null {
   return m ? { year: Number(m[1]), quarter: Number(m[2]) as QuarterKey["quarter"] } : null;
 }
 
-export const sameQuarter = (a: QuarterKey, b: QuarterKey) =>
-  a.year === b.year && a.quarter === b.quarter;
+const sameQuarter = (a: QuarterKey, b: QuarterKey) => a.year === b.year && a.quarter === b.quarter;
 
 export function shiftQuarter(q: QuarterKey, by: number): QuarterKey {
   const i = q.year * 4 + (q.quarter - 1) + by;

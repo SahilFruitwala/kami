@@ -203,7 +203,7 @@ function cleanEmbeds(document: Doc, body: Element) {
   }
 }
 
-export type SubstackExtract = {
+type SubstackExtract = {
   contentHtml: string;
   title: string;
   subtitle: string;

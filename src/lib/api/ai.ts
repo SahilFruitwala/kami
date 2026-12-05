@@ -2,7 +2,7 @@ import { http, seg } from "./client";
 import type { LibraryItem } from "@/lib/library-item";
 
 /** Which AI features this caller can use (server model + the user's `ai` flag). */
-export type AiStatus = {
+type AiStatus = {
   enabled: boolean;
   /** Narration is set up (Deepgram + R2); independent of the language models. */
   narration: boolean;

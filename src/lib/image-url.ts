@@ -3,7 +3,7 @@ import { absoluteUrl } from "./safe-url.ts";
 const JUNK =
   /enwiki-|wikipedia-wordmark|wikipedia-tagline|\/static\/images\/icons\/|1x1|pixel\.gif|spacer|doubleclick|scorecardresearch|facebook\.com\/tr|analytics|gravatar\.com\/avatar/i;
 
-export function isJunkImageUrl(url: string): boolean {
+function isJunkImageUrl(url: string): boolean {
   return JUNK.test(url);
 }
 
@@ -114,7 +114,7 @@ export function pickImageSrc(el: Element, baseUrl: string): string | null {
  * comma and resolved against the post URL (".../p/fl_progressive:steep/https%3A…").
  * The real image URL survives, percent-encoded, in the tail — recover it.
  */
-export function repairMangledImageUrl(url: string): string {
+function repairMangledImageUrl(url: string): string {
   const m = /^https?:\/\/[^/]+\/p\/[^/]*\/(https?%3A%2F%2F.+)$/i.exec(url);
   if (!m) return url;
   try {

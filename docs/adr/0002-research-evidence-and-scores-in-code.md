@@ -1,5 +1,7 @@
 # Research keeps quote-level evidence checked in code, and scores ideas in code
 
+**Status: superseded.** Research was removed in a later release; this record is kept for its reasoning. Its code is in git history before that removal.
+
 Research turns what people say online into ranked product ideas. Models are good at reading a page and saying which sentences are complaints, and at grouping complaints that mean the same thing. They are not reliable at quoting: asked for quotes, they paraphrase, join sentences or invent plausible ones. And a score a model gives ("8/10, strong demand") can't be explained or reproduced. So the model only ever labels and groups; everything a user is asked to trust is either a stored copy of someone's words or arithmetic over those copies.
 
 ## Decision

@@ -54,7 +54,7 @@ import { HttpError, notFound } from "@/server/http";
  */
 
 /** Presigned audio URLs last this long; the player asks again when one expires. */
-export const AUDIO_URL_SECONDS = 15 * 60;
+const AUDIO_URL_SECONDS = 15 * 60;
 /** Without a platform deadline (local dev), give each run this long. */
 const FALLBACK_RUN_MS = 240_000;
 
@@ -505,6 +505,11 @@ async function runNarration(narrationId: string, origin: string): Promise<void> 
       }
       return;
     }
+
+    // Renew the lease before any work, so it outlasts this step (see LEASE_MS);
+    // a failed write means another run has taken the narration.
+    n = applyEvent(n, { type: "renewed", now: Date.now() });
+    if (!(await persist())) return;
 
     if (action.type === "tidy") {
       // No AI for this user: narrate as saved, without a "Cleaning up…" step.

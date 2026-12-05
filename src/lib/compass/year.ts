@@ -17,7 +17,7 @@ export type YearGoal = {
   to: QuarterKey | null;
 };
 
-export type YearHabitRow = {
+type YearHabitRow = {
   id: string;
   name: string;
   color: GoalColor | null;

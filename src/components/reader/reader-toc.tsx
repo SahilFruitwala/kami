@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils.ts";
 
-export type TocEntry = { id: string; text: string; level: number };
+type TocEntry = { id: string; text: string; level: number };
 
 /** Fewer headings than this and a contents list is just noise. */
 const MIN_ENTRIES = 3;

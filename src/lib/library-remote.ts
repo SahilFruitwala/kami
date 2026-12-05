@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/client";
 import { libraryApi, type LibraryItemPatch, type LibraryTagOp } from "@/lib/api/library";
 import { LIBRARY_BOOT_LIMIT, type LibraryCursor, type LibrarySnapshot } from "@/lib/api/types";
 import { useLibraryStore } from "@/lib/store";
@@ -36,15 +37,26 @@ function runLibraryOp(op: LibraryOp): Promise<unknown> {
   }
 }
 
+/**
+ * A 4xx the same request will always get again (the item is gone, the input
+ * is invalid). Not 401/403 (signed out, a stale session), 408 or 429: those
+ * can pass on a retry, so the op waits for one.
+ */
+function isRefusedForGood(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  return err.status >= 400 && err.status < 500 && ![401, 403, 408, 425, 429].includes(err.status);
+}
+
 const queue = createSyncQueue("library", runLibraryOp, {
   // An upsert with an empty body never clobbers the stored one, so a body is
   // the first thing to drop when localStorage is full.
   shrink: (op) => (op.kind === "upsert" ? { ...op, item: { ...op.item, contentHtml: "" } } : op),
+  isPermanent: isRefusedForGood,
 });
 const sync = queue.sync;
 const legacyMigrated = localOnceFlag(MIGRATED_FLAG);
 
-export function hydrateLibrary(snapshot: LibrarySnapshot) {
+function hydrateLibrary(snapshot: LibrarySnapshot) {
   useLibraryStore
     .getState()
     .setLibrarySnapshot(snapshot.library, snapshot.folders, snapshot.library.length, true);

@@ -124,18 +124,6 @@ Movie/TV uniqueness (partial indexes):
 - `(list_id, tmdb_id)` when TMDB id present
 - `(list_id, normalized_title)` when title present
 
-### Trips — `trips`, `trip_hotels`, `trip_items`, `trip_messages`, `trip_snapshots`
-
-See [Trips](./ARCHITECTURE.md#trips).
-
-| Table            | Role                                                                                                                                                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trips`          | Per-user trip: `title`, `destination`, optional `start_date`, `day_count` (1–30; end date is derived), `travelers`, `budget`, `preferences`, `status` (`planning` default, `booked`, `done`, `archived`; a plain label set by hand) |
-| `trip_hotels`    | Hotel shortlist. `status` is `shortlisted` or `chosen` (at most one per trip, partial unique index). `price_note` / `rating_note` are free text, not live data. Unused `lat`/`lng` columns may remain from a removed map feature    |
-| `trip_messages`  | Trip agent chat history: one AI SDK UIMessage per row (`role`, `parts` jsonb with text and tool calls/results), ordered by an identity `seq`; newest 200 kept per trip                                                              |
-| `trip_snapshots` | The agent's undo point: one row per trip (`snapshot` jsonb of the whole trip), written before the agent's first edit in a reply and deleted by undo                                                                                 |
-| `trip_items`     | Itinerary entries: `day_index` (0-based), `slot` (`morning` / `afternoon` / `evening` / `night`), `title`, `place`, `url`, `notes`, `sort`, `start_time` ("HH:MM") and `duration_min`. Unused `lat`/`lng` columns may remain        |
-
 ### AI — `article_ai`, `ai_notes`
 
 See [AI features](./ARCHITECTURE.md#ai-features).
@@ -155,35 +143,21 @@ Highlight notes (inside `articles.highlights` jsonb) are capped at 1000 chars (`
 | `narrations`        | One per article (unique `article_id`, cascades with it): `state` (`queued`, `tidying`, `narrating`, `joining`, `ready`, `paused`) and `paused_reason`, `parts` jsonb (the script in Narration parts), `parts_done`, `reserved_chars` / `chars_spoken` (what returns to the allowance when it ends), `tidy_attempted`, a run lease (`run_id`, `lease_until`), `content_hash` (stale check), the finished `audio_key` / `duration_seconds` / `bytes`, and the owner's `position_seconds` (0021_narrations.sql) |
 | `r2_orphans`        | R2 object keys whose delete failed, retried when narration is next started                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
-### Research — `research_*`
-
-Private to one user (every table has `user_id` and cascades with the user). Built in `0023_research.sql` (with `0024_research_query_hits.sql` and `0025_research_reports.sql` and `0026_research_players.sql`); queries in `src/lib/research-*-db.server.ts`. Terms are defined in `GLOSSARY.md`.
-
-| Table                      | Purpose                                                                                                                                                                                                                                                     |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `research_credit_entries`  | Research credit ledger like `allowance_entries`: `kind` `grant` (+, `pnpm research:grant`), `reserve` (−, a run's whole budget when it starts) or `release` (+, what it didn't use); signed `credits`, `note`, optional `run_id`                            |
-| `research_topics`          | A workspace: `name`, `updated_at` (latest activity). Deleting one cascades to its runs, queries, evidence and ideas                                                                                                                                         |
-| `research_runs`            | One run: `kind`, `depth`, `state`, `stop_reason`, `input` (seed and filters, or a pasted `link`), `plan`, `step` and `progress` (saved per unit), a lease, the spend (`firecrawl_credits`, `tokens_in`, `tokens_out`), `budget_credits`, `charged_credits`  |
-| `research_queries`         | Each search a run sent and the hits it got, by normalised query, so a topic can reuse it for 14 days                                                                                                                                                        |
-| `research_sources`         | The per-user page cache: `url_key` (unique per user), `site`, `kind`, trimmed `markdown`, `fetched_at`, `added_by` (`search` or `link`)                                                                                                                     |
-| `research_topic_sources`   | Which pages a topic used                                                                                                                                                                                                                                    |
-| `research_evidence`        | A checked quote: the exact `quote` from its source, `kind`, `sentiment`, `strong`, `pays`, `names`, a hashed `author_key`, `posted_at`, `match` (`exact` or `close`). Never stored twice per topic and source                                               |
-| `research_ideas`           | An idea in a topic: `title`, `summary`, `status` (`open`, `starred`, `dismissed`, `merged` with `merged_into`), `named_by` (`model` or `user`), `score` jsonb and `score_total`, `evidence_count`, the runs that created and last touched it                |
-| `research_reports`         | The cited write-up of a `validate` (or later `question`) run, one per run (`0025_research_reports.sql`): `question`, optional `idea_id`, and `body` jsonb of sections of claims, each claim `{ text, evidenceIds[], unsupported?, note? }`                  |
-| `research_players`         | A product in a topic's space, one per `name_key` (`0026_research_players.sql`): `name`, `url`, `category`, `one_liner`, `audience`, `pricing` jsonb, `free_plan`, the `source_ids` its fields came from, and `filled_at` (set once looked up, found or not) |
-| `research_player_evidence` | Which quotes name a player                                                                                                                                                                                                                                  |
-| `research_idea_evidence`   | Which idea each quote supports (one idea per quote), and the run that linked it                                                                                                                                                                             |
-| `research_model_cache`     | Model answers by input hash, kept 30 days, so a resumed or repeated call costs nothing                                                                                                                                                                      |
-
 ### Misc
 
-| Table                | Role                                                                                                |
-| -------------------- | --------------------------------------------------------------------------------------------------- |
-| `user_feature_flags` | Per-user toggles: `sharing`; `ai` (library AI, trip agent, Research — default off, `pnpm ai:grant`) |
-| `rate_limits`        | Simple key/window counters                                                                          |
-| `_migrations`        | Migration bookkeeping (not in Drizzle schema)                                                       |
+| Table                | Role                                                                          |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `user_feature_flags` | Per-user toggles: `sharing`; `ai` (library AI — default off, `pnpm ai:grant`) |
+| `rate_limits`        | Simple key/window counters                                                    |
+| `_migrations`        | Migration bookkeeping (not in Drizzle schema)                                 |
 
 ---
+
+### Retired — `trip*`, `research_*`
+
+Trips and Research were removed from the app. Their tables (from `0012`–`0015`, `0022` and
+`0023`–`0026`) are left in place so no stored data is lost; no code reads or writes them, and they
+are not in `src/lib/schema.ts`. Dropping them needs a new migration.
 
 ## Migration workflow
 

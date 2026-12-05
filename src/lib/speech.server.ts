@@ -17,7 +17,7 @@ export function deepgramSpeechModel(apiKey: string, voice?: string): SpeechModel
   return createDeepgram({ apiKey }).speech(isNarrationVoice(voice) ? voice : NARRATION_MODEL);
 }
 
-export type SpokenPart = {
+type SpokenPart = {
   audio: Uint8Array;
   /** Characters Deepgram billed, when it reports them. */
   chars: number | null;

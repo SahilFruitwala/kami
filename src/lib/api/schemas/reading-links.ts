@@ -9,11 +9,11 @@ import { isIsoDay } from "@/lib/compass/dates";
 
 const id = z.string().min(1).max(200);
 
-export const LINK_MODES = ["ask", "auto", "off"] as const;
+const LINK_MODES = ["ask", "auto", "off"] as const;
 export type LinkMode = (typeof LINK_MODES)[number];
 
-export const SOURCE_TYPES = ["book", "folder"] as const;
-export const TARGET_TYPES = ["habit", "milestone"] as const;
+const SOURCE_TYPES = ["book", "folder"] as const;
+const TARGET_TYPES = ["habit", "milestone"] as const;
 
 /** Links for one source (`sourceType` + `sourceId`) or one target (`targetType` + `targetId`). */
 export const linkQuery = z

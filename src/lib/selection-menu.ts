@@ -5,7 +5,7 @@ export type SelMenu = {
   rects: { top: number; left: number; width: number; height: number }[];
 };
 
-export type MenuRect = { top: number; left: number; width: number; height: number };
+type MenuRect = { top: number; left: number; width: number; height: number };
 
 export type EditMenu = {
   highlightId: string;

@@ -10,9 +10,9 @@ import type {
 
 export type { LinkMode };
 export type LinkInput = z.input<typeof linkInput>;
-export type LinkPatch = z.input<typeof linkPatch>;
-export type ContributionInput = z.input<typeof contributionInput>;
-export type CompleteInput = z.input<typeof completeInput>;
+type LinkPatch = z.input<typeof linkPatch>;
+type ContributionInput = z.input<typeof contributionInput>;
+type CompleteInput = z.input<typeof completeInput>;
 
 export type ReadingLink = {
   id: string;

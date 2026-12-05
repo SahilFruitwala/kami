@@ -96,40 +96,6 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 | `PUT`    | `/api/narrations/:id/position` | `src/routes/api/narrations/$id/position.ts` |
 | `POST`   | `/api/narrations/run`          | `src/routes/api/narrations/run.ts`          |
 
-### research
-
-Research (`/research`, spec in `docs/wayfinder/research/spec.md`). Every route but `status` answers 404 while Research is off (no `FIRECRAWL_API_KEY`, no AI model, or the caller lacks the `ai` feature flag). Owner-only: another user's topic, idea or run is a 404. Drafting and starting a run (and pasting a link) count against the `research` rate-limit bucket; runs spend research credits, granted with `pnpm research:grant`. `POST /api/research/run` is internal: a run handing itself off to a fresh invocation, authenticated with `RESEARCH_RUN_SECRET`, not a session (see ADR 0001). The `/api/research/debug/*` routes back the operator's debug page and answer 404 unless the caller's email is in `RESEARCH_DEBUG_EMAILS` and they have the `ai` flag.
-
-| Method   | Path                                 | Source                                            |
-| -------- | ------------------------------------ | ------------------------------------------------- |
-| `GET`    | `/api/research/status`               | `src/routes/api/research/status.ts`               |
-| `GET`    | `/api/research/credits`              | `src/routes/api/research/credits.ts`              |
-| `GET`    | `/api/research/topics`               | `src/routes/api/research/topics/index.ts`         |
-| `POST`   | `/api/research/topics`               | `src/routes/api/research/topics/index.ts`         |
-| `GET`    | `/api/research/topics/:id`           | `src/routes/api/research/topics/$id.ts`           |
-| `PATCH`  | `/api/research/topics/:id`           | `src/routes/api/research/topics/$id.ts`           |
-| `DELETE` | `/api/research/topics/:id`           | `src/routes/api/research/topics/$id.ts`           |
-| `GET`    | `/api/research/topics/:id/ideas`     | `src/routes/api/research/topics/$id/ideas.ts`     |
-| `GET`    | `/api/research/topics/:id/sources`   | `src/routes/api/research/topics/$id/sources.ts`   |
-| `POST`   | `/api/research/topics/:id/links`     | `src/routes/api/research/topics/$id/links.ts`     |
-| `GET`    | `/api/research/ideas/:id`            | `src/routes/api/research/ideas/$id.ts`            |
-| `PATCH`  | `/api/research/ideas/:id`            | `src/routes/api/research/ideas/$id.ts`            |
-| `POST`   | `/api/research/ideas/merge`          | `src/routes/api/research/ideas/merge.ts`          |
-| `POST`   | `/api/research/ideas/:id/validate`   | `src/routes/api/research/ideas/$id/validate.ts`   |
-| `GET`    | `/api/research/topics/:id/reports`   | `src/routes/api/research/topics/$id/reports.ts`   |
-| `GET`    | `/api/research/topics/:id/players`   | `src/routes/api/research/topics/$id/players.ts`   |
-| `GET`    | `/api/research/reports/:id`          | `src/routes/api/research/reports/$id.ts`          |
-| `POST`   | `/api/research/runs`                 | `src/routes/api/research/runs/index.ts`           |
-| `GET`    | `/api/research/runs/:id`             | `src/routes/api/research/runs/$id.ts`             |
-| `POST`   | `/api/research/runs/:id/start`       | `src/routes/api/research/runs/$id/start.ts`       |
-| `POST`   | `/api/research/runs/:id/stop`        | `src/routes/api/research/runs/$id/stop.ts`        |
-| `POST`   | `/api/research/run`                  | `src/routes/api/research/run.ts`                  |
-| `GET`    | `/api/research/debug`                | `src/routes/api/research/debug/index.ts`          |
-| `POST`   | `/api/research/debug/runs`           | `src/routes/api/research/debug/runs/index.ts`     |
-| `GET`    | `/api/research/debug/runs/:id`       | `src/routes/api/research/debug/runs/$id.ts`       |
-| `POST`   | `/api/research/debug/runs/:id/start` | `src/routes/api/research/debug/runs/$id/start.ts` |
-| `POST`   | `/api/research/debug/runs/:id/stop`  | `src/routes/api/research/debug/runs/$id/stop.ts`  |
-
 ### shelves
 
 | Method   | Path                                  | Source                                             |
@@ -187,24 +153,3 @@ Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to b
 | `POST`   | `/api/reading-links/:id/complete`     | `src/routes/api/reading-links/$id/complete.ts`     |
 
 Opt-in links from reading to Compass: a book to a done / not-done habit (as its progress moves) or to a milestone (when finished), and a saved-post folder to a habit (when an article in it is archived) (`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and, for books, status). `complete` marks a linked milestone done or takes that back. Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link. `PUT /api/shelves/book/:id/progress` also returns `links: { applied, suggestions }` for the user's links on that book, and `PATCH /api/shelves/book/:id` does when marking it read (milestones only); a book with no links returns both empty. `contribution` adds reading to a day (negative takes it back) for "Yes" and "Undo", today and the 6 days before only. Clearing a day with `PUT /api/compass/logs` (`value: 0`) also clears what linked reading added to it.
-
-### trips
-
-| Method   | Path                                | Source                                           |
-| -------- | ----------------------------------- | ------------------------------------------------ |
-| `GET`    | `/api/trips/:id`                    | `src/routes/api/trips/$id.ts`                    |
-| `PATCH`  | `/api/trips/:id`                    | `src/routes/api/trips/$id.ts`                    |
-| `DELETE` | `/api/trips/:id`                    | `src/routes/api/trips/$id.ts`                    |
-| `GET`    | `/api/trips/:id/chat`               | `src/routes/api/trips/$id/chat.ts`               |
-| `POST`   | `/api/trips/:id/chat`               | `src/routes/api/trips/$id/chat.ts`               |
-| `DELETE` | `/api/trips/:id/chat`               | `src/routes/api/trips/$id/chat.ts`               |
-| `POST`   | `/api/trips/:id/undo`               | `src/routes/api/trips/$id/undo.ts`               |
-| `POST`   | `/api/trips/:id/hotels`             | `src/routes/api/trips/$id/hotels.ts`             |
-| `PATCH`  | `/api/trips/:id/hotels/:hotelId`    | `src/routes/api/trips/$id/hotels/$hotelId.ts`    |
-| `DELETE` | `/api/trips/:id/hotels/:hotelId`    | `src/routes/api/trips/$id/hotels/$hotelId.ts`    |
-| `POST`   | `/api/trips/:id/items`              | `src/routes/api/trips/$id/items.ts`              |
-| `PATCH`  | `/api/trips/:id/items/:itemId`      | `src/routes/api/trips/$id/items/$itemId.ts`      |
-| `DELETE` | `/api/trips/:id/items/:itemId`      | `src/routes/api/trips/$id/items/$itemId.ts`      |
-| `POST`   | `/api/trips/:id/items/:itemId/move` | `src/routes/api/trips/$id/items/$itemId/move.ts` |
-| `GET`    | `/api/trips`                        | `src/routes/api/trips/index.ts`                  |
-| `POST`   | `/api/trips`                        | `src/routes/api/trips/index.ts`                  |

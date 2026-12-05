@@ -15,7 +15,7 @@ import type { LookupResult } from "@/lib/api/types";
 import { previewImageSrc } from "@/lib/image-url.ts";
 import { toastError } from "@/lib/errors";
 
-export type EditableBook = {
+type EditableBook = {
   id: string;
   title: string;
   author: string | null;

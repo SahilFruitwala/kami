@@ -58,7 +58,7 @@ export function hashKeyPart(value: string): string {
   return createHash("sha256").update(value).digest("base64url").slice(0, 32);
 }
 
-export async function cacheGet<T>(key: string): Promise<T | null> {
+async function cacheGet<T>(key: string): Promise<T | null> {
   const redis = getClient();
   if (!redis) return null;
   try {
@@ -86,7 +86,7 @@ function userIdOfKey(key: string): string | null {
 /** Index lifetime: comfortably longer than any per-user value TTL. */
 const USER_INDEX_TTL_SECONDS = 24 * 3600;
 
-export async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
   const redis = getClient();
   if (!redis) return;
   try {
@@ -130,7 +130,7 @@ export async function cached<T>(
 }
 
 /** Per-user cached features: the third key part, `quarto:v1:u:<userId>:<feature>:…`. */
-export type UserCacheFeature = "library" | "shelves";
+type UserCacheFeature = "library" | "shelves";
 
 /** Key prefix for one user's cached reads of a feature. */
 export function userFeatureKey(userId: string, feature: UserCacheFeature, ...parts: string[]) {

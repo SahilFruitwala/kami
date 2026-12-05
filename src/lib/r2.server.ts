@@ -27,22 +27,27 @@ export function r2ObjectUrl(cfg: Pick<R2Config, "accountId" | "bucket">, key: st
 }
 
 /** Presigned URLs may live at most seven days. */
-export const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
+const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 
 /** R2 occasionally answers 500 InternalError; these are worth repeating. */
 const RETRYABLE = (status: number) => status === 429 || status >= 500;
 const ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 60_000;
 
-export type R2StoreOptions = {
+type R2StoreOptions = {
   fetchImpl?: typeof fetch;
   /** Waits between attempts, in ms (tests pass zeros). */
   backoffMs?: number[];
 };
 
+const DEFAULT_BACKOFF_MS = [500, 2000];
+/** The longest one store call can take: every attempt timing out, plus the waits. */
+export const R2_CALL_MAX_MS =
+  ATTEMPTS * REQUEST_TIMEOUT_MS + DEFAULT_BACKOFF_MS.reduce((a, b) => a + b, 0);
+
 export function createR2Store(
   cfg: R2Config,
-  { fetchImpl = fetch, backoffMs = [500, 2000] }: R2StoreOptions = {},
+  { fetchImpl = fetch, backoffMs = DEFAULT_BACKOFF_MS }: R2StoreOptions = {},
 ): ObjectStore {
   const client = new AwsClient({
     accessKeyId: cfg.accessKeyId,

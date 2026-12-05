@@ -4,7 +4,7 @@ export type LibraryTab = "inbox" | "archive";
 export type FolderFilter = "all" | "none" | string;
 export type LibrarySort = "newest" | "oldest" | "longest" | "shortest" | "title";
 
-export type LibraryFilterState = {
+type LibraryFilterState = {
   tab: LibraryTab;
   folderFilter: FolderFilter;
   tagFilter: string | null;

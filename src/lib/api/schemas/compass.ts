@@ -10,13 +10,13 @@ export { GOAL_COLORS, type GoalColor } from "@/lib/compass/colors";
  */
 
 export const MAX_GOALS = 8;
-export const MAX_MILESTONES = 12;
+const MAX_MILESTONES = 12;
 export const MAX_HABITS = 40;
 
 const isoDay = z.string().refine(isIsoDay, "Use a real date (YYYY-MM-DD).");
 const id = z.string().min(1).max(200);
 
-export const scheduleInput = z.discriminatedUnion("rule", [
+const scheduleInput = z.discriminatedUnion("rule", [
   z.object({ rule: z.literal("daily") }),
   z.object({
     rule: z.literal("days"),
@@ -103,7 +103,7 @@ export const reviewInput = z.object({
   }),
 });
 
-export const RETRO_OUTCOMES = ["done", "carried", "dropped"] as const;
+const RETRO_OUTCOMES = ["done", "carried", "dropped"] as const;
 
 export const retroInput = z.object({
   quarter: z.string().regex(/^\d{4}-q[1-4]$/),

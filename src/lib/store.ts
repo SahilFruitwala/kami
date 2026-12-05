@@ -36,7 +36,7 @@ function debouncedRemoteSync(key: string, run: (m: typeof import("./library-remo
 }
 
 /** Send every coalesced note write now (tab hidden / page leaving). */
-export function flushPendingNoteSyncs() {
+function flushPendingNoteSyncs() {
   for (const { timer, run } of [...pendingNoteSyncs.values()]) {
     clearTimeout(timer);
     run();
@@ -50,7 +50,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-export type LibraryState = {
+type LibraryState = {
   library: LibraryItem[];
   folders: Folder[];
   /**

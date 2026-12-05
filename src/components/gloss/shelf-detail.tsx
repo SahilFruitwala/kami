@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { PullOutApi } from "@/components/gloss/pullout.tsx";
 
 /**
  * Opens a shelf book into a full-screen page. The page starts clipped to the
@@ -11,6 +10,16 @@ import type { PullOutApi } from "@/components/gloss/pullout.tsx";
  * The clip animates on the compositor via WAAPI, so it stays smooth while the
  * reader route loads behind it.
  */
+
+/** What an opened page gets to drive its own reveal and closing. */
+export type PullOutApi = {
+  /** Content is in view (drives the staggered reveal). */
+  revealed: boolean | "out";
+  /** Put it back: reverse the sequence, faster. */
+  close: () => void;
+  /** Blur the book and the page away, then run `then` (e.g. navigate). */
+  dissolve: (then: () => void) => void;
+};
 
 const OPEN_MS = 1050;
 const OPEN_EASE = "cubic-bezier(.76,0,.18,1)";

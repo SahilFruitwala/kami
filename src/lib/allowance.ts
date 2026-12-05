@@ -28,7 +28,7 @@ export type AllowanceEntry = {
 /** An unfinished narration's hold on the allowance. */
 export type OpenReservation = { reserved: number; spoken: number };
 
-export type AllowanceSummary = {
+type AllowanceSummary = {
   /** Characters available to start new narrations. */
   available: number;
   /** Characters set aside by unfinished narrations and not yet spoken. */
@@ -36,7 +36,7 @@ export type AllowanceSummary = {
 };
 
 /** A typical long read (~4,000 words), for friendly estimates. */
-export const LONG_ARTICLE_CHARS = 24_000;
+const LONG_ARTICLE_CHARS = 24_000;
 
 export function availableChars(entries: Array<Pick<AllowanceEntry, "chars">>): number {
   return entries.reduce((sum, e) => sum + e.chars, 0);

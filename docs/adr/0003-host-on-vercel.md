@@ -6,7 +6,7 @@ KAMI is a personal app with light, bursty traffic. Hosting should cost nothing w
 
 - Build with Nitro's `vercel` preset (`vite.config.ts`). Static assets go to Vercel's CDN; pages and `/api/*` run as one serverless function.
 - Static security headers live in `vercel.json`; the page CSP is set per response in `src/start.ts`.
-- Work that outlives a response uses `waitUntil` from `@vercel/functions` (`src/server/background.ts`). Narration and research stay inside the Hobby function budget (300 s) by handing off to a fresh invocation (ADR 0001).
+- Work that outlives a response uses `waitUntil` from `@vercel/functions` (`src/server/background.ts`). Narration stays inside the Hobby function budget (300 s) by handing off to a fresh invocation (ADR 0001).
 - The Postgres pool is attached with `attachDatabasePool` so idle connections close before an instance is suspended (`src/lib/db.server.ts`).
 - Data and services stay off Vercel and portable: Postgres on Neon, files on R2, auth on Clerk, cache on Upstash.
 

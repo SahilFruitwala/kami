@@ -2,7 +2,7 @@ import { useUser } from "@clerk/tanstack-react-start";
 import { authEnabled } from "./client";
 
 /** Normalized user shape used across the app, auth on or off. */
-export type AppUser = {
+type AppUser = {
   id: string;
   displayName: string | null;
   primaryEmail: string | null;
@@ -15,7 +15,7 @@ export type AppUser = {
  * Stable fallback user, used ONLY when auth is disabled
  * (`VITE_AUTH_ENABLED=false`).
  */
-export const DEV_USER: AppUser = {
+const DEV_USER: AppUser = {
   id: "dev-user",
   displayName: "Dev User",
   primaryEmail: "dev@example.com",
@@ -24,7 +24,7 @@ export const DEV_USER: AppUser = {
 };
 
 /** `useCurrentUserState()` result: the user plus the session-loading flag. */
-export type CurrentUserState = {
+type CurrentUserState = {
   /** The user — `null` BOTH while the session loads and when signed out. */
   user: AppUser | null;
   /** True while the session is still resolving — don't treat `user: null` as signed out yet. */

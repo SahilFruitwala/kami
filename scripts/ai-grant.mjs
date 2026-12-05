@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Turn library AI (and the trip agent / Research) on or off for one user.
+ * Turn library AI on or off for one user.
  * Everyone starts off; this is the operator's only way to flip the flag.
  *
  *   pnpm ai:grant <email> on

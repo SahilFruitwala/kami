@@ -27,8 +27,6 @@ export type SitePane =
   | "home"
   | "compass"
   | "library"
-  | "trips"
-  | "research"
   | "vault"
   | "movies"
   | "series"
@@ -114,7 +112,7 @@ export function SiteHeader({
 
   useEffect(() => setShelvesOpen(false), [active]);
 
-  // The phone tab bar scrolls; keep the current page's tab in view (Research and Wishlist sit last).
+  // The phone tab bar scrolls; keep the current page's tab in view (Wishlist sits last).
   const tabBar = useRef<HTMLUListElement>(null);
   useEffect(() => {
     tabBar.current

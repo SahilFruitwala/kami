@@ -21,7 +21,7 @@ function getStoredTheme(): Theme | null {
   return stored === "light" || stored === "dark" ? stored : null;
 }
 
-export function applyTheme(theme: Theme) {
+function applyTheme(theme: Theme) {
   if (typeof document === "undefined") return;
   document.documentElement.classList.toggle("dark", theme === "dark");
   document.documentElement.style.colorScheme = theme;
@@ -40,7 +40,7 @@ type ThemeState = {
  * inks the sheet to Sumi, light mode restores the reader's preferred light
  * paper (Pale/Aged). A manual paper pick still wins until the next toggle.
  */
-export function syncReaderPaper(theme: Theme) {
+function syncReaderPaper(theme: Theme) {
   try {
     const prefs = useReaderPrefs.getState();
     if (theme === "dark") {

@@ -3,7 +3,7 @@ import { bookSpineLook, compareTopics, hueOf, topicOf, type TopicId } from "@/li
 
 /** Pure grouping / ordering behind the library's shelf and topics views. */
 
-export type TopicGroups = {
+type TopicGroups = {
   /** Topic of every item, computed once. */
   topicById: Map<string, TopicId>;
   /** One bucket per topic (in topic order), newest first inside each. */

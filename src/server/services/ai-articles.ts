@@ -49,7 +49,7 @@ const summarySchema = z.object({
 
 const hashContent = (html: string) => createHash("sha256").update(html).digest("hex");
 
-export type ArticleForAi = {
+type ArticleForAi = {
   id: string;
   title: string;
   author: string;

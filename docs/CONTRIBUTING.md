@@ -44,7 +44,7 @@ function MyFeaturePage() {
 
 An endpoint is a few small pieces — keep business logic out of the route file.
 
-**a. Request schema** — `src/lib/api/schemas/<domain>.ts` (isomorphic: Zod + `src/lib` pure helpers only, no DB or server imports). The server validates with it and the client derives its request type from it, so the two can't drift (see `schemas/library.ts`, `schemas/trips.ts`):
+**a. Request schema** — `src/lib/api/schemas/<domain>.ts` (isomorphic: Zod + `src/lib` pure helpers only, no DB or server imports). The server validates with it and the client derives its request type from it, so the two can't drift (see `schemas/library.ts`, `schemas/compass.ts`):
 
 ```ts
 import { z } from "zod";

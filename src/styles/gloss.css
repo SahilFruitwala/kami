@@ -141,11 +141,6 @@
   line-height: 1;
   letter-spacing: -0.02em;
 }
-.g-caps {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 500;
-}
 
 /* ——— Segmented control ——— */
 .g-seg-pill {
@@ -496,66 +491,6 @@
   );
   box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.15);
 }
-.g-group-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 6px;
-  border: 1px solid var(--g-line);
-  background: var(--g-paper-raised);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--g-ink);
-}
-
-/* Divider card between groups on a continuous shelf */
-.g-divider {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 30px;
-  margin: 0 6px;
-  border-radius: 3px 3px 1px 1px;
-  background: var(--g-paper-raised);
-  box-shadow:
-    0 0 0 1px var(--g-line),
-    0 2px 4px rgba(28, 26, 23, 0.08);
-  overflow: hidden;
-}
-.g-divider-tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 28px;
-  flex-shrink: 0;
-  background: var(--div);
-  color: #fff;
-}
-.g-divider-text {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-  min-height: 0;
-  overflow: hidden;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--g-ink);
-}
-.g-divider-count {
-  color: var(--g-ink-muted);
-  font-weight: 500;
-}
 
 /* Spine — the shared lift / focus treatment. Book, VHS and DVD spines all
    render inside a `.g-spine` button. */
@@ -702,138 +637,6 @@
   white-space: nowrap;
   line-height: 1.05;
 }
-.g-spine-label {
-  display: flex;
-  justify-content: center;
-  padding: 6px 2px;
-  border-radius: 1px;
-  background: var(--g-cream);
-  color: var(--spine-dark);
-}
-.g-ribbon {
-  position: absolute;
-  top: -2px;
-  width: 6px;
-  height: 34px;
-  background: var(--g-accent-red);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
-}
-
-/* ——— Angled book ———
-   A real 3D box: cover (the article banner), spine and page edge. It rests
-   turned 45° with the cover facing left and the spine on the right; hover or
-   focus squares it to the viewer without changing the slot's width. */
-.g-abook-slot {
-  position: relative;
-  display: block;
-  perspective: 1000px;
-}
-.g-abook {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: var(--W);
-  height: 100%;
-  margin-left: calc(var(--W) / -2);
-  transform-style: preserve-3d;
-  transform: rotateY(-45deg);
-  transition: transform 550ms var(--g-spring);
-}
-.g-spine:hover .g-abook,
-.g-spine:focus-visible .g-abook {
-  transform: translateZ(26px) rotateY(0deg);
-}
-.g-abook-face {
-  position: absolute;
-  top: 0;
-  backface-visibility: hidden;
-  overflow: hidden;
-}
-.g-abook-cover {
-  left: 0;
-  width: 100%;
-  height: 100%;
-  transform: translateZ(calc(var(--T) / 2));
-}
-.g-abook-spine {
-  left: calc(var(--W) / 2 - var(--T) / 2);
-  width: var(--T);
-  height: 100%;
-  transform: rotateY(90deg) translateZ(calc(var(--W) / 2));
-}
-.g-abook-pages {
-  left: calc(var(--W) / 2 - var(--T) / 2);
-  top: 3px;
-  width: var(--T);
-  height: calc(100% - 6px);
-  transform: rotateY(-90deg) translateZ(calc(var(--W) / 2 - 2px));
-  background: repeating-linear-gradient(90deg, #efe8d4 0 1.5px, #e0d8c0 1.5px 2.5px);
-  border-radius: 2px 0 0 2px;
-}
-.g-abook .g-book-spine {
-  border-radius: 0 3px 3px 0;
-}
-/* Mirror the cover: hinge on the right, banner across the top. */
-.g-abook .g-cover {
-  border-radius: 4px 2px 2px 4px;
-}
-.g-abook .g-cover::before {
-  left: auto;
-  right: 0;
-  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.08);
-}
-.g-abook .g-cover::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    255deg,
-    rgba(255, 255, 255, 0.14),
-    rgba(255, 255, 255, 0) 35%,
-    rgba(0, 0, 0, 0.12)
-  );
-}
-.g-abook .g-cover-frame {
-  inset: 3.7cqw 6cqw 3.7cqw 3.7cqw;
-}
-.g-abook .g-cover-art {
-  margin: 8cqw 10cqw 0 8cqw;
-  aspect-ratio: 16 / 10;
-}
-.g-abook .g-cover-meta,
-.g-abook .g-cover-title,
-.g-abook .g-cover-author {
-  margin-left: 8cqw;
-  margin-right: 10cqw;
-}
-.g-abook .g-cover-author {
-  margin-top: auto;
-  margin-bottom: 4cqw;
-}
-/* The angled book turns instead of lifting, and rises above its neighbours. */
-.g-spine:has(.g-abook):hover,
-.g-spine:has(.g-abook):focus-visible {
-  transform: none;
-}
-.g-slot:has(.g-abook):hover,
-.g-slot:has(.g-abook):focus-within {
-  z-index: 3;
-}
-
-/* ——— Lying books (decoration at the end of a filtered shelf) ——— */
-.g-lying {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  gap: 1px;
-}
-.g-lying span {
-  display: block;
-  height: 16px;
-  border-radius: 2px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12);
-}
 
 /* ——— Cover (book) ——— */
 .g-cover {
@@ -923,63 +726,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-/* ——— Endpaper + bookplate ——— */
-.g-endpaper {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  background-color: var(--tint);
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--mid) 45%, transparent) 1.2px,
-    transparent 1.6px
-  );
-  background-size: 14px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-.g-plate {
-  width: min(72%, 310px);
-  padding: 22px 20px 18px;
-  transform: rotate(-1.5deg);
-  border-radius: 2px;
-  background: #fbf7ea;
-  color: #2a251c;
-  box-shadow: var(--g-shadow-plate);
-  text-align: center;
-  outline: 1px solid color-mix(in srgb, var(--dark) 35%, transparent);
-  outline-offset: -8px;
-}
-
-/* ——— 3D pull-out stage ——— */
-.g-stage {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  perspective: 1600px;
-  perspective-origin: 50% 50%;
-  overflow: hidden;
-}
-.g-stage-hit {
-  position: absolute;
-  inset: 0;
-}
-.g-stage * {
-  /* keep pieces crisp while moving */
-  -webkit-font-smoothing: antialiased;
-}
-.g-3d {
-  position: absolute;
-  transform-style: preserve-3d;
-}
-.g-face {
-  position: absolute;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  overflow: hidden;
-}
 .g-page {
   border-radius: 2px 4px 4px 2px;
   background: var(--g-paper-raised);
@@ -1027,76 +773,9 @@
   opacity: 0.5;
 }
 
-/* ——— Topic cards ——— */
-.g-topic-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--tint);
-  text-align: left;
-  transition: box-shadow 250ms var(--g-ease-out);
-  animation: g-card-in 250ms var(--g-ease-out) both;
-  animation-delay: calc(var(--i, 0) * 30ms);
-}
-.g-topic-card:hover {
-  box-shadow: var(--g-shadow-card);
-}
-.g-topic-card:focus-visible {
-  outline: 2px solid var(--g-ink);
-  outline-offset: 3px;
-}
-.g-topic-card .g-topic-art {
-  transition: transform 250ms var(--g-ease-out);
-}
-.g-topic-card:hover .g-topic-art {
-  transform: scale(1.03);
-}
-@keyframes g-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
-.g-bar {
-  transform-origin: bottom;
-  animation: g-grow 200ms var(--g-ease-out) both;
-  animation-delay: calc(250ms + var(--b, 0) * 10ms);
-}
-@keyframes g-grow {
-  from {
-    transform: scaleY(0);
-  }
-}
 .g-art {
   background-color: var(--g-cream);
   color: var(--dark);
-}
-
-/* ——— Front-facing covers (topic page / covers view) ——— */
-.g-tilt {
-  display: block;
-  width: 100%;
-  border-radius: 4px;
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
-    translateY(var(--ty, 0px));
-  transition:
-    transform 200ms var(--g-ease-out),
-    box-shadow 200ms var(--g-ease-out);
-  box-shadow: 0 2px 6px rgba(28, 26, 23, 0.12);
-  will-change: transform;
-}
-.g-tilt[data-hover="true"] {
-  --ty: -4px;
-  box-shadow: 0 18px 30px -12px rgba(28, 26, 23, 0.4);
-}
-.g-tilt:focus-visible {
-  outline: 2px solid var(--g-ink);
-  outline-offset: 3px;
-}
-.g-tilt[data-state="pulled"] {
-  visibility: hidden;
 }
 
 /* ——— VHS ——— */
@@ -1241,138 +920,6 @@
     var(--sleeve);
 }
 
-/* Inside a VHS clamshell: the cassette */
-.g-clam {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: radial-gradient(ellipse at 50% 40%, #3a3631 0%, #1c1a17 70%), #1c1a17;
-}
-.g-cassette {
-  position: relative;
-  width: 82%;
-  aspect-ratio: 187 / 103;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #2a2724, #161412);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 10px 24px rgba(0, 0, 0, 0.5);
-  transform: rotate(-90deg) scale(1.55);
-}
-.g-cassette-label {
-  position: absolute;
-  top: 8%;
-  left: 14%;
-  right: 14%;
-  height: 26%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 2px;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 7px, rgba(60, 90, 160, 0.25) 7px 8px), #f7f2e2;
-  color: #1d2a6b;
-  font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
-  font-size: 13px;
-  padding: 0 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.g-cassette-window {
-  position: absolute;
-  left: 22%;
-  right: 22%;
-  bottom: 18%;
-  height: 34%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 6%;
-  border-radius: 4px;
-  background: rgba(20, 18, 16, 0.85);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06);
-}
-.g-reel {
-  position: relative;
-  width: 30%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #ddd 0 14%, transparent 15%),
-    repeating-conic-gradient(#e9e4d8 0 10deg, #1a1816 10deg 60deg), #1a1816;
-  box-shadow: 0 0 0 var(--tape, 4px) #3a2a1d;
-}
-.g-reel--spin {
-  animation: g-spin 0.8s linear infinite;
-}
-@keyframes g-spin {
-  to {
-    transform: rotate(-360deg);
-  }
-}
-
-/* Inside a case: the poster, under clear plastic, with the media on top */
-.g-inside-art {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.g-inside-art img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.g-inside-art::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.55) 100%),
-    linear-gradient(
-      120deg,
-      rgba(255, 255, 255, 0.22) 0%,
-      transparent 30%,
-      transparent 70%,
-      rgba(255, 255, 255, 0.08) 100%
-    );
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    inset 0 0 30px rgba(0, 0, 0, 0.35);
-}
-.g-cassette.g-cassette--flat {
-  position: absolute;
-  left: 7%;
-  right: 7%;
-  bottom: 6%;
-  width: auto;
-  transform: rotate(-2deg);
-}
-.g-disc.g-disc--tucked {
-  position: absolute;
-  width: 74%;
-  right: -16%;
-  bottom: 5%;
-}
-.g-disc-caption {
-  position: absolute;
-  left: 7%;
-  bottom: 5%;
-  z-index: 1;
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.6);
-}
-
 /* ——— DVD ——— */
 .g-dvd-spine {
   position: relative;
@@ -1487,84 +1034,6 @@
   color: #fff;
   font-family: var(--font-sans);
 }
-.g-tray {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background:
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 0 46%,
-      rgba(0, 0, 0, 0.35) 46.5%,
-      transparent 48%
-    ),
-    linear-gradient(160deg, var(--case), color-mix(in srgb, var(--case) 70%, #000));
-}
-.g-disc {
-  position: relative;
-  width: 84%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-      circle,
-      transparent 0 7%,
-      #d9dbe0 7.5% 15%,
-      rgba(0, 0, 0, 0.08) 15.5% 16%,
-      transparent 16.5%
-    ),
-    conic-gradient(
-      from 20deg,
-      #e8e9ee,
-      #b5d5f2,
-      #f0c1e6,
-      #f6f0b5,
-      #b8f0d5,
-      #c5c8f3,
-      #e8e9ee,
-      #f3d0b8,
-      #b5d5f2,
-      #e8e9ee
-    );
-  box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.35),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
-}
-.g-disc-label {
-  position: absolute;
-  inset: 3%;
-  border-radius: 50%;
-  overflow: hidden;
-  -webkit-mask: radial-gradient(circle, transparent 0 18%, #000 18.5%);
-  mask: radial-gradient(circle, transparent 0 18%, #000 18.5%);
-  background: var(--case);
-}
-.g-disc-label img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.92;
-}
-.g-disc-label::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: conic-gradient(
-    from 200deg,
-    transparent 0 20%,
-    rgba(255, 255, 255, 0.25) 26%,
-    transparent 32% 70%,
-    rgba(255, 255, 255, 0.18) 76%,
-    transparent 82%
-  );
-}
-.g-disc--spin {
-  animation: g-spin 0.6s linear infinite;
-}
 
 /* ——— Reader reveal (spec: "Opening the reader") ———
    The page arrives from a blur and rises 12px; the floating bar follows. */
@@ -1627,17 +1096,9 @@
 }
 
 /* ——— Dissolve into another page ——— */
-@keyframes g-dissolve {
-  to {
-    opacity: 0;
-    filter: blur(6px);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .g-slot--enter,
-  .g-topic-card,
-  .g-bar,
   .g-fade-late,
   .g-reveal[data-on="true"] > * {
     animation: g-fade 150ms linear both !important;
@@ -1647,16 +1108,6 @@
   .g-spine:focus-visible,
   .g-spine[data-state="lifting"] {
     transform: none;
-  }
-  .g-abook {
-    transition-duration: 1ms;
-  }
-  .g-tilt {
-    transform: none !important;
-  }
-  .g-reel--spin,
-  .g-disc--spin {
-    animation: none;
   }
 }
 

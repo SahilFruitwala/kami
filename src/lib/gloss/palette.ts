@@ -9,7 +9,7 @@ import type { ItemStatus } from "@/lib/schema.ts";
  * The built-in categories have hand-picked families; any other tag borrows
  * one, chosen by hashing its name so it stays the same.
  */
-export type TopicFamily = {
+type TopicFamily = {
   dark: string;
   mid: string;
   light: string;
@@ -57,25 +57,6 @@ const TOPIC_LABELS: Record<KnownTopic, string> = {
   opinion: "Opinion",
   other: "Other",
   unsorted: "Unsorted",
-};
-
-const TOPIC_BLURBS: Record<KnownTopic, string> = {
-  technology: "Machines, software and the people who build them.",
-  science: "How the world works, one careful experiment at a time.",
-  business: "Companies, markets and the craft of making things people buy.",
-  finance: "Money, where it goes, and why it moves.",
-  politics: "Power, policy and the arguments that shape them.",
-  health: "Bodies, minds and the science of feeling better.",
-  culture: "Books, film, music and the stories we tell each other.",
-  history: "What happened, and what it still means.",
-  design: "Form, type and the quiet decisions behind good things.",
-  education: "Learning, teaching and the long road to understanding.",
-  travel: "Places worth the trip, and how to see them well.",
-  food: "Kitchens, recipes and the pleasure of eating well.",
-  sports: "Games, athletes and the drama of competition.",
-  opinion: "Essays that take a side and argue it well.",
-  other: "Pieces that refuse a neat label.",
-  unsorted: "Not tagged yet. Auto-tag sorts these onto the right shelf.",
 };
 
 function isKnown(topic: TopicId): topic is KnownTopic {
@@ -138,11 +119,6 @@ export function topicLabel(topic: TopicId, tags?: readonly string[]): string {
   );
 }
 
-export function topicBlurb(topic: TopicId): string {
-  if (isKnown(topic)) return TOPIC_BLURBS[topic];
-  return `Everything you've tagged “${topic}”.`;
-}
-
 const CATEGORY_RANK = new Map<string, number>(TAG_CATEGORIES.map((c, i) => [c, i]));
 
 /** Display order for shelves and chips: built-in categories, then other tags A–Z, then Unsorted. */
@@ -179,9 +155,9 @@ export function seeded(seed: string): () => number {
   };
 }
 
-export type TitleStyle = "serif" | "italic" | "caps";
+type TitleStyle = "serif" | "italic" | "caps";
 
-export type BookSpineLook = {
+type BookSpineLook = {
   width: number;
   height: number;
   color: string;
@@ -266,7 +242,7 @@ const SLEEVES: { sleeve: string; ink: string; band: string }[] = [
 
 const STICKERS = ["BE KIND REWIND", "NEW RELEASE", "2 NIGHTS", "STAFF PICK"] as const;
 
-export type VhsLook = {
+type VhsLook = {
   width: number;
   height: number;
   sleeve: string;
@@ -304,7 +280,7 @@ const CASES: { case: string; ink: string }[] = [
   { case: "#5A1820", ink: "#F2E6D0" },
 ];
 
-export type DvdLook = {
+type DvdLook = {
   width: number;
   height: number;
   case: string;
@@ -329,10 +305,6 @@ export function dvdLook(id: string, title: string, totalEpisodes: number | null)
     titleSize: title.length > 24 ? 9 : title.length > 16 ? 10 : 11.5,
   };
 }
-
-/** Closed sleeve / keepcase sizes at full scale (px). */
-export const VHS_COVER = { w: 350, h: 630 };
-export const DVD_COVER = { w: 420, h: 594 };
 
 export const STATUS_DOT: Record<ItemStatus, string> = {
   to_try: "#5E8C61",
@@ -396,35 +368,4 @@ export function giftLook(id: string, title: string) {
   };
 }
 
-export const GIFT_COVER = { w: 400, h: 520 };
-export const BOOK_COVER = { w: 430, h: 620 };
-
 export type MediaShelfKind = "vhs" | "dvd" | "book" | "gift";
-
-export function mediaCoverSize(kind: MediaShelfKind) {
-  return kind === "vhs"
-    ? VHS_COVER
-    : kind === "dvd"
-      ? DVD_COVER
-      : kind === "book"
-        ? BOOK_COVER
-        : GIFT_COVER;
-}
-
-/** Depth of the pulled-out object relative to its height (spine view vs. cover view). */
-export function mediaDepthRatio(
-  kind: MediaShelfKind,
-  view: "spine" | "cover",
-  item: { id: string; title: string; totalEpisodes: number | null },
-) {
-  if (view === "cover") return kind === "vhs" ? 0.15 : kind === "gift" ? 0.18 : 0.06;
-  const l =
-    kind === "vhs"
-      ? vhsLook(item.id, item.title)
-      : kind === "dvd"
-        ? dvdLook(item.id, item.title, item.totalEpisodes)
-        : kind === "book"
-          ? shelfBookLook(item)
-          : giftLook(item.id, item.title);
-  return l.width / l.height;
-}

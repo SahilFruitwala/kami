@@ -11,6 +11,41 @@ separately in `extension/manifest.json`.
 
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
+- Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
+  lease and the AI model chain, plus engine invariants and the SSRF guard
+  (every IPv4 encoding is blocked exactly when the address is non-public).
+
+### Fixed
+
+- Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
+  (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
+  rendered.
+- Offline saves: an edit that failed and was retried later could overwrite a newer edit to the
+  same thing (rename to "Foo" fails, rename to "Foobar" succeeds, reconnecting puts back "Foo").
+  Library writes now reach the server one at a time, in the order they were made. A write the
+  server refuses for good (such as an item that no longer exists) is dropped rather than retried
+  forever; one that fails for now holds the writes behind it until it goes through.
+- Narration: a slow part (a Deepgram call plus R2 retries) or a tidy step could outlast the run's
+  lease, so a status check restarted a live run and the same part was spoken, and billed, twice.
+  The lease is renewed at the start of every step and lasts 6 minutes (was 4), longer than any
+  step or invocation. A stalled narration therefore waits up to 6 minutes before it restarts.
+
+### Removed (breaking)
+
+- **Trips** (the `/trips` planner, its trip agent and `/api/trips/*`) and **Research** (`/research`,
+  `/api/research/*`, `pnpm research:grant` and its `RESEARCH_*` and `REDDIT_*` settings). Both were
+  already hidden from the app. `FIRECRAWL_API_KEY` now only backs link previews.
+
+### Removed
+
+- About 3,500 lines of dead code left over from the redesign: unused components (the list view,
+  home capture tabs, recent-saved strip, topics grid, the 3D pull-out, VHS/DVD/gift-box shelf
+  art), their CSS, unused keyframes, and exports nothing imported.
+
+### Migration
+
+- None. The trip and research tables stay in the database untouched; see
+  [DATA-MODEL](docs/DATA-MODEL.md) ("Retired").
 
 ## [2.1.0]
 

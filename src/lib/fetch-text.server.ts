@@ -6,7 +6,7 @@ export { BodyTooLargeError };
 
 const MAX_HTML_BYTES = 2_000_000;
 
-export type SafeFetchResult = {
+type SafeFetchResult = {
   status: number;
   headers: Headers;
   finalUrl: string;
@@ -21,7 +21,7 @@ export type SafeFetchResult = {
  * throwing, so callers can do conditional requests and
  * honor Retry-After. Bodies are read with a hard byte cap.
  */
-export async function safeFetch(
+async function safeFetch(
   url: string,
   opts: {
     accept: string;

@@ -36,7 +36,7 @@ export type ReaderFontId = (typeof READER_FONTS)[number]["id"];
 
 /** rem sizes from compact → large; default index 2 matches prior "md" */
 export const READER_FONT_SIZES = [0.95, 1.0625, 1.1875, 1.3125, 1.4375, 1.5625, 1.75] as const;
-export const DEFAULT_READER_FONT_SIZE = 2;
+const DEFAULT_READER_FONT_SIZE = 2;
 
 /**
  * Focus-mode column max-widths in rem. Index 1 (48rem) matches the previous
@@ -45,7 +45,7 @@ export const DEFAULT_READER_FONT_SIZE = 2;
 export const READER_WIDTHS = [40, 48, 56, 64, 80] as const;
 export const DEFAULT_READER_WIDTH = 1;
 
-export type ReaderPrefsState = {
+type ReaderPrefsState = {
   readerFontSize: number;
   readerWidth: number;
   readerFont: ReaderFontId;

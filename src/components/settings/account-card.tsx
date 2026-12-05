@@ -88,7 +88,7 @@ function CharacterPicker() {
 }
 
 /** Edit the Clerk profile name inline (mounted only for real Clerk users). */
-export function ClerkNameEditor({ currentName }: { currentName: string }) {
+function ClerkNameEditor({ currentName }: { currentName: string }) {
   const { user } = useUser();
   const [draft, setDraft] = useState(currentName);
   const [saving, setSaving] = useState(false);

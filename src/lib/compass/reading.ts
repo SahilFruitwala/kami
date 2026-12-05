@@ -39,8 +39,8 @@ export function readingCounts(
   return threshold == null || unit !== "pages" ? true : amount >= threshold;
 }
 
-export type FinishedLink = { habitId: string; mode: "ask" | "auto"; bookId: string };
-export type FinishedBook = { id: string; title: string; completedAt: number | null };
+type FinishedLink = { habitId: string; mode: "ask" | "auto"; bookId: string };
+type FinishedBook = { id: string; title: string; completedAt: number | null };
 
 /**
  * Habits that a finished book fed, as suggestions for the next book. One per

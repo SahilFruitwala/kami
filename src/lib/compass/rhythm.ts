@@ -15,9 +15,9 @@ import {
 } from "./dates.ts";
 
 /** Planning for the next quarter opens this many days before the current one ends. */
-export const PLANNING_LEAD_DAYS = 14;
+const PLANNING_LEAD_DAYS = 14;
 /** Goals left unsorted this long after their quarter ends are dropped automatically. */
-export const RETRO_GRACE_DAYS = 14;
+const RETRO_GRACE_DAYS = 14;
 
 export const firstDay = (q: QuarterKey, weekStart: WeekStart): IsoDay =>
   quarterWeeks(q, weekStart)[0]!;
@@ -54,7 +54,7 @@ export const nextQuarter = (today: IsoDay, weekStart: WeekStart) =>
   shiftQuarter(quarterOf(today, weekStart), 1);
 
 /** How a quarter relates to today. */
-export type QuarterMode = "past" | "current" | "planning";
+type QuarterMode = "past" | "current" | "planning";
 
 export function quarterMode(
   q: QuarterKey,

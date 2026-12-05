@@ -1,5 +1,6 @@
 import { Cover, mins } from "@/components/home/today-desk.tsx";
 import type { LibraryItem } from "@/lib/library-item.ts";
+import { useWarmReader } from "@/hooks/use-warm-reader.ts";
 
 /** Front-loaded cascade: early covers spread out, later ones bunch up, capped at ~260ms. */
 const delay = (i: number) => `${Math.round(Math.sqrt(Math.min(i, 16)) * 65)}ms`;
@@ -16,6 +17,7 @@ export function CoverGrid({
   items: LibraryItem[];
   onOpen: (item: LibraryItem) => void;
 }) {
+  const warmReader = useWarmReader();
   return (
     <ul className="rd-lib-grid" role="list">
       {items.map((item, i) => (
@@ -24,7 +26,13 @@ export function CoverGrid({
           className="rd-lib-card rd-enter"
           style={{ "--enter-delay": delay(i) } as React.CSSProperties}
         >
-          <button type="button" className="rd-lib-open" onClick={() => onOpen(item)}>
+          <button
+            type="button"
+            className="rd-lib-open"
+            onClick={() => onOpen(item)}
+            onPointerEnter={() => warmReader(item)}
+            onFocus={() => warmReader(item)}
+          >
             <Cover item={item} />
             <h5>{item.title}</h5>
             <span className="rd-sub">

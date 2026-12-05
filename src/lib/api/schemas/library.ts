@@ -41,13 +41,13 @@ const httpUrlField = z
   .max(L.url)
   .refine(isHttpUrl, "Only http(s) links can be saved.");
 
-export const tagOpSchema = z.discriminatedUnion("op", [
+const tagOpSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("add"), tag: tagSchema }),
   z.object({ op: z.literal("remove"), tag: tagSchema }),
   z.object({ op: z.literal("rename"), from: tagSchema, to: tagSchema }),
 ]);
 
-export const highlightOpSchema = z.discriminatedUnion("op", [
+const highlightOpSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("add"), highlight: highlightSchema }),
   z.object({ op: z.literal("remove"), id: z.string().min(1).max(200) }),
   z.object({

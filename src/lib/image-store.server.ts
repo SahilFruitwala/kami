@@ -61,7 +61,7 @@ function asServed(bytes: Uint8Array): FetchedImage {
   return { ok: true, bytes, mime };
 }
 
-export type LoadImageOptions = {
+type LoadImageOptions = {
   fetchImpl?: Fetcher;
   /**
    * Asked before keeping a newly fetched image. The proxy passes a per-user
@@ -99,7 +99,7 @@ export async function loadImage(
 }
 
 /** At most this many images are copied per save; the rest copy when first viewed. */
-export const MAX_WARM_IMAGES = 40;
+const MAX_WARM_IMAGES = 40;
 const WARM_CONCURRENCY = 4;
 
 /** The distinct proxy targets an article shows: its hero, then its body's images. */

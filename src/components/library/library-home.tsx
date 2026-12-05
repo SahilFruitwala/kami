@@ -1,3 +1,4 @@
+import { useWarmReader } from "@/hooks/use-warm-reader.ts";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Layers, LayoutGrid, LibraryBig, SlidersHorizontal } from "lucide-react";
 import { CoverGrid } from "@/components/library/cover-grid.tsx";
@@ -85,6 +86,7 @@ export function LibraryHome({
   onOpenItem: (item: LibraryItem) => void;
   onOpenBulk?: () => void;
 }) {
+  const warmReader = useWarmReader();
   const deferredQuery = useDeferredValue(filters.query);
   const library = useLibraryStore((s) => s.library);
   const libraryTotal = useLibraryStore((s) => s.libraryTotal);
@@ -363,7 +365,11 @@ export function LibraryHome({
                   .filter(Boolean)
                   .join(" · ")
               }
-              onOpen={(it, from) => setPicked({ id: it.id, from })}
+              onOpen={(it, from) => {
+                // The book page's Read button is the likely next click.
+                warmReader(it);
+                setPicked({ id: it.id, from });
+              }}
             />
             <p className="mt-4 text-center font-sans text-[13px] text-ink-muted">
               Swipe or use the arrow keys to walk the shelf, click the middle book to open it.

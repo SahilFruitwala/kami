@@ -5,8 +5,8 @@ import { userFeatureFlags } from "@/lib/schema";
 
 /**
  * Per-user flags on `user_feature_flags`. Missing row = every flag off.
- * The `ai` flag is the operator switch for library AI, the trip agent, and
- * Research; a provider key on the server is still required.
+ * The `ai` flag is the operator switch for library AI; a provider key on the
+ * server is still required.
  */
 
 export async function userHasAiFlag(userId: string): Promise<boolean> {

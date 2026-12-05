@@ -38,7 +38,7 @@ export function toOPML(library: LibraryItem[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head>\n    <title>Kami Library Export</title>\n    <dateCreated>${new Date().toUTCString()}</dateCreated>\n  </head>\n  <body>\n${outlines}\n  </body>\n</opml>\n`;
 }
 
-export type ImportedLink = { title: string; url: string };
+type ImportedLink = { title: string; url: string };
 
 export function parseOPML(text: string): ImportedLink[] {
   const doc = new DOMParser().parseFromString(text, "text/xml");
@@ -58,7 +58,7 @@ export function parseOPML(text: string): ImportedLink[] {
   return out;
 }
 
-export type ImportedLibrary = { library: LibraryItem[]; folders: Folder[] };
+type ImportedLibrary = { library: LibraryItem[]; folders: Folder[] };
 
 export function parseLibraryJson(text: string): ImportedLibrary {
   const parsed = JSON.parse(text) as {
@@ -128,7 +128,7 @@ export function toVaultCsv(library: LibraryItem[]): string {
 
 /** Canonical URL key for duplicate detection: lowercase host, no www,
  *  no trailing slash, no query/hash. */
-export function normalizeUrlKey(url: string): string {
+function normalizeUrlKey(url: string): string {
   try {
     const u = new URL(url.trim());
     const host = u.hostname.toLowerCase().replace(/^www\./, "");
