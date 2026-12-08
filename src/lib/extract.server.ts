@@ -205,6 +205,25 @@ function readabilityResult(
 }
 
 /**
+ * The sanitizer drops <math> (MathML is an XSS vector), so keep each formula
+ * as its LaTeX source in <code>, which Defuddle records in data-latex.
+ */
+function mathToLatex(html: string): string {
+  if (!/<math[\s>]/i.test(html)) return html;
+  const { document } = parseHTML(`<div id="root">${html}</div>`);
+  const root = document.getElementById("root");
+  if (!root) return html;
+  for (const math of Array.from(root.querySelectorAll("math"))) {
+    const latex = (math.getAttribute("data-latex") || math.getAttribute("alttext") || "").trim();
+    if (!latex) continue;
+    const code = document.createElement("code");
+    code.textContent = latex;
+    math.replaceWith(code);
+  }
+  return root.innerHTML;
+}
+
+/**
  * Defuddle: the main extractor. It keeps footnotes, code and math that
  * Readability tends to drop, has rules for many sites, and reads schema.org
  * and meta tags itself. Runs synchronously with `useAsync: false`, so it never
@@ -229,6 +248,9 @@ function defuddleArticle(
     result = new DefuddleClass(document as unknown as Document, {
       url: pageUrl,
       useAsync: false,
+      // Its "metadata list" pattern removes real short lists at the end of
+      // posts; turning it off only lets an occasional byline line through.
+      removeContentPatterns: false,
     }).parse();
   } catch {
     return null;
@@ -243,7 +265,7 @@ function defuddleArticle(
     // og:site_name first: in a JSON-LD @graph Defuddle can report the author as the site.
     siteName: meta.siteName || (result.site && result.site !== result.author ? result.site : ""),
     published: meta.published || formatTweetDate(result.published),
-    contentHtml: result.content,
+    contentHtml: mathToLatex(result.content),
     source,
     heroImage: meta.heroImage || image,
     excerpt: result.description || undefined,

@@ -87,3 +87,27 @@ describe("metadata Defuddle gets wrong", () => {
     assert.equal(article.author, "");
   });
 });
+
+describe("content Defuddle would lose", () => {
+  const words =
+    "<p>Some real words that make up a paragraph in the article body for counting.</p>".repeat(6);
+
+  it("keeps a short list at the end of a post", () => {
+    const article = articleFromCapturedPage({
+      url: "https://jane.example.com/posts/sqlite/",
+      title: "",
+      html: `<html><head><title>SQLite</title></head><body><main><h1>SQLite</h1>${words}<ul><li>Back up with <code>.backup</code></li><li>Use <code>busy_timeout</code></li></ul><p class="tags">Tags: <a href="/tags/sqlite">sqlite</a></p></main></body></html>`,
+    });
+    assert.match(article.contentHtml, /busy_timeout/);
+  });
+
+  it("keeps math as LaTeX instead of dropping it", () => {
+    const article = articleFromCapturedPage({
+      url: "https://math.example.com/post",
+      title: "",
+      html: `<html><head><title>Math</title></head><body><article><h1>Math</h1>${words}<p>The identity <math alttext="e^{i\\pi}+1=0"><semantics><mrow><mi>e</mi></mrow><annotation encoding="application/x-tex">e^{i\\pi}+1=0</annotation></semantics></math> is famous.</p>${words}</article></body></html>`,
+    });
+    assert.match(article.contentHtml, /<code>e\^\{i\\pi\}\+1=0<\/code>/);
+    assert.doesNotMatch(article.contentHtml, /<math/i);
+  });
+});
