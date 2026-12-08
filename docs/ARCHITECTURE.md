@@ -13,7 +13,7 @@ src/routes/api/*  ──apiHandler (src/server/http.ts)──►  userId
 src/server/services/*  (business logic)
         │
         ├─ Drizzle → Postgres (DATABASE_URL)
-        ├─ extract.server.ts → Readability / Jina / X APIs
+        ├─ extract.server.ts → Defuddle / Readability / Jina / X APIs
         └─ cache.server.ts → Upstash Redis (optional)
 ```
 
@@ -192,7 +192,7 @@ flowchart TD
   B -->|HTML| D[POST /api/articles/import]
   B -->|link only| E[POST /api/articles/link]
   C --> F{Classify}
-  F -->|web| G[SSRF-safe fetch → site rules e.g. Substack → Readability]
+  F -->|web| G[SSRF-safe fetch → site rules e.g. Substack → Defuddle → Readability]
   F -->|X| H[fxtwitter / helpers]
   G -->|fail| I[Jina Reader fallback]
   H --> J[Normalized article]
@@ -208,6 +208,8 @@ flowchart TD
 Extraction lives in `src/lib/extract.server.ts`. Public URL checks and redirect handling are intentional security surfaces — tighten, don’t bypass.
 
 Site rules run before Readability when a site's markup is known: `src/lib/extract-substack.server.ts` takes Substack's `.body.markup` directly (custom domains included) and strips subscribe widgets / share buttons, unwraps image links, renders footnotes and embeds, and notes paywalled tails. Add new site rules alongside it.
+
+Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags too. Our own metadata reading (`extractJsonLd`, og/meta tags) still wins for site name and date, and fills gaps: Defuddle misses plain-string JSON-LD authors and images inside `@graph`, and can report the author as the site. The Substack rule stays because Defuddle's Substack handling drops footnotes, the paywall note and custom-domain detection. It runs with `useAsync: false`, so it never calls third-party APIs from the server, and with `removeContentPatterns: false`, because that step removed real short lists at the end of posts. The sanitizer still drops `<math>`, so formulas are kept as their LaTeX source in `<code>`. If it finds fewer than 40 words, Readability gets a fresh copy of the page.
 
 ### Browser capture handoff
 
@@ -305,7 +307,7 @@ model failure leaves the body alone and marks the article `failed`.
 
 ### Extraction fallback
 
-When Readability finds nothing on a fetched page, extraction used to keep
+When neither Defuddle nor Readability finds anything on a fetched page, extraction used to keep
 the page's first 4,000 characters of text (menus and all). With AI set up,
 `extractArticleFromUrl` first tries `aiExtractFallback`: the page's
 readable blocks (headings, paragraphs, list items, quotes, code, figures,

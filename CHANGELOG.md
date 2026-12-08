@@ -9,6 +9,9 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are
+  kept as LaTeX, and
+  more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 - Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
