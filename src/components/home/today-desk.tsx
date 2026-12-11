@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, type CSSProperties } from "react";
+import { useLibraryBoot } from "@/hooks/use-library-boot.ts";
+import { useCurrentUser } from "@/lib/auth/use-current-user.ts";
 import { useDeskStats } from "@/hooks/use-desk-stats.ts";
 import { hashString, topicOf } from "@/lib/gloss/palette.ts";
 import { previewImageSrc } from "@/lib/image-url.ts";
@@ -47,14 +49,45 @@ const read = (item: LibraryItem) => ({ to: "/read" as const, search: { id: item.
 /** Entrance order for the page; non-uniform gaps read as one settling motion. */
 export const enter = (ms: number) => ({ "--enter-delay": `${ms}ms` }) as CSSProperties;
 
+/** True while the signed-in user's library is still being fetched. */
+export function useLibraryLoading() {
+  const user = useCurrentUser();
+  const boot = useLibraryBoot(user?.id);
+  return Boolean(user) && !boot.isSuccess && !boot.isError;
+}
+
+function DeskSkeleton() {
+  return (
+    <div role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">Loading your library…</span>
+      <div className="rd-grid-home" aria-hidden="true">
+        <div className="rd-card h-56 animate-pulse" />
+        <div className="rd-card h-56 animate-pulse" />
+      </div>
+      <div className="rd-stats mt-4" aria-hidden="true">
+        {[0, 1, 2, 3].map((k) => (
+          <div key={k} className="rd-card h-20 animate-pulse" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function TodayDate({ waiting }: { waiting: number }) {
   const now = new Date();
+  const loading = useLibraryLoading();
   return (
     <div className="rd-date">
       <b>{now.getDate()}</b>
       {now.toLocaleDateString(undefined, { weekday: "long", month: "long" })}
       <br />
-      {waiting} {waiting === 1 ? "piece" : "pieces"} waiting
+      {loading ? (
+        <span className="inline-block h-3 w-24 animate-pulse rounded-full bg-line align-middle" />
+      ) : (
+        <>
+          {waiting} {waiting === 1 ? "piece" : "pieces"} waiting
+        </>
+      )}
     </div>
   );
 }
@@ -63,6 +96,7 @@ export function TodayDate({ waiting }: { waiting: number }) {
 export function TodayDesk() {
   const library = useLibraryStore((s) => s.library);
   const stats = useDeskStats();
+  const loading = useLibraryLoading();
   const inbox = useMemo(
     () => library.filter((i) => !i.archived).sort((a, b) => b.savedAt - a.savedAt),
     [library],
@@ -88,6 +122,8 @@ export function TodayDesk() {
     }
     return { savedWeek, days };
   }, [library]);
+
+  if (loading && !lead) return <DeskSkeleton />;
 
   if (!lead) {
     return (
