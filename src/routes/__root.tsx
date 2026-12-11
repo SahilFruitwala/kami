@@ -13,6 +13,7 @@ import { getAppQueryClient } from "@/lib/query-client";
 import { Toaster } from "sonner";
 import { useTheme } from "@/hooks/use-theme.ts";
 import appCss from "../styles.css?url";
+import { PageLoading } from "@/components/page-loading.tsx";
 import { ConfirmHost } from "@/components/confirm-dialog.tsx";
 
 const APP_NAME = "KAMI";
@@ -123,7 +124,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={getAppQueryClient()}>
       {authMounted ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<PageLoading />}>
           <AuthProvider>
             <ThemeShell />
           </AuthProvider>
