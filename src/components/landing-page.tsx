@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
+  Compass,
   Headphones,
   Highlighter,
   LibraryBig,
@@ -106,6 +107,10 @@ const FAQS = [
   {
     q: "How does listening work?",
     a: "Tap Listen in the reader and KAMI narrates the article in the background. The audio is private to you. English only for now, and it uses a narration allowance set by whoever runs your KAMI.",
+  },
+  {
+    q: "What is Compass?",
+    a: "A planner for goals, quarters, and habits. Link a book or article to a habit or milestone and see your progress week by week.",
   },
   {
     q: "Can I get my data out?",
@@ -287,6 +292,24 @@ export function LandingPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        {/* Compass */}
+        <section
+          aria-labelledby="compass-heading"
+          className="mx-auto w-full max-w-[720px] px-5 pt-28 text-center sm:px-7"
+        >
+          <Compass className="mx-auto size-5 text-persimmon" aria-hidden="true" />
+          <h2
+            id="compass-heading"
+            className="mt-3 font-display text-[clamp(1.8rem,3.4vw,2.6rem)] leading-[1.1] font-normal tracking-tight text-balance"
+          >
+            Turn reading into a practice.
+          </h2>
+          <p className="mx-auto mt-2.5 max-w-[52ch] font-sans text-base text-ink-soft">
+            Compass keeps your yearly goals, quarterly plans, and daily habits in one place, and
+            links them to the books and articles that feed them.
+          </p>
         </section>
 
         {/* Pillars */}
