@@ -82,9 +82,15 @@ function CompassBody({ view }: { view: CompassView }) {
   if (isLoading || !model || !snap) {
     return (
       <div className="cp-wrap">
-        <p className="cp-note">
+        <p className="cp-note" role={error ? "alert" : "status"}>
           {error ? "Compass couldn't load. Refresh to try again." : "Loading Compass…"}
         </p>
+        {error ? null : (
+          <div className="mt-4 flex flex-col gap-3" aria-hidden="true">
+            <div className="h-24 animate-pulse rounded-xl bg-paper-warm" />
+            <div className="h-24 animate-pulse rounded-xl bg-paper-warm" />
+          </div>
+        )}
       </div>
     );
   }
