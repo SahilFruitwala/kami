@@ -13,8 +13,10 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   FoldHorizontal,
   PenLine,
+  Download,
   Printer,
   Share2,
   UnfoldHorizontal,
@@ -44,6 +46,8 @@ import {
   NarrationRefusalDialog,
   NarrationVoiceDialog,
 } from "@/components/reader/narration.tsx";
+import { KindleButton } from "@/components/reader/kindle.tsx";
+import { kindleApi } from "@/lib/api/kindle";
 import { useNarration } from "@/hooks/use-narration.ts";
 import { ReaderPrefsPanel } from "@/components/reader/reader-prefs.tsx";
 import { WashiTag } from "@/components/kami.tsx";
@@ -319,6 +323,20 @@ export function ReaderView({
     setEditMenu(null);
   }
 
+  /** The browser's print dialog saves as PDF, and names the file after the page title. */
+  function downloadPdf() {
+    const title = document.title;
+    document.title = article.title.trim() || title;
+    window.addEventListener(
+      "afterprint",
+      () => {
+        document.title = title;
+      },
+      { once: true },
+    );
+    window.print();
+  }
+
   async function copyReading() {
     const lines = [
       `# ${article.title}`,
@@ -436,6 +454,7 @@ export function ReaderView({
           onTogglePrefs={() => setPrefsOpen((open) => !open)}
           onArchive={onArchive}
           narration={<NarrationButton narration={narration} />}
+          kindle={<KindleButton articleId={item.id} />}
           prefsPanel={
             <ReaderPrefsPanel
               readerFontSize={readerFontSize}
@@ -474,7 +493,7 @@ export function ReaderView({
         {/* Reading sheet — in focus the page uses this same paper, so the card edge is gone */}
         <div
           className={cn(
-            "relative rounded-xl p-6 transition-colors duration-300 sm:p-8 lg:p-12",
+            "kami-print-sheet relative rounded-xl p-6 transition-colors duration-300 sm:p-8 lg:p-12",
             zen ? "shadow-none" : "shadow-[var(--shadow-raised)]",
           )}
           style={zen ? { ...sheetStyle, border: "none" } : sheetStyle}
@@ -590,6 +609,22 @@ export function ReaderView({
                       >
                         <Printer className="size-3.5 shrink-0" aria-hidden="true" />
                         Print
+                      </button>
+                      <a
+                        href={kindleApi.downloadUrl(item.id)}
+                        download
+                        className="flex items-center gap-1.5 underline underline-offset-2 transition-colors hover:text-hanko"
+                      >
+                        <Download className="size-3.5 shrink-0" aria-hidden="true" />
+                        Download EPUB
+                      </a>
+                      <button
+                        type="button"
+                        onClick={downloadPdf}
+                        className="flex items-center gap-1.5 underline underline-offset-2 transition-colors hover:text-hanko"
+                      >
+                        <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                        Download PDF
                       </button>
                     </p>
                   </footer>

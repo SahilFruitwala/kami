@@ -12,6 +12,7 @@ import { AutoOrganizeCard } from "@/components/settings/auto-organize-card.tsx";
 import { OrganizeCard } from "@/components/settings/organize-card.tsx";
 import { DataCard } from "@/components/settings/data-card.tsx";
 import { ListeningCard } from "@/components/settings/listening-card.tsx";
+import { KindleCard } from "@/components/settings/kindle-card.tsx";
 import { HelpCard } from "@/components/settings/help-card.tsx";
 
 export const Route = createFileRoute("/settings")({
@@ -65,6 +66,7 @@ function Settings() {
         <OrganizeCard />
         <AutoOrganizeCard />
         <ListeningCard />
+        <KindleCard />
         <DataCard />
         <HelpCard />
       </div>

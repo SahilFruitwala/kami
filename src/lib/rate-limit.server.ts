@@ -25,6 +25,8 @@ const RATE_LIMITS = {
   ai: { limit: 300, windowSeconds: 3600 },
   /** Create audio (each start can spend Deepgram credit on a whole article). */
   narration: { limit: 30, windowSeconds: 3600 },
+  /** EPUB downloads and sends to Kindle (each fetches images; a send uses the mail quota). */
+  kindle: { limit: 40, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
@@ -36,7 +38,12 @@ export type RateLimitBucket = keyof typeof RATE_LIMITS;
  * else fails open so normal reading/saving keeps working (a refused
  * `imageStore` still shows the image; it just isn't kept).
  */
-const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set(["ai", "narration", "imageStore"]);
+const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set([
+  "ai",
+  "narration",
+  "imageStore",
+  "kindle",
+]);
 
 export class RateLimitError extends Error {
   readonly status = 429;

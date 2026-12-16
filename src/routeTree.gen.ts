@@ -36,6 +36,7 @@ import { Route as ApiCompassLogsRouteImport } from './routes/api/compass/logs'
 import { Route as ApiCompassRetroRouteImport } from './routes/api/compass/retro'
 import { Route as ApiCompassReviewsRouteImport } from './routes/api/compass/reviews'
 import { Route as ApiCompassSettingsRouteImport } from './routes/api/compass/settings'
+import { Route as ApiKindleIndexRouteImport } from './routes/api/kindle/index'
 import { Route as ApiLibraryIndexRouteImport } from './routes/api/library/index'
 import { Route as ApiLibraryBulkRouteImport } from './routes/api/library/bulk'
 import { Route as ApiLibraryExportRouteImport } from './routes/api/library/export'
@@ -67,6 +68,7 @@ import { Route as ApiCompassHabitsIdRouteImport } from './routes/api/compass/hab
 import { Route as ApiCompassMilestonesIdRouteImport } from './routes/api/compass/milestones/$id'
 import { Route as ApiCompassQuartersQuarterRouteImport } from './routes/api/compass/quarters/$quarter'
 import { Route as ApiCompassYearYearRouteImport } from './routes/api/compass/year/$year'
+import { Route as ApiKindleArticlesIdRouteImport } from './routes/api/kindle/articles/$id'
 import { Route as ApiLibraryFoldersIndexRouteImport } from './routes/api/library/folders/index'
 import { Route as ApiLibraryFoldersIdRouteImport } from './routes/api/library/folders/$id'
 import { Route as ApiLibraryItemsIndexRouteImport } from './routes/api/library/items/index'
@@ -228,6 +230,11 @@ const ApiCompassSettingsRoute = ApiCompassSettingsRouteImport.update({
   path: '/api/compass/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKindleIndexRoute = ApiKindleIndexRouteImport.update({
+  id: '/api/kindle/',
+  path: '/api/kindle/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLibraryIndexRoute = ApiLibraryIndexRouteImport.update({
   id: '/api/library/',
   path: '/api/library/',
@@ -384,6 +391,11 @@ const ApiCompassQuartersQuarterRoute =
 const ApiCompassYearYearRoute = ApiCompassYearYearRouteImport.update({
   id: '/api/compass/year/$year',
   path: '/api/compass/year/$year',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKindleArticlesIdRoute = ApiKindleArticlesIdRouteImport.update({
+  id: '/api/kindle/articles/$id',
+  path: '/api/kindle/articles/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLibraryFoldersIndexRoute = ApiLibraryFoldersIndexRouteImport.update({
@@ -569,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/shelves/series/$id': typeof ShelvesSeriesIdRoute
   '/api/allowance/': typeof ApiAllowanceIndexRoute
   '/api/compass/': typeof ApiCompassIndexRoute
+  '/api/kindle/': typeof ApiKindleIndexRoute
   '/api/library/': typeof ApiLibraryIndexRoute
   '/api/reading-links/': typeof ApiReadingLinksIndexRoute
   '/shelves/books/': typeof ShelvesBooksIndexRoute
@@ -579,6 +592,7 @@ export interface FileRoutesByFullPath {
   '/api/compass/milestones/$id': typeof ApiCompassMilestonesIdRoute
   '/api/compass/quarters/$quarter': typeof ApiCompassQuartersQuarterRoute
   '/api/compass/year/$year': typeof ApiCompassYearYearRoute
+  '/api/kindle/articles/$id': typeof ApiKindleArticlesIdRoute
   '/api/library/folders/$id': typeof ApiLibraryFoldersIdRoute
   '/api/library/items/$id': typeof ApiLibraryItemsIdRoute
   '/api/narrations/$id/audio': typeof ApiNarrationsIdAudioRoute
@@ -653,6 +667,7 @@ export interface FileRoutesByTo {
   '/shelves/series/$id': typeof ShelvesSeriesIdRoute
   '/api/allowance': typeof ApiAllowanceIndexRoute
   '/api/compass': typeof ApiCompassIndexRoute
+  '/api/kindle': typeof ApiKindleIndexRoute
   '/api/library': typeof ApiLibraryIndexRoute
   '/api/reading-links': typeof ApiReadingLinksIndexRoute
   '/shelves/books': typeof ShelvesBooksIndexRoute
@@ -663,6 +678,7 @@ export interface FileRoutesByTo {
   '/api/compass/milestones/$id': typeof ApiCompassMilestonesIdRoute
   '/api/compass/quarters/$quarter': typeof ApiCompassQuartersQuarterRoute
   '/api/compass/year/$year': typeof ApiCompassYearYearRoute
+  '/api/kindle/articles/$id': typeof ApiKindleArticlesIdRoute
   '/api/library/folders/$id': typeof ApiLibraryFoldersIdRoute
   '/api/library/items/$id': typeof ApiLibraryItemsIdRoute
   '/api/narrations/$id/audio': typeof ApiNarrationsIdAudioRoute
@@ -739,6 +755,7 @@ export interface FileRoutesById {
   '/shelves/series/$id': typeof ShelvesSeriesIdRoute
   '/api/allowance/': typeof ApiAllowanceIndexRoute
   '/api/compass/': typeof ApiCompassIndexRoute
+  '/api/kindle/': typeof ApiKindleIndexRoute
   '/api/library/': typeof ApiLibraryIndexRoute
   '/api/reading-links/': typeof ApiReadingLinksIndexRoute
   '/shelves/books/': typeof ShelvesBooksIndexRoute
@@ -749,6 +766,7 @@ export interface FileRoutesById {
   '/api/compass/milestones/$id': typeof ApiCompassMilestonesIdRoute
   '/api/compass/quarters/$quarter': typeof ApiCompassQuartersQuarterRoute
   '/api/compass/year/$year': typeof ApiCompassYearYearRoute
+  '/api/kindle/articles/$id': typeof ApiKindleArticlesIdRoute
   '/api/library/folders/$id': typeof ApiLibraryFoldersIdRoute
   '/api/library/items/$id': typeof ApiLibraryItemsIdRoute
   '/api/narrations/$id/audio': typeof ApiNarrationsIdAudioRoute
@@ -826,6 +844,7 @@ export interface FileRouteTypes {
     | '/shelves/series/$id'
     | '/api/allowance/'
     | '/api/compass/'
+    | '/api/kindle/'
     | '/api/library/'
     | '/api/reading-links/'
     | '/shelves/books/'
@@ -836,6 +855,7 @@ export interface FileRouteTypes {
     | '/api/compass/milestones/$id'
     | '/api/compass/quarters/$quarter'
     | '/api/compass/year/$year'
+    | '/api/kindle/articles/$id'
     | '/api/library/folders/$id'
     | '/api/library/items/$id'
     | '/api/narrations/$id/audio'
@@ -910,6 +930,7 @@ export interface FileRouteTypes {
     | '/shelves/series/$id'
     | '/api/allowance'
     | '/api/compass'
+    | '/api/kindle'
     | '/api/library'
     | '/api/reading-links'
     | '/shelves/books'
@@ -920,6 +941,7 @@ export interface FileRouteTypes {
     | '/api/compass/milestones/$id'
     | '/api/compass/quarters/$quarter'
     | '/api/compass/year/$year'
+    | '/api/kindle/articles/$id'
     | '/api/library/folders/$id'
     | '/api/library/items/$id'
     | '/api/narrations/$id/audio'
@@ -995,6 +1017,7 @@ export interface FileRouteTypes {
     | '/shelves/series/$id'
     | '/api/allowance/'
     | '/api/compass/'
+    | '/api/kindle/'
     | '/api/library/'
     | '/api/reading-links/'
     | '/shelves/books/'
@@ -1005,6 +1028,7 @@ export interface FileRouteTypes {
     | '/api/compass/milestones/$id'
     | '/api/compass/quarters/$quarter'
     | '/api/compass/year/$year'
+    | '/api/kindle/articles/$id'
     | '/api/library/folders/$id'
     | '/api/library/items/$id'
     | '/api/narrations/$id/audio'
@@ -1076,6 +1100,7 @@ export interface RootRouteChildren {
   CompassQQuarterRoute: typeof CompassQQuarterRoute
   ApiAllowanceIndexRoute: typeof ApiAllowanceIndexRoute
   ApiCompassIndexRoute: typeof ApiCompassIndexRoute
+  ApiKindleIndexRoute: typeof ApiKindleIndexRoute
   ApiLibraryIndexRoute: typeof ApiLibraryIndexRoute
   ApiReadingLinksIndexRoute: typeof ApiReadingLinksIndexRoute
   ApiCompassGoalsIdRoute: typeof ApiCompassGoalsIdRoute
@@ -1083,6 +1108,7 @@ export interface RootRouteChildren {
   ApiCompassMilestonesIdRoute: typeof ApiCompassMilestonesIdRoute
   ApiCompassQuartersQuarterRoute: typeof ApiCompassQuartersQuarterRoute
   ApiCompassYearYearRoute: typeof ApiCompassYearYearRoute
+  ApiKindleArticlesIdRoute: typeof ApiKindleArticlesIdRoute
   ApiLibraryFoldersIdRoute: typeof ApiLibraryFoldersIdRoute
   ApiLibraryItemsIdRoute: typeof ApiLibraryItemsIdRoute
   ApiReadingLinksIdCompleteRoute: typeof ApiReadingLinksIdCompleteRoute
@@ -1301,6 +1327,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCompassSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/kindle/': {
+      id: '/api/kindle/'
+      path: '/api/kindle'
+      fullPath: '/api/kindle/'
+      preLoaderRoute: typeof ApiKindleIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/library/': {
       id: '/api/library/'
       path: '/api/library'
@@ -1516,6 +1549,13 @@ declare module '@tanstack/react-router' {
       path: '/api/compass/year/$year'
       fullPath: '/api/compass/year/$year'
       preLoaderRoute: typeof ApiCompassYearYearRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/kindle/articles/$id': {
+      id: '/api/kindle/articles/$id'
+      path: '/api/kindle/articles/$id'
+      fullPath: '/api/kindle/articles/$id'
+      preLoaderRoute: typeof ApiKindleArticlesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/library/folders/': {
@@ -1778,6 +1818,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompassQQuarterRoute: CompassQQuarterRoute,
   ApiAllowanceIndexRoute: ApiAllowanceIndexRoute,
   ApiCompassIndexRoute: ApiCompassIndexRoute,
+  ApiKindleIndexRoute: ApiKindleIndexRoute,
   ApiLibraryIndexRoute: ApiLibraryIndexRoute,
   ApiReadingLinksIndexRoute: ApiReadingLinksIndexRoute,
   ApiCompassGoalsIdRoute: ApiCompassGoalsIdRoute,
@@ -1785,6 +1826,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCompassMilestonesIdRoute: ApiCompassMilestonesIdRoute,
   ApiCompassQuartersQuarterRoute: ApiCompassQuartersQuarterRoute,
   ApiCompassYearYearRoute: ApiCompassYearYearRoute,
+  ApiKindleArticlesIdRoute: ApiKindleArticlesIdRoute,
   ApiLibraryFoldersIdRoute: ApiLibraryFoldersIdRoute,
   ApiLibraryItemsIdRoute: ApiLibraryItemsIdRoute,
   ApiReadingLinksIdCompleteRoute: ApiReadingLinksIdCompleteRoute,

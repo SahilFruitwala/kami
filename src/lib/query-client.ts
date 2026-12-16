@@ -47,6 +47,9 @@ export const queryKeys = {
     allowance: () => [...queryKeys.narration.all, "allowance"] as const,
     article: (articleId: string) => [...queryKeys.narration.all, "article", articleId] as const,
   },
+  kindle: {
+    all: ["kindle"] as const,
+  },
   library: {
     all: ["library"] as const,
     /** The one-time library boot for a signed-in user (see useLibraryBoot). */

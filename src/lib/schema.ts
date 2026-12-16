@@ -693,3 +693,12 @@ export const compassReviews = pgTable(
   },
   (t) => [uniqueIndex("compass_reviews_week_idx").on(t.quarterId, t.weekStart)],
 );
+
+/** Send to Kindle — `migrations/0032_kindle.sql`. */
+export const kindleSettings = pgTable("kindle_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
