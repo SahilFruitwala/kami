@@ -54,6 +54,18 @@ Reading a cached summary or the Original copy is still allowed.
 | ------ | ---------- | ----------------------- |
 | `GET`  | `/api/img` | `src/routes/api/img.ts` |
 
+### kindle
+
+Emailing needs `RESEND_API_KEY` and `KINDLE_FROM_EMAIL` (otherwise `POST` answers 503);
+downloading the EPUB always works.
+
+| Method | Path                       | Source                                  |
+| ------ | -------------------------- | --------------------------------------- |
+| `GET`  | `/api/kindle`              | `src/routes/api/kindle/index.ts`        |
+| `PUT`  | `/api/kindle`              | `src/routes/api/kindle/index.ts`        |
+| `GET`  | `/api/kindle/articles/:id` | `src/routes/api/kindle/articles/$id.ts` |
+| `POST` | `/api/kindle/articles/:id` | `src/routes/api/kindle/articles/$id.ts` |
+
 ### library
 
 | Method   | Path                       | Source                                    |

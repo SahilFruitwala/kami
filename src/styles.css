@@ -937,14 +937,29 @@
    Rows replay per query via `key={debounced}` + per-row delay. */
 
 @media print {
-  header,
+  /* The article's own <header> holds its title, so it stays. */
+  header:not(article header),
   footer,
   aside[aria-label="Marginalia and reflection notes"],
   .fixed {
     display: none !important;
   }
+  html,
+  body,
   .kami-desk {
-    background: #fff;
+    background: #fff !important;
+  }
+  /* Ink on white, whatever the theme or paper tone on screen. */
+  .kami-print-sheet {
+    background: #fff !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color-scheme: light !important;
+  }
+  .kami-print-sheet,
+  .kami-print-sheet * {
+    color: #111 !important;
   }
 }
 
