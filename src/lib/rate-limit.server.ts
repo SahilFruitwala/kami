@@ -25,6 +25,8 @@ const RATE_LIMITS = {
   ai: { limit: 300, windowSeconds: 3600 },
   /** Create audio (each start can spend Deepgram credit on a whole article). */
   narration: { limit: 30, windowSeconds: 3600 },
+  /** Rows added by read-later imports (no outbound fetches, so a generous budget; dry runs cost a tenth). */
+  import: { limit: 20_000, windowSeconds: 3600 },
   /** EPUB downloads and sends to Kindle (each fetches images; a send uses the mail quota). */
   kindle: { limit: 40, windowSeconds: 3600 },
 } as const;

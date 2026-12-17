@@ -104,3 +104,42 @@ export const libraryTagOpBody = z.discriminatedUnion("op", [
   z.object({ op: z.literal("rename"), from: tagSchema, to: tagSchema }),
   z.object({ op: z.literal("remove"), tag: tagSchema }),
 ]);
+
+/** Most links one `POST /api/library/import-links` request carries; clients chunk larger files. */
+export const IMPORT_LINKS_MAX = 2000;
+
+/**
+ * One row parsed from a Pocket / Instapaper / Matter / Omnivore export.
+ * Deliberately lenient about *content* (a bad URL is reported per row, not a
+ * 400 for the whole chunk) and strict about sizes; the service clamps to
+ * `LIBRARY_LIMITS`.
+ */
+export const importLinkSchema = z.object({
+  url: z.string().trim().max(L.url),
+  title: z.string().max(2000).optional(),
+  author: z.string().max(2000).optional(),
+  tags: z.array(z.string().max(500)).max(200).optional(),
+  archived: z.boolean().optional(),
+  favorited: z.boolean().optional(),
+  /** Epoch milliseconds. */
+  savedAt: z.number().int().min(0).max(8_640_000_000_000_000).optional(),
+  contentHtml: z.string().max(L.contentHtml).optional(),
+  folderName: z.string().max(500).optional(),
+  highlights: z
+    .array(
+      z.object({
+        text: z.string().max(20_000),
+        note: z.string().max(20_000).optional(),
+        createdAt: z.number().int().min(0).max(8_640_000_000_000_000).optional(),
+      }),
+    )
+    .max(1000)
+    .optional(),
+});
+
+/** `POST /api/library/import-links` — rows parsed client-side from a read-later export. */
+export const importLinksBody = z.object({
+  links: z.array(importLinkSchema).min(1).max(IMPORT_LINKS_MAX),
+  /** Count what would be added without writing anything. */
+  dryRun: z.boolean().optional(),
+});
