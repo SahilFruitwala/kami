@@ -68,22 +68,38 @@ downloading the EPUB always works.
 
 ### library
 
-| Method   | Path                       | Source                                    |
-| -------- | -------------------------- | ----------------------------------------- |
-| `POST`   | `/api/library/bulk`        | `src/routes/api/library/bulk.ts`          |
-| `GET`    | `/api/library/export`      | `src/routes/api/library/export.ts`        |
-| `PATCH`  | `/api/library/folders/:id` | `src/routes/api/library/folders/$id.ts`   |
-| `DELETE` | `/api/library/folders/:id` | `src/routes/api/library/folders/$id.ts`   |
-| `POST`   | `/api/library/folders`     | `src/routes/api/library/folders/index.ts` |
-| `POST`   | `/api/library/import`      | `src/routes/api/library/import.ts`        |
-| `GET`    | `/api/library`             | `src/routes/api/library/index.ts`         |
-| `DELETE` | `/api/library`             | `src/routes/api/library/index.ts`         |
-| `GET`    | `/api/library/items/:id`   | `src/routes/api/library/items/$id.ts`     |
-| `PATCH`  | `/api/library/items/:id`   | `src/routes/api/library/items/$id.ts`     |
-| `DELETE` | `/api/library/items/:id`   | `src/routes/api/library/items/$id.ts`     |
-| `POST`   | `/api/library/items`       | `src/routes/api/library/items/index.ts`   |
-| `POST`   | `/api/library/save`        | `src/routes/api/library/save.ts`          |
-| `POST`   | `/api/library/tags`        | `src/routes/api/library/tags.ts`          |
+`POST /api/library/import-links` adds links parsed client-side from a Pocket,
+Instapaper, Matter or Omnivore export. Body `{ links: [{ url, title?, author?, tags?,
+archived?, favorited?, savedAt?, contentHtml?, folderName?, highlights? }], dryRun? }`,
+at most 2000 links per request (the web app chunks larger files). Each URL is
+normalized; invalid, private or non-http(s) addresses (e.g. `instapaper-private://`)
+come back in `errors`. A URL already in the library is counted in `skipped` and left
+untouched (tags, highlights and note are never overwritten). New rows are link-only
+stubs (or carry `contentHtml` when given, as for Matter) — nothing is fetched and the
+`extract` budget is not charged; the reader fetches a stub when it is first opened.
+`folderName` reuses or creates a folder, filing into none once the folder cap is
+reached (reported in `warnings`); highlights are capped like the reader's. With
+`dryRun: true` nothing is written and `imported` is the number that would be.
+Response `{ imported, skipped, errors: [{ url, error }], warnings }`. Rate limited per
+row on its own `import` budget (a dry run costs a tenth).
+
+| Method   | Path                        | Source                                    |
+| -------- | --------------------------- | ----------------------------------------- |
+| `POST`   | `/api/library/bulk`         | `src/routes/api/library/bulk.ts`          |
+| `GET`    | `/api/library/export`       | `src/routes/api/library/export.ts`        |
+| `PATCH`  | `/api/library/folders/:id`  | `src/routes/api/library/folders/$id.ts`   |
+| `DELETE` | `/api/library/folders/:id`  | `src/routes/api/library/folders/$id.ts`   |
+| `POST`   | `/api/library/folders`      | `src/routes/api/library/folders/index.ts` |
+| `POST`   | `/api/library/import`       | `src/routes/api/library/import.ts`        |
+| `POST`   | `/api/library/import-links` | `src/routes/api/library/import-links.ts`  |
+| `GET`    | `/api/library`              | `src/routes/api/library/index.ts`         |
+| `DELETE` | `/api/library`              | `src/routes/api/library/index.ts`         |
+| `GET`    | `/api/library/items/:id`    | `src/routes/api/library/items/$id.ts`     |
+| `PATCH`  | `/api/library/items/:id`    | `src/routes/api/library/items/$id.ts`     |
+| `DELETE` | `/api/library/items/:id`    | `src/routes/api/library/items/$id.ts`     |
+| `POST`   | `/api/library/items`        | `src/routes/api/library/items/index.ts`   |
+| `POST`   | `/api/library/save`         | `src/routes/api/library/save.ts`          |
+| `POST`   | `/api/library/tags`         | `src/routes/api/library/tags.ts`          |
 
 ### lookup
 
@@ -122,6 +138,7 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 | `POST`   | `/api/shelves/book/:id/page-count`    | `src/routes/api/shelves/book/$id/page-count.ts`    |
 | `PUT`    | `/api/shelves/book/:id/progress`      | `src/routes/api/shelves/book/$id/progress.ts`      |
 | `POST`   | `/api/shelves/book/import`            | `src/routes/api/shelves/book/import.ts`            |
+| `POST`   | `/api/shelves/movie/import`           | `src/routes/api/shelves/movie/import.ts`           |
 | `GET`    | `/api/shelves/counts`                 | `src/routes/api/shelves/counts.ts`                 |
 | `POST`   | `/api/shelves/tv/:id/episodes/toggle` | `src/routes/api/shelves/tv/$id/episodes/toggle.ts` |
 | `GET`    | `/api/shelves/tv/:id/seasons/:season` | `src/routes/api/shelves/tv/$id/seasons/$season.ts` |

@@ -1,10 +1,12 @@
 import type { z } from "zod";
 import type { libraryItemPatch, libraryTagOpBody } from "./schemas/library";
 import type { Folder, LibraryItem } from "@/lib/library-item";
+import type { ImportLink } from "@/lib/import/types";
 import { http, orNull, seg } from "./client";
 import {
   LIBRARY_BOOT_LIMIT,
   type BulkSaveLinksResult,
+  type ImportLinksResult,
   type LibraryCursor,
   type LibraryPage,
   type LibrarySnapshot,
@@ -42,6 +44,13 @@ export const libraryApi = {
 
   /** Extract + save up to 50 links in one go. */
   bulkSave: (urls: string[]) => http.post<BulkSaveLinksResult>("/api/library/bulk", { urls }),
+
+  /**
+   * Add links from a Pocket / Instapaper / Matter / Omnivore export as stubs (up to 2000 a
+   * request). Saved URLs are skipped untouched; `dryRun` counts without writing.
+   */
+  importLinks: (links: ImportLink[], opts: { dryRun?: boolean } = {}) =>
+    http.post<ImportLinksResult>("/api/library/import-links", { links, dryRun: opts.dryRun }),
 
   items: {
     /** Article with body, or null when missing / not yours. */

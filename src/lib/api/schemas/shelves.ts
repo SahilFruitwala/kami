@@ -98,3 +98,25 @@ export const importBooksBody = z.object({
     )
     .max(10_000),
 });
+
+/** Most films one `POST /api/shelves/movie/import` request carries (each can cost a TMDB search). */
+export const IMPORT_MOVIES_MAX = 2000;
+
+/** `POST /api/shelves/movie/import` — films parsed client-side from a Letterboxd export. */
+export const importMoviesBody = z.object({
+  movies: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(500),
+        year: z.number().int().min(1800).max(3000).optional(),
+        /** Half stars, as Letterboxd rates. */
+        rating: z.number().min(0.5).max(5).multipleOf(0.5).optional(),
+        status: z.enum(["to_try", "done"]),
+        letterboxdUri: z.string().max(500).optional(),
+        date: z.iso.date().optional(),
+      }),
+    )
+    .max(IMPORT_MOVIES_MAX),
+  /** Match against TMDB and report, but write nothing. */
+  dryRun: z.boolean().optional(),
+});

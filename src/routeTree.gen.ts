@@ -41,6 +41,7 @@ import { Route as ApiLibraryIndexRouteImport } from './routes/api/library/index'
 import { Route as ApiLibraryBulkRouteImport } from './routes/api/library/bulk'
 import { Route as ApiLibraryExportRouteImport } from './routes/api/library/export'
 import { Route as ApiLibraryImportRouteImport } from './routes/api/library/import'
+import { Route as ApiLibraryImportLinksRouteImport } from './routes/api/library/import-links'
 import { Route as ApiLibrarySaveRouteImport } from './routes/api/library/save'
 import { Route as ApiLibraryTagsRouteImport } from './routes/api/library/tags'
 import { Route as ApiLookupBooksRouteImport } from './routes/api/lookup/books'
@@ -82,6 +83,7 @@ import { Route as ApiShelvesTypeIndexRouteImport } from './routes/api/shelves/$t
 import { Route as ApiShelvesTypeIdRouteImport } from './routes/api/shelves/$type/$id'
 import { Route as ApiShelvesTypeDuplicatesRouteImport } from './routes/api/shelves/$type/duplicates'
 import { Route as ApiShelvesBookImportRouteImport } from './routes/api/shelves/book/import'
+import { Route as ApiShelvesMovieImportRouteImport } from './routes/api/shelves/movie/import'
 import { Route as ApiAiArticlesIdAutotagRouteImport } from './routes/api/ai/articles/$id/autotag'
 import { Route as ApiAiArticlesIdOriginalRouteImport } from './routes/api/ai/articles/$id/original'
 import { Route as ApiAiArticlesIdRestoreOriginalRouteImport } from './routes/api/ai/articles/$id/restore-original'
@@ -253,6 +255,11 @@ const ApiLibraryExportRoute = ApiLibraryExportRouteImport.update({
 const ApiLibraryImportRoute = ApiLibraryImportRouteImport.update({
   id: '/api/library/import',
   path: '/api/library/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLibraryImportLinksRoute = ApiLibraryImportLinksRouteImport.update({
+  id: '/api/library/import-links',
+  path: '/api/library/import-links',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLibrarySaveRoute = ApiLibrarySaveRouteImport.update({
@@ -466,6 +473,11 @@ const ApiShelvesBookImportRoute = ApiShelvesBookImportRouteImport.update({
   path: '/api/shelves/book/import',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiShelvesMovieImportRoute = ApiShelvesMovieImportRouteImport.update({
+  id: '/api/shelves/movie/import',
+  path: '/api/shelves/movie/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiArticlesIdAutotagRoute = ApiAiArticlesIdAutotagRouteImport.update({
   id: '/api/ai/articles/$id/autotag',
   path: '/api/ai/articles/$id/autotag',
@@ -563,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/api/library/bulk': typeof ApiLibraryBulkRoute
   '/api/library/export': typeof ApiLibraryExportRoute
   '/api/library/import': typeof ApiLibraryImportRoute
+  '/api/library/import-links': typeof ApiLibraryImportLinksRoute
   '/api/library/save': typeof ApiLibrarySaveRoute
   '/api/library/tags': typeof ApiLibraryTagsRoute
   '/api/lookup/books': typeof ApiLookupBooksRoute
@@ -602,6 +615,7 @@ export interface FileRoutesByFullPath {
   '/api/shelves/$type/$id': typeof ApiShelvesTypeIdRoute
   '/api/shelves/$type/duplicates': typeof ApiShelvesTypeDuplicatesRoute
   '/api/shelves/book/import': typeof ApiShelvesBookImportRoute
+  '/api/shelves/movie/import': typeof ApiShelvesMovieImportRoute
   '/api/compass/goals/': typeof ApiCompassGoalsIndexRoute
   '/api/compass/habits/': typeof ApiCompassHabitsIndexRoute
   '/api/library/folders/': typeof ApiLibraryFoldersIndexRoute
@@ -649,6 +663,7 @@ export interface FileRoutesByTo {
   '/api/library/bulk': typeof ApiLibraryBulkRoute
   '/api/library/export': typeof ApiLibraryExportRoute
   '/api/library/import': typeof ApiLibraryImportRoute
+  '/api/library/import-links': typeof ApiLibraryImportLinksRoute
   '/api/library/save': typeof ApiLibrarySaveRoute
   '/api/library/tags': typeof ApiLibraryTagsRoute
   '/api/lookup/books': typeof ApiLookupBooksRoute
@@ -688,6 +703,7 @@ export interface FileRoutesByTo {
   '/api/shelves/$type/$id': typeof ApiShelvesTypeIdRoute
   '/api/shelves/$type/duplicates': typeof ApiShelvesTypeDuplicatesRoute
   '/api/shelves/book/import': typeof ApiShelvesBookImportRoute
+  '/api/shelves/movie/import': typeof ApiShelvesMovieImportRoute
   '/api/compass/goals': typeof ApiCompassGoalsIndexRoute
   '/api/compass/habits': typeof ApiCompassHabitsIndexRoute
   '/api/library/folders': typeof ApiLibraryFoldersIndexRoute
@@ -737,6 +753,7 @@ export interface FileRoutesById {
   '/api/library/bulk': typeof ApiLibraryBulkRoute
   '/api/library/export': typeof ApiLibraryExportRoute
   '/api/library/import': typeof ApiLibraryImportRoute
+  '/api/library/import-links': typeof ApiLibraryImportLinksRoute
   '/api/library/save': typeof ApiLibrarySaveRoute
   '/api/library/tags': typeof ApiLibraryTagsRoute
   '/api/lookup/books': typeof ApiLookupBooksRoute
@@ -776,6 +793,7 @@ export interface FileRoutesById {
   '/api/shelves/$type/$id': typeof ApiShelvesTypeIdRoute
   '/api/shelves/$type/duplicates': typeof ApiShelvesTypeDuplicatesRoute
   '/api/shelves/book/import': typeof ApiShelvesBookImportRoute
+  '/api/shelves/movie/import': typeof ApiShelvesMovieImportRoute
   '/api/compass/goals/': typeof ApiCompassGoalsIndexRoute
   '/api/compass/habits/': typeof ApiCompassHabitsIndexRoute
   '/api/library/folders/': typeof ApiLibraryFoldersIndexRoute
@@ -826,6 +844,7 @@ export interface FileRouteTypes {
     | '/api/library/bulk'
     | '/api/library/export'
     | '/api/library/import'
+    | '/api/library/import-links'
     | '/api/library/save'
     | '/api/library/tags'
     | '/api/lookup/books'
@@ -865,6 +884,7 @@ export interface FileRouteTypes {
     | '/api/shelves/$type/$id'
     | '/api/shelves/$type/duplicates'
     | '/api/shelves/book/import'
+    | '/api/shelves/movie/import'
     | '/api/compass/goals/'
     | '/api/compass/habits/'
     | '/api/library/folders/'
@@ -912,6 +932,7 @@ export interface FileRouteTypes {
     | '/api/library/bulk'
     | '/api/library/export'
     | '/api/library/import'
+    | '/api/library/import-links'
     | '/api/library/save'
     | '/api/library/tags'
     | '/api/lookup/books'
@@ -951,6 +972,7 @@ export interface FileRouteTypes {
     | '/api/shelves/$type/$id'
     | '/api/shelves/$type/duplicates'
     | '/api/shelves/book/import'
+    | '/api/shelves/movie/import'
     | '/api/compass/goals'
     | '/api/compass/habits'
     | '/api/library/folders'
@@ -999,6 +1021,7 @@ export interface FileRouteTypes {
     | '/api/library/bulk'
     | '/api/library/export'
     | '/api/library/import'
+    | '/api/library/import-links'
     | '/api/library/save'
     | '/api/library/tags'
     | '/api/lookup/books'
@@ -1038,6 +1061,7 @@ export interface FileRouteTypes {
     | '/api/shelves/$type/$id'
     | '/api/shelves/$type/duplicates'
     | '/api/shelves/book/import'
+    | '/api/shelves/movie/import'
     | '/api/compass/goals/'
     | '/api/compass/habits/'
     | '/api/library/folders/'
@@ -1085,6 +1109,7 @@ export interface RootRouteChildren {
   ApiLibraryBulkRoute: typeof ApiLibraryBulkRoute
   ApiLibraryExportRoute: typeof ApiLibraryExportRoute
   ApiLibraryImportRoute: typeof ApiLibraryImportRoute
+  ApiLibraryImportLinksRoute: typeof ApiLibraryImportLinksRoute
   ApiLibrarySaveRoute: typeof ApiLibrarySaveRoute
   ApiLibraryTagsRoute: typeof ApiLibraryTagsRoute
   ApiLookupBooksRoute: typeof ApiLookupBooksRoute
@@ -1116,6 +1141,7 @@ export interface RootRouteChildren {
   ApiShelvesTypeIdRoute: typeof ApiShelvesTypeIdRoute
   ApiShelvesTypeDuplicatesRoute: typeof ApiShelvesTypeDuplicatesRoute
   ApiShelvesBookImportRoute: typeof ApiShelvesBookImportRoute
+  ApiShelvesMovieImportRoute: typeof ApiShelvesMovieImportRoute
   ApiCompassGoalsIndexRoute: typeof ApiCompassGoalsIndexRoute
   ApiCompassHabitsIndexRoute: typeof ApiCompassHabitsIndexRoute
   ApiLibraryFoldersIndexRoute: typeof ApiLibraryFoldersIndexRoute
@@ -1360,6 +1386,13 @@ declare module '@tanstack/react-router' {
       path: '/api/library/import'
       fullPath: '/api/library/import'
       preLoaderRoute: typeof ApiLibraryImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/library/import-links': {
+      id: '/api/library/import-links'
+      path: '/api/library/import-links'
+      fullPath: '/api/library/import-links'
+      preLoaderRoute: typeof ApiLibraryImportLinksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/library/save': {
@@ -1649,6 +1682,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiShelvesBookImportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/shelves/movie/import': {
+      id: '/api/shelves/movie/import'
+      path: '/api/shelves/movie/import'
+      fullPath: '/api/shelves/movie/import'
+      preLoaderRoute: typeof ApiShelvesMovieImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai/articles/$id/autotag': {
       id: '/api/ai/articles/$id/autotag'
       path: '/api/ai/articles/$id/autotag'
@@ -1803,6 +1843,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLibraryBulkRoute: ApiLibraryBulkRoute,
   ApiLibraryExportRoute: ApiLibraryExportRoute,
   ApiLibraryImportRoute: ApiLibraryImportRoute,
+  ApiLibraryImportLinksRoute: ApiLibraryImportLinksRoute,
   ApiLibrarySaveRoute: ApiLibrarySaveRoute,
   ApiLibraryTagsRoute: ApiLibraryTagsRoute,
   ApiLookupBooksRoute: ApiLookupBooksRoute,
@@ -1834,6 +1875,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShelvesTypeIdRoute: ApiShelvesTypeIdRoute,
   ApiShelvesTypeDuplicatesRoute: ApiShelvesTypeDuplicatesRoute,
   ApiShelvesBookImportRoute: ApiShelvesBookImportRoute,
+  ApiShelvesMovieImportRoute: ApiShelvesMovieImportRoute,
   ApiCompassGoalsIndexRoute: ApiCompassGoalsIndexRoute,
   ApiCompassHabitsIndexRoute: ApiCompassHabitsIndexRoute,
   ApiLibraryFoldersIndexRoute: ApiLibraryFoldersIndexRoute,

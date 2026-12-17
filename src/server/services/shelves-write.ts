@@ -4,7 +4,16 @@ import { z } from "zod";
 import type { ShelfDuplicate } from "@/lib/api/types";
 import { invalidateUserCache } from "@/lib/cache.server.ts";
 import { getDb } from "@/lib/db.server";
-import { activity, books, movies, places, restaurants, tvShows, wishlistItems } from "@/lib/schema";
+import {
+  activity,
+  books,
+  lists,
+  movies,
+  places,
+  restaurants,
+  tvShows,
+  wishlistItems,
+} from "@/lib/schema";
 import {
   addShelfItemInput,
   findExistingMovieOrTv,
@@ -20,18 +29,27 @@ import {
   tableForType,
 } from "@/lib/shelves-db.server.ts";
 import { badRequest, conflict, notFound } from "@/server/http";
+import { resolveMovieImport, type ShelvedMovies } from "@/lib/import/plan.ts";
 import { onBookFinished, onBookProgress } from "@/server/services/reading-links";
 import {
   addShelfItemBody,
   bookEditBody,
   bookProgressBody,
   importBooksBody,
+  importMoviesBody,
   shelfPatchBody,
   statusBody,
 } from "@/lib/api/schemas/shelves";
 
 // Request bodies are shared with the browser client.
-export { addShelfItemBody, bookProgressBody, importBooksBody, shelfPatchBody, statusBody };
+export {
+  addShelfItemBody,
+  bookProgressBody,
+  importBooksBody,
+  importMoviesBody,
+  shelfPatchBody,
+  statusBody,
+};
 
 /** `GET /api/shelves/:type/duplicates?title=&tmdbId=` */
 export const duplicatesQuery = z.object({
@@ -527,4 +545,127 @@ export async function importBooks(
   }
 
   return { imported: rows.length, skipped: data.books.length - rows.length };
+}
+
+type TmdbHit = Awaited<ReturnType<typeof import("@/server/services/lookup").matchTmdbMovie>>;
+
+/**
+ * Bulk-add films parsed from a Letterboxd export to the default movie shelf:
+ * each is matched on TMDB (release year first, then exact title) and stored
+ * like a manual add — poster, overview, genres, TMDB id. Films already on the
+ * shelf (TMDB id or normalized title) are skipped and never modified; films
+ * TMDB can't place are counted as unmatched. `dryRun` does the matching and
+ * counting but writes nothing.
+ */
+export async function importMovies(
+  userId: string,
+  data: z.output<typeof importMoviesBody>,
+  matchMovie?: (title: string, year?: number) => Promise<NonNullable<TmdbHit> | null>,
+): Promise<{ imported: number; skipped: number; unmatched: number; unmatchedTitles: string[] }> {
+  const db = await getDb();
+  const listId = data.dryRun
+    ? ((
+        await db
+          .select({ id: lists.id })
+          .from(lists)
+          .where(and(eq(lists.ownerId, userId), eq(lists.type, "movie"), eq(lists.isDefault, true)))
+          .limit(1)
+      )[0]?.id ?? null)
+    : await getOrCreateDefaultList(userId, "movie");
+
+  const existing = listId
+    ? await db
+        .select({ title: movies.normalizedTitle, tmdbId: movies.tmdbId })
+        .from(movies)
+        .where(eq(movies.listId, listId))
+    : [];
+  const shelved: ShelvedMovies = {
+    titles: new Set(existing.flatMap((m) => (m.title ? [m.title] : []))),
+    tmdbIds: new Set(existing.flatMap((m) => (m.tmdbId != null ? [m.tmdbId] : []))),
+  };
+
+  let match = matchMovie;
+  if (!match) {
+    const { matchTmdbMovie } = await import("@/server/services/lookup");
+    const { enforceRateLimit } = await import("@/lib/rate-limit.server.ts");
+    // Every search is a TMDB call: charge them up front so a request that
+    // would overrun the lookup budget fails whole (429) before it writes.
+    const wanted = new Set<string>();
+    for (const row of data.movies) {
+      const key = normalizeTitle(row.title);
+      if (!shelved.titles.has(key)) wanted.add(`${key}\u0000${row.year ?? ""}`);
+    }
+    if (wanted.size > 0) await enforceRateLimit(userId, "lookup", wanted.size);
+    match = (title, year) => matchTmdbMovie(title, year);
+  }
+
+  const { matched, skipped, unmatched } = await resolveMovieImport(data.movies, shelved, match);
+  const unmatchedTitles = unmatched
+    .slice(0, 25)
+    .map((m) => (m.year ? `${m.title} (${m.year})` : m.title));
+  if (data.dryRun || matched.length === 0) {
+    return {
+      imported: data.dryRun ? matched.length : 0,
+      skipped,
+      unmatched: unmatched.length,
+      unmatchedTitles,
+    };
+  }
+
+  const inserted = await db.transaction(async (tx) => {
+    let count = 0;
+    for (const { row, hit, tmdbId } of matched) {
+      const done = row.status === "done";
+      const when = row.date ? new Date(row.date) : new Date();
+      const extraMetadata: Record<string, string> = {
+        ...hit.metadata,
+        source: "letterboxd",
+      };
+      if (row.rating) extraMetadata.rating = String(row.rating);
+      if (row.letterboxdUri) extraMetadata.letterboxdUri = row.letterboxdUri;
+      const id = crypto.randomUUID();
+      const [made] = await tx
+        .insert(movies)
+        .values({
+          id,
+          listId: listId!,
+          title: hit.title,
+          normalizedTitle: normalizeTitle(hit.title),
+          notes: null,
+          link: safeHttpUrl(hit.link) ?? null,
+          imageUrl: safeHttpUrl(hit.imageUrl) ?? null,
+          status: row.status,
+          extraMetadata,
+          addedBy: userId,
+          createdAt: when,
+          completedAt: done ? when : null,
+          releaseYear: optionalInteger(hit.metadata.year),
+          overview: hit.metadata.overview ?? null,
+          tmdbId,
+        })
+        .onConflictDoNothing()
+        .returning({ id: movies.id });
+      if (!made) continue;
+      await syncGenres(tx, "movie", id, hit.metadata.genre);
+      count += 1;
+    }
+    if (count > 0) {
+      await tx.insert(activity).values({
+        id: crypto.randomUUID(),
+        listId: listId!,
+        userId,
+        action: "added",
+        itemTitle: `${count} ${count === 1 ? "movie" : "movies"} from Letterboxd`,
+        itemType: "movie",
+      });
+    }
+    return count;
+  });
+  if (inserted > 0) await invalidateUserCache(userId, "shelves");
+  return {
+    imported: inserted,
+    skipped: skipped + (matched.length - inserted),
+    unmatched: unmatched.length,
+    unmatchedTitles,
+  };
 }
