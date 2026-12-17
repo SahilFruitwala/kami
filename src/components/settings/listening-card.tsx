@@ -44,6 +44,11 @@ export function ListeningCard() {
           Existing audio keeps its voice.
         </p>
       </div>
+      <p className="font-body text-sm text-ink-muted">
+        Audio keeps playing while you move around Kami, with a small player to pause or jump back to
+        the article. On iPhone, playing in the background or on the lock screen is up to iOS and may
+        stop when the app is suspended.
+      </p>
       <div className="flex flex-wrap gap-x-10 gap-y-4">
         <div>
           <FieldLabel>Available</FieldLabel>

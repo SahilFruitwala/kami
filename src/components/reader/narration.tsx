@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   AudioLines,
@@ -11,7 +11,6 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Dialog,
@@ -23,11 +22,23 @@ import {
 } from "@/components/ui/dialog.tsx";
 import { ACTIVE_NARRATION, type NarrationHandle } from "@/hooks/use-narration.ts";
 import { NarrationVoiceChoices } from "@/components/narration-voice-choices.tsx";
-import { narrationApi, type NarrationView } from "@/lib/api/narration";
+import type { NarrationView } from "@/lib/api/narration";
 import { NARRATION_VOICES, readVoice, type NarrationVoiceId } from "@/lib/narration-voices";
 import type { Refusal } from "@/lib/narration-engine";
 import type { LibraryItem } from "@/lib/library-item";
-import { useReaderPrefs } from "@/lib/reader-prefs.ts";
+import {
+  forgetArticle,
+  formatClock,
+  load as loadAudio,
+  nextSpeed,
+  seek,
+  setSpeed,
+  skip as skipBy,
+  SKIP_SECONDS,
+  toggle as togglePlayback,
+  trackOf,
+  useNarrationPlayer,
+} from "@/lib/narration-player.ts";
 import { cn } from "@/lib/utils.ts";
 
 /**
@@ -36,10 +47,6 @@ import { cn } from "@/lib/utils.ts";
  * Audio is never made without the reader asking, and plays straight from
  * private storage through a short-lived URL that is renewed when it expires.
  */
-
-const SPEEDS = [0.8, 1, 1.25, 1.5, 2] as const;
-const SPEED_KEY = "kami.narration.speed";
-const SAVE_EVERY_MS = 10_000;
 
 function progressLabel(view: NarrationView): string {
   if (view.state === "tidying") return "Cleaning up…";
@@ -237,24 +244,6 @@ function VoicePickerBody({
   );
 }
 
-function clock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const s = Math.floor(seconds);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
-}
-
-function readSpeed(): number {
-  try {
-    const saved = Number(localStorage.getItem(SPEED_KEY));
-    return (SPEEDS as readonly number[]).includes(saved) ? saved : 1;
-  } catch {
-    return 1;
-  }
-}
-
 /** The player bar, shown only for finished audio. */
 export function NarrationPlayer({
   item,
@@ -287,125 +276,35 @@ function PlayerBar({
   narration: NarrationHandle;
   onClose: () => void;
 }) {
-  const audio = useRef<HTMLAudioElement>(null);
-  const restoreAt = useRef(view.positionSeconds);
-  const renewing = useRef(false);
-  const [src, setSrc] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(view.positionSeconds);
-  const [duration, setDuration] = useState(view.durationSeconds ?? 0);
-  const [speed, setSpeed] = useState(readSpeed);
-  const setProgress = useReaderPrefs((s) => s.setProgress);
   const articleId = item.id;
+  const store = useNarrationPlayer();
+  // Another article may be loaded (and playing); this bar then shows this
+  // article's saved place and only takes over when the listener presses play.
+  const mine = store.articleId === articleId && store.version === view.createdAt;
+  const src = mine ? store.src : null;
+  const playing = mine && store.playing;
+  const time = mine ? store.time : view.positionSeconds;
+  const duration = mine ? store.duration : (view.durationSeconds ?? 0);
+  const speed = store.speed;
+  const [starting, setStarting] = useState(false);
 
-  const loadUrl = useCallback(async () => {
-    const { url } = await narrationApi.audio(articleId);
-    setSrc(url);
-  }, [articleId]);
-
+  // Make this article's audio ready (without playing) unless something else holds the player.
   useEffect(() => {
-    loadUrl().catch(() => toast.error("Could not load the audio."));
-  }, [loadUrl]);
+    const cur = useNarrationPlayer.getState();
+    if (cur.articleId === null) void loadAudio(trackOf(item), view);
+    // Re-run for a new article or re-created audio only, not on every item edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [articleId, view.createdAt]);
 
-  useEffect(() => {
-    if (audio.current) audio.current.playbackRate = speed;
-    try {
-      localStorage.setItem(SPEED_KEY, String(speed));
-    } catch {
-      /* per-device convenience only */
-    }
-  }, [speed, src]);
-
-  const savePosition = useCallback(() => {
-    const el = audio.current;
-    if (!el) return;
-    void narrationApi.savePosition(articleId, el.currentTime).catch(() => {});
-  }, [articleId]);
-
-  // Save the listening position every few seconds while playing.
-  useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(savePosition, SAVE_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [playing, savePosition]);
-
-  const toggle = useCallback(() => {
-    const el = audio.current;
-    if (!el) return;
-    if (el.paused) void el.play().catch(() => {});
-    else el.pause();
-  }, []);
-
-  const skip = useCallback((delta: number) => {
-    const el = audio.current;
-    if (!el) return;
-    el.currentTime = Math.max(0, Math.min(el.duration || Infinity, el.currentTime + delta));
-  }, []);
-
-  // Lock screen and headphone controls.
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    const session = navigator.mediaSession;
-    try {
-      session.metadata = new MediaMetadata({
-        title: item.title,
-        artist: item.author || item.siteName,
-        album: item.siteName || "Kami",
-        artwork: item.heroImage ? [{ src: item.heroImage }] : [],
-      });
-      session.setActionHandler("play", () => void audio.current?.play());
-      session.setActionHandler("pause", () => audio.current?.pause());
-      session.setActionHandler("seekbackward", () => skip(-15));
-      session.setActionHandler("seekforward", () => skip(30));
-      session.setActionHandler("seekto", (d) => {
-        if (audio.current && d.seekTime != null) audio.current.currentTime = d.seekTime;
-      });
-    } catch {
-      /* not every browser supports every action */
-    }
-    return () => {
-      session.metadata = null;
-      for (const action of ["play", "pause", "seekbackward", "seekforward", "seekto"] as const) {
-        try {
-          session.setActionHandler(action, null);
-        } catch {
-          /* ignore */
-        }
-      }
-    };
-  }, [item.title, item.author, item.siteName, item.heroImage, skip]);
-
-  // Leaving the article stops playback and keeps the place.
-  useEffect(() => {
-    const el = audio.current;
-    return () => {
-      if (el && !el.paused) {
-        el.pause();
-        void narrationApi.savePosition(articleId, el.currentTime).catch(() => {});
-      }
-    };
-  }, [articleId]);
-
-  /** The presigned URL expired (or the network blipped): get a fresh one and carry on. */
-  const onError = async () => {
-    const el = audio.current;
-    if (!el || renewing.current) return;
-    renewing.current = true;
-    restoreAt.current = el.currentTime || restoreAt.current;
-    const wasPlaying = playing;
-    try {
-      await loadUrl();
-      if (wasPlaying) requestAnimationFrame(() => void audio.current?.play().catch(() => {}));
-    } catch {
-      toast.error("The audio stopped loading. Try again in a moment.");
-    } finally {
-      renewing.current = false;
-    }
+  const toggle = () => {
+    if (mine) return togglePlayback();
+    setStarting(true);
+    void loadAudio(trackOf(item), view, { autoplay: true }).finally(() => setStarting(false));
   };
 
   const confirmDelete = () => {
     if (window.confirm("Delete this audio? You'd need to create it again to listen.")) {
-      narration.remove.mutate();
+      narration.remove.mutate(undefined, { onSuccess: () => forgetArticle(articleId) });
     }
   };
 
@@ -415,36 +314,6 @@ function PlayerBar({
       role="region"
       aria-label="Audio player"
     >
-      {src ? (
-        <audio
-          ref={audio}
-          src={src}
-          preload="metadata"
-          onLoadedMetadata={(e) => {
-            const el = e.currentTarget;
-            el.playbackRate = speed;
-            if (Number.isFinite(el.duration)) setDuration(el.duration);
-            const at = restoreAt.current;
-            if (at > 0 && at < (el.duration || Infinity) - 5) el.currentTime = at;
-          }}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-          // While playing, the interval saves; a seek or skip while paused saves here.
-          onSeeked={(e) => {
-            if (e.currentTarget.paused) savePosition();
-          }}
-          onPlay={() => setPlaying(true)}
-          onPause={() => {
-            setPlaying(false);
-            savePosition();
-          }}
-          onEnded={() => {
-            setPlaying(false);
-            setProgress(articleId, 1);
-            savePosition();
-          }}
-          onError={() => void onError()}
-        />
-      ) : null}
       {view.stale ? (
         <p className="mb-1 font-sans text-[11px] text-hanko">
           The text changed since this audio was made.{" "}
@@ -461,8 +330,9 @@ function PlayerBar({
       <div className="flex items-center gap-1 sm:gap-2">
         <button
           type="button"
-          onClick={() => skip(-15)}
-          aria-label="Back 15 seconds"
+          onClick={() => skipBy(-SKIP_SECONDS)}
+          disabled={!mine || !src}
+          aria-label={`Back ${SKIP_SECONDS} seconds`}
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-paper-warm hover:text-ink"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
@@ -470,7 +340,7 @@ function PlayerBar({
         <button
           type="button"
           onClick={toggle}
-          disabled={!src}
+          disabled={starting || (mine && !src)}
           aria-label={playing ? "Pause" : "Play"}
           className="flex size-11 shrink-0 items-center justify-center rounded-full bg-hanko text-paper transition-colors hover:bg-shu disabled:opacity-50"
         >
@@ -482,14 +352,15 @@ function PlayerBar({
         </button>
         <button
           type="button"
-          onClick={() => skip(30)}
-          aria-label="Forward 30 seconds"
+          onClick={() => skipBy(SKIP_SECONDS)}
+          disabled={!mine || !src}
+          aria-label={`Forward ${SKIP_SECONDS} seconds`}
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-paper-warm hover:text-ink"
         >
           <RotateCw className="size-4" aria-hidden="true" />
         </button>
         <span className="hidden w-12 shrink-0 text-right font-sans text-[11px] text-ink-muted tabular-nums sm:inline">
-          {clock(time)}
+          {formatClock(time)}
         </span>
         <input
           type="range"
@@ -497,17 +368,14 @@ function PlayerBar({
           max={Math.max(duration, 1)}
           step={1}
           value={Math.min(time, duration || time)}
-          onChange={(e) => {
-            const el = audio.current;
-            if (el) el.currentTime = Number(e.target.value);
-            setTime(Number(e.target.value));
-          }}
+          disabled={!mine || !src}
+          onChange={(e) => seek(Number(e.target.value))}
           aria-label="Seek"
-          aria-valuetext={`${clock(time)} of ${clock(duration)}`}
+          aria-valuetext={`${formatClock(time)} of ${formatClock(duration)}`}
           className="min-w-0 flex-1 accent-[#a6331b]"
         />
         <span className="w-12 shrink-0 font-sans text-[11px] text-ink-muted tabular-nums">
-          {clock(duration)}
+          {formatClock(duration)}
         </span>
         <button
           type="button"
@@ -522,7 +390,7 @@ function PlayerBar({
         </button>
         <button
           type="button"
-          onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed as never) + 1) % SPEEDS.length])}
+          onClick={() => setSpeed(nextSpeed(speed))}
           aria-label={`Playback speed ${speed}×`}
           className="min-h-10 shrink-0 rounded-full px-2 font-sans text-xs font-medium text-ink-soft tabular-nums hover:bg-paper-warm hover:text-ink"
         >

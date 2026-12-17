@@ -1,5 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { parseBulkUrls } from "@/lib/session-article.ts";
+import { createFileRoute } from "@tanstack/react-router";
+import { ShareConfirm } from "@/components/share/share-confirm.tsx";
 
 type ShareSearch = {
   url?: string;
@@ -14,8 +14,8 @@ function str(value: unknown): string | undefined {
 /**
  * Web Share Target (see `share_target` in site.webmanifest). When KAMI is
  * installed as an app, the OS share sheet sends `?url=&text=&title=` here.
- * Many Android apps put the link in `text` rather than `url`, so take the
- * first URL from either and hand it to Home, which saves it on arrival.
+ * Any site can link to this page, so loading it only *shows* the link: the
+ * save happens on the reader's own tap (see `ShareConfirm`).
  */
 export const Route = createFileRoute("/share")({
   validateSearch: (search: Record<string, unknown>): ShareSearch => ({
@@ -23,8 +23,9 @@ export const Route = createFileRoute("/share")({
     text: str(search.text),
     title: str(search.title),
   }),
-  beforeLoad: ({ search }) => {
-    const shared = parseBulkUrls([search.url, search.text].filter(Boolean).join(" "))[0];
-    throw redirect({ to: "/app", search: shared ? { save: shared } : {}, replace: true });
-  },
+  component: SharePage,
 });
+
+function SharePage() {
+  return <ShareConfirm {...Route.useSearch()} />;
+}

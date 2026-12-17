@@ -1,8 +1,10 @@
 import { ApiError } from "@/lib/api/client";
 import { libraryApi, type LibraryItemPatch, type LibraryTagOp } from "@/lib/api/library";
 import { LIBRARY_BOOT_LIMIT, type LibraryCursor, type LibrarySnapshot } from "@/lib/api/types";
+import { clearServiceWorkerUserCache } from "@/lib/pwa/service-worker";
 import { useLibraryStore } from "@/lib/store";
 import { clampLibraryItem, type Folder, type LibraryItem } from "@/lib/library-item";
+import { startShareSaveQueue, stopShareSaveQueue } from "@/lib/share-save-queue";
 import { createSyncQueue, localOnceFlag } from "@/lib/sync-queue";
 
 const LEGACY_KEY = "quarto-library";
@@ -101,6 +103,7 @@ let fillInflight: Promise<void> | null = null;
 export async function bootstrapLibraryFromServer(userId: string): Promise<void> {
   const seq = ++bootSeq;
   queue.start(userId);
+  startShareSaveQueue(userId);
   const page = await libraryApi.page({ limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
 
@@ -238,6 +241,7 @@ export function syncRemoveFolder(id: string) {
  *  Explicit user action — not queued; throws when unreachable. */
 export async function wipeLibraryAccount(): Promise<void> {
   await libraryApi.wipe();
+  clearServiceWorkerUserCache();
   // Queued writes would recreate rows the wipe just deleted.
   queue.discard();
   nextPageCursor = null;
@@ -250,7 +254,9 @@ export async function wipeLibraryAccount(): Promise<void> {
 }
 
 export function clearLibraryLocal() {
+  clearServiceWorkerUserCache();
   queue.stop();
+  stopShareSaveQueue();
   nextPageCursor = undefined;
   bootSeq += 1;
   useLibraryStore.setState({

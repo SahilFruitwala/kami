@@ -221,7 +221,17 @@ The bookmarklet and the `extension/` browser extension capture the page in the u
 
 There is no URL-carried capture: the old `?import=<base64>` links were removed because any site could link one and plant content (with a forged source URL) in a reader's library.
 
-`/share` is the PWA Web Share Target (`site.webmanifest`): it takes the first URL from `url`/`text` and **pre-fills** Home's save box (`/app?save=`). Saving always takes the reader's tap — any site can link to `/share`, so arriving there must not change the library.
+`/share` is the PWA Web Share Target (`site.webmanifest`): a standalone **Share confirm** page (`src/components/share/share-confirm.tsx`). It takes the first http(s) URL from `url`, then `text` (`parseSharedUrl` in `src/lib/share-target.ts`; any other scheme is refused) and shows **Save to KAMI** / **Cancel**. Saving always takes the reader's tap — any site can link to `/share`, so arriving there must not change the library: nothing in the route's load path mutates. Save goes through `POST /api/library/save`; an existing URL reports "Already in your list" untouched. Offline (or on a network failure) the URL goes to the `share-save` sync outbox (`src/lib/share-save-queue.ts`) and is saved on reconnect; a server refusal is dropped, not retried. Signed out, the page links to `/login?redirect_url=/share?…`; the login page honours only same-origin relative return paths (`safeReturnPath` in `src/lib/auth/return-path.ts`).
+
+### PWA shell and offline
+
+- **Manifest:** `public/site.webmanifest` — `start_url: /app`, standalone, 192/512 `any` + `maskable` icons (regenerate with `scripts/make-pwa-icons.py`), `share_target` (Android). iOS gets install + listening, not a share-sheet target — that needs a native client.
+- **Service worker:** hand-written `public/sw.js` (no build step; `vercel.json` serves it `no-cache`), registered in production only by `src/lib/pwa/service-worker.ts`. App-route HTML is network-first with the last good shell kept as the offline fallback (it replays its own CSP header and matching nonce); hashed `/assets/*` are cache-first; `GET /api/library` is network-first with the last good JSON kept so the inbox can be browsed offline. Nothing else under `/api/`, no article bodies, no audio and nothing cross-origin is cached. Sign-out (`clearLibraryLocal`) and account wipe clear the per-user caches.
+- **Install nudge:** `useInstallPrompt` keeps `beforeinstallprompt`; `InstallAppNudge` shows it in Settings → Capture and once in Library tools (dismiss remembered ~14 days), with manual Add-to-Home-Screen copy where the event doesn't exist (iOS).
+
+### Listening across the app
+
+Narration playback lives in one app-wide store (`src/lib/narration-player.ts`) driving a single `<audio>` rendered by `NarrationHost` in the root shell, so leaving `/read` doesn't stop listening. The reader's player bar and the mini bar (title → jump to article, play/pause, ±15 s, close) are both views over that store. Presigned R2 URLs are renewed on error; the position is saved every 10 s while playing and on pause, seek, end, article switch, close and `pagehide`. The last article listened to (`kami.narration.lastArticleId`) feeds Home's "Continue listening" chip. Continuity is guaranteed in-app; background playback on iOS is up to the OS.
 
 ### Saving a link (web and native clients)
 
