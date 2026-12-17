@@ -89,6 +89,20 @@ describe("pickTmdbMovie", () => {
     );
   });
 
+  it("rejects an unrelated same-year film that TMDB did not rank first", () => {
+    const fuzzy = [hit("Up", 1960, 1), hit("Drag Me to Hell", 2009, 2), hit("Up", 2009, 3)];
+    assert.equal(pickTmdbMovie(fuzzy, "Up", 2009)?.metadata.tmdbId, "3");
+    assert.equal(
+      pickTmdbMovie([hit("Up", 1960, 1), hit("Drag Me to Hell", 2009, 2)], "Up", 2009)?.metadata
+        .tmdbId,
+      "1",
+    );
+    assert.equal(
+      pickTmdbMovie([hit("Moon", 2008, 1), hit("Avatar", 2009, 2)], "Ronin", 2009),
+      null,
+    );
+  });
+
   it("falls back to the exact normalized title nearest the year, else null", () => {
     assert.equal(pickTmdbMovie(results, "heat!", 1990)?.metadata.tmdbId, "1");
     assert.equal(pickTmdbMovie(results, "Heat", undefined)?.metadata.tmdbId, "1");

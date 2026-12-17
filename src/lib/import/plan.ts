@@ -108,8 +108,18 @@ export function pickTmdbMovie(
   const yearOf = (r: LookupResult) => Number.parseInt(r.metadata.year ?? "", 10);
 
   if (year) {
+    // A same-year hit with a different title is only trusted when the titles
+    // overlap or TMDB ranked it first — fuzzy search otherwise surfaces
+    // unrelated films from that year.
+    const close = (r: LookupResult) => {
+      const got = normalizeTitle(r.title);
+      return got.length > 0 && (got.includes(wanted) || wanted.includes(got));
+    };
     const sameYear = results.filter((r) => yearOf(r) === year);
-    const hit = sameYear.find(exact) ?? sameYear[0];
+    const hit =
+      sameYear.find(exact) ??
+      sameYear.find(close) ??
+      (results[0] && yearOf(results[0]) === year ? results[0] : undefined);
     if (hit) return hit;
   }
   const named = results.filter(exact);
