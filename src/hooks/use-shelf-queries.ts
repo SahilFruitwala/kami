@@ -13,6 +13,7 @@ import { announceLinks } from "@/hooks/use-reading-links.ts";
 import { invalidateShelves, queryKeys } from "@/lib/query-client";
 import { toastError } from "@/lib/errors";
 import type { BookCsvSource, GoodreadsBook } from "@/lib/goodreads";
+import type { ImportMovie } from "@/lib/import/types";
 
 export function useShelfCounts() {
   return useQuery({
@@ -290,5 +291,17 @@ export function useImportBooks() {
     mutationFn: (args: { source: BookCsvSource; books: GoodreadsBook[] }) =>
       shelvesApi.books.importBooks(args.source, args.books),
     onSuccess: () => void invalidateShelves(client),
+  });
+}
+
+/** Bulk-add films parsed from a Letterboxd export (or, with `dryRun`, count what would land). */
+export function useImportMovies() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { movies: ImportMovie[]; dryRun?: boolean }) =>
+      shelvesApi.movies.importMovies(args.movies, { dryRun: args.dryRun }),
+    onSuccess: (_result, args) => {
+      if (!args.dryRun) void invalidateShelves(client);
+    },
   });
 }

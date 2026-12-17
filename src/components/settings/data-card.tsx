@@ -18,6 +18,7 @@ import { Card, ExportButton, FieldLabel, MiniButton } from "@/components/setting
 import { toastError } from "@/lib/errors";
 import { confirmAction } from "@/lib/confirm.ts";
 import { useImportBooks } from "@/hooks/use-shelf-queries.ts";
+import { ImportBridges } from "@/components/settings/import-bridges.tsx";
 
 export function DataCard() {
   const library = useLibraryStore((s) => s.library);
@@ -169,6 +170,7 @@ export function DataCard() {
         Export StoryGraph Library. Read, currently reading and want-to-read land on your Book shelf
         with ratings, reviews and dates; books already there are skipped.
       </p>
+      <ImportBridges />
 
       <div>
         <FieldLabel>Possible duplicates ({dupes.length})</FieldLabel>
