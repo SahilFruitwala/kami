@@ -57,6 +57,7 @@
     "cn": "^0.3.0",
     "defuddle": "0.19.13",
     "drizzle-orm": "^0.45.2",
+    "fflate": "^0.8.4",
     "highlight.js": "^11.12.0",
     "linkedom": "^0.18.13",
     "lucide-react": "^0.510.0",
