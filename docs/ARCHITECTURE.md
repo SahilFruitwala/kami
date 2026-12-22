@@ -248,6 +248,22 @@ A future phone app uses the same endpoints as the web app:
 
 ---
 
+## Links into Compass
+
+Reading and watching reach Compass only through links the reader made (`entity_links`). The write
+that moved the source calls a hook in `src/server/services/reading-links.ts` after it has saved
+(`onBookProgress`, `onEpisodesChanged`, `onMovieWatched`, `onFinished`, `onArticleArchived`); the
+hook applies `auto` links, returns what `ask` links offer, and never throws into the save.
+
+- Automatic days live in `compass_log_contributions`, apart from check-ins by hand, and are merged
+  in `withAutoLogs`. A check-in by hand always wins, so nothing automatic can overwrite or remove one.
+- Books and folders keep an amount per day. Series and movies keep the items behind it, and
+  `syncItems` reconciles the last 7 days with what is ticked on the shelf now, under a lock on the
+  link: repeating a call, racing two, or unticking something that was never counted changes nothing.
+- Imports (Goodreads, StoryGraph, Letterboxd) call no hooks.
+
+---
+
 ## AI features
 
 Optional AI helpers across the library (summaries, tidy, auto-tag, organize,
@@ -424,8 +440,8 @@ bucket of their own. Without them, `/api/img` fetches from the source as before.
 - **Access:** the bucket is never public and images are never presigned —
   bytes only leave through the authenticated proxy, with `private` browser
   caching and `nosniff`. Stored bytes are re-sniffed and SVG is refused.
-- **Not covered:** shelf covers (posters, book covers) load straight from
-  their source. Saving an article copies its images. Images are never deleted, since other readers may share
+- **Not covered:** shelf covers on detail pages (posters, book covers) load straight from
+  their source; images for places and restaurants always go through the proxy. Saving an article copies its images. Images are never deleted, since other readers may share
   them; at R2's ~$0.015/GB-month this is cheap.
 
 ## Caching
@@ -435,7 +451,7 @@ bucket of their own. Without them, `/api/img` fetches from the source as before.
 - Key shape: `quarto:v1:u:<userId>:…`
 - Read-through via `cached()` on per-user keys built with `userFeatureKey(userId, feature, …)`; writes call `invalidateUserCache(userId, feature)`, which drops only that feature ("library" | "shelves" | "journal") for that user
 - Oversized library snapshots skip cache
-- Lookups (TMDB, books, previews) use longer TTLs
+- Lookups (TMDB, books, previews) use longer TTLs; Google Places results are never cached (its terms forbid it)
 
 Locally (no Redis): every query hits Postgres — expected.
 
@@ -453,6 +469,8 @@ flowchart TB
   Root --> Series["/shelves/series — AppShell"]
   Root --> Books["/shelves/books — AppShell"]
   Root --> Wishlist["/shelves/wishlist — AppShell"]
+  Root --> Places["/shelves/places — AppShell"]
+  Root --> Restaurants["/shelves/restaurants — AppShell"]
   Root --> Vault["/vault — AppShell"]
   Root --> Settings["/settings — AppShell"]
   Root --> Login["/login"]

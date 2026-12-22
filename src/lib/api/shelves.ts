@@ -3,17 +3,18 @@ import type {
   addShelfItemFields,
   bookEditBody,
   bookProgressBody,
+  placeEditBody,
   shelfType,
 } from "./schemas/shelves";
 import type { BookCsvSource, GoodreadsBook } from "@/lib/goodreads";
 import type { ItemStatus } from "@/lib/schema";
-import type { ShelfCard, ShelfDetail, ShelfTab } from "@/lib/shelves";
+import type { PlaceTab, ShelfCard, ShelfDetail, ShelfTab } from "@/lib/shelves";
 import { http, orNull, seg } from "./client";
 import type { LinkOutcome } from "./reading-links";
 import type { ImportMovie } from "@/lib/import/types";
 import type { EpisodeRow, ImportMoviesResult, ShelfDuplicate, ShowSeasons } from "./types";
 
-/** Every shelf kind the API accepts (tabs plus the not-yet-surfaced ones). */
+/** Every shelf kind the API accepts. */
 export type ShelfType = z.output<typeof shelfType>;
 
 export type NewShelfItem = z.input<typeof addShelfItemFields>;
@@ -21,6 +22,8 @@ export type NewShelfItem = z.input<typeof addShelfItemFields>;
 export type BookProgress = z.input<typeof bookProgressBody>;
 
 export type BookEdit = z.input<typeof bookEditBody>;
+
+export type PlaceEdit = z.input<typeof placeEditBody>;
 
 const shelf = (type: ShelfType) => `/api/shelves/${seg(type)}`;
 const item = (type: ShelfType, id: string) => `${shelf(type)}/${seg(id)}`;
@@ -87,6 +90,12 @@ export const shelvesApi = {
       }),
   },
 
+  places: {
+    /** Edit a place or restaurant: name, address, notes, link, image and so on. */
+    update: (type: PlaceTab, id: string, fields: PlaceEdit) =>
+      http.patch<{ id: string; type: PlaceTab }>(item(type, id), fields),
+  },
+
   movies: {
     /** Bulk-add films from a Letterboxd export (matched on TMDB); `dryRun` matches without writing. */
     importMovies: (movies: ImportMovie[], opts: { dryRun?: boolean } = {}) =>
@@ -103,13 +112,16 @@ export const shelvesApi = {
       http.get<EpisodeRow[]>(`${show(id)}/seasons/${seg(season)}`),
 
     toggleEpisode: (id: string, season: number, number: number) =>
-      http.post<{ watched: boolean }>(`${show(id)}/episodes/toggle`, { season, number }),
+      http.post<{ watched: boolean; links: LinkOutcome }>(`${show(id)}/episodes/toggle`, {
+        season,
+        number,
+      }),
 
     setSeasonWatched: (id: string, season: number, numbers: number[], watched: boolean) =>
-      http.put<void>(`${show(id)}/seasons/${seg(season)}`, { numbers, watched }),
+      http.put<{ links: LinkOutcome }>(`${show(id)}/seasons/${seg(season)}`, { numbers, watched }),
 
     /** Tick every TMDB episode (or clear all) and set the show's status. */
     setWatched: (id: string, watched: boolean) =>
-      http.put<void>(`${show(id)}/watched`, { watched }),
+      http.put<{ links: LinkOutcome }>(`${show(id)}/watched`, { watched }),
   },
 };

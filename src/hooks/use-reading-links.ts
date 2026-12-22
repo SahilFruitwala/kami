@@ -7,15 +7,16 @@ import {
   type LinkInput,
   type LinkMode,
   type LinkOutcome,
+  type LinkSourceType,
 } from "@/lib/api/reading-links";
 import { toastError } from "@/lib/errors";
 import { queryKeys } from "@/lib/query-client.ts";
 
-/** The habits a book is linked to. */
-export function useBookLinks(bookId: string) {
+/** What a book, series or movie is linked to. */
+export function useSourceLinks(type: LinkSourceType, id: string) {
   return useQuery({
-    queryKey: queryKeys.readingLinks.book(bookId),
-    queryFn: () => readingLinksApi.forBook(bookId),
+    queryKey: queryKeys.readingLinks.source(type, id),
+    queryFn: () => readingLinksApi.forSource(type, id),
   });
 }
 
@@ -36,8 +37,9 @@ const readDismissed = (): string[] => {
  * in this browser (a convenience, not an account setting), so the same
  * offer doesn't keep coming back.
  */
-export function useLinkSuggestions(bookId: string) {
+export function useLinkSuggestions(bookId: string, enabled: boolean) {
   const query = useQuery({
+    enabled,
     queryKey: queryKeys.readingLinks.suggestions(bookId),
     queryFn: () => readingLinksApi.suggestions(bookId),
   });
@@ -58,7 +60,7 @@ export function useLinkSuggestions(bookId: string) {
   };
 }
 
-/** The books feeding a habit. */
+/** Everything feeding a habit. */
 export function useHabitLinks(habitId: string) {
   return useQuery({
     queryKey: queryKeys.readingLinks.habit(habitId),
@@ -66,7 +68,7 @@ export function useHabitLinks(habitId: string) {
   });
 }
 
-// A link shows up from both sides (the book's page and the habit), so any change refreshes both.
+// A link shows up from both sides (the shelf page and the habit), so any change refreshes both.
 const refreshLinks = (client: ReturnType<typeof useQueryClient>) =>
   client.invalidateQueries({ queryKey: queryKeys.readingLinks.all });
 
@@ -98,36 +100,42 @@ export function useRemoveLink() {
   });
 }
 
-/** One line under the progress card: something a book update did, or could do. */
+/** One line on a shelf page: something an update did, or could do. */
 type LinkNotice = { kind: "applied" | "suggested"; event: LinkEvent };
 
 const amount = (e: HabitLinkEvent) =>
-  e.unit === "pages" ? `${e.delta} page${e.delta === 1 ? "" : "s"}` : `${e.delta}%`;
+  e.unit === "percent"
+    ? `${e.delta}%`
+    : `${e.delta} ${e.unit.slice(0, e.delta === 1 ? -1 : undefined)}`;
+
+/** "12 pages of Dune", "1 episode of Severance"; a movie counts whole. */
+const what = (e: HabitLinkEvent) => (e.unit === "movies" ? e.label : `${amount(e)} of ${e.label}`);
 
 export function describeNotice({ kind, event: e }: LinkNotice): string {
   if (e.kind === "milestone") {
+    const verb = e.sourceType === "movie" ? "watched" : "finished";
     return kind === "applied"
-      ? `Marked “${e.milestoneTitle}” done — you finished ${e.label}.`
-      : `You finished ${e.label}. Mark “${e.milestoneTitle}” done?`;
+      ? `Marked “${e.milestoneTitle}” done — you ${verb} ${e.label}.`
+      : `You ${verb} ${e.label}. Mark “${e.milestoneTitle}” done?`;
   }
   return kind === "applied"
-    ? `Ticked “${e.habitName}” — ${amount(e)} of ${e.label} today.`
-    : `Count ${amount(e)} of ${e.label} toward “${e.habitName}” today?`;
+    ? `Ticked “${e.habitName}” — ${what(e)} today.`
+    : `Count ${what(e)} toward “${e.habitName}” today?`;
 }
 
 const eventKey = (e: LinkEvent) => (e.kind === "habit" ? `${e.linkId}:${e.day}` : `${e.linkId}:m`);
 
 /**
- * What the last book update did for linked habits and milestones, kept in the
- * query cache so it survives the progress form remounting after a save. Shown
- * inline, with no timer, until you answer it, dismiss it, or save again.
- * Nothing is shown for a book with no links.
+ * What the last update to a book, series or movie did for linked habits and
+ * milestones, kept in the query cache so it survives the page's forms
+ * remounting after a save. Shown inline, with no timer, until you answer it,
+ * dismiss it, or make another change. Nothing is shown without links.
  */
-const noticesKey = (bookId: string) => queryKeys.readingLinkNotices.book(bookId);
+const noticesKey = (sourceId: string) => queryKeys.readingLinkNotices.source(sourceId);
 
-export function useLinkNotices(bookId: string) {
+export function useLinkNotices(sourceId: string) {
   const client = useQueryClient();
-  const key = noticesKey(bookId);
+  const key = noticesKey(sourceId);
   const { data } = useQuery<LinkNotice[]>({
     queryKey: key,
     queryFn: () => [],
@@ -146,6 +154,12 @@ export function useLinkNotices(bookId: string) {
     try {
       if (e.kind === "milestone") {
         await readingLinksApi.complete(e.linkId, { done: sign === 1 });
+      } else if (e.unit === "episodes" || e.unit === "movies") {
+        await readingLinksApi.contribute(e.linkId, {
+          day: e.day,
+          items: e.items ?? [],
+          counted: sign === 1,
+        });
       } else {
         await readingLinksApi.contribute(e.linkId, {
           day: e.day,
@@ -168,23 +182,23 @@ export function useLinkNotices(bookId: string) {
   };
 }
 
-/** Replace a book's notices with what an update just did. Not a hook, so mutations can call it too. */
+/** Replace a source's notices with what an update just did. Not a hook, so mutations can call it too. */
 export function announceLinks(
   client: ReturnType<typeof useQueryClient>,
-  bookId: string,
+  sourceId: string,
   outcome: LinkOutcome | undefined,
 ) {
   const notices: LinkNotice[] = [
     ...(outcome?.applied ?? []).map((event) => ({ kind: "applied" as const, event })),
     ...(outcome?.suggestions ?? []).map((event) => ({ kind: "suggested" as const, event })),
   ];
-  client.setQueryData(noticesKey(bookId), notices);
-  if (outcome?.applied.length) {
+  client.setQueryData(noticesKey(sourceId), notices);
+  if (outcome?.applied.length || outcome?.changed) {
     void client.invalidateQueries({ queryKey: queryKeys.compass.all });
   }
 }
 
-export function useAnnounceLinks(bookId: string) {
+export function useAnnounceLinks(sourceId: string) {
   const client = useQueryClient();
-  return (outcome: LinkOutcome | undefined) => announceLinks(client, bookId, outcome);
+  return (outcome: LinkOutcome | undefined) => announceLinks(client, sourceId, outcome);
 }

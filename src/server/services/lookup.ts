@@ -1,6 +1,12 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
-import type { CountryWatch, LookupResult, WatchProvider } from "@/lib/api/types";
+import type {
+  CountryWatch,
+  LookupResult,
+  LookupStatus,
+  PlaceResult,
+  WatchProvider,
+} from "@/lib/api/types";
 import {
   CacheTTL,
   cacheKey,
@@ -13,8 +19,8 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db.server";
 import { books } from "@/lib/schema";
 import { pickTmdbMovie } from "@/lib/import/plan.ts";
-import { findOwnedItem } from "@/lib/shelves-db.server.ts";
-import { notFound } from "@/server/http";
+import { findOwnedItem, safeHttpUrl } from "@/lib/shelves-db.server.ts";
+import { HttpError, notFound } from "@/server/http";
 
 /**
  * Watchlist lookup providers — Postgres port of `shelf/src/server/lookup.ts`.
@@ -32,9 +38,9 @@ import { notFound } from "@/server/http";
  *   on every redirect hop, browser UA) and read `og:title/og:image/og:description`
  *   with an Amazon DOM fallback (`#productTitle` / `#landingImage`).
  *
- * Places/Restaurants (Google Places API) are intentionally not ported — shelf
- * gates those behind `GOOGLE_PLACES_API_KEY` (metered upstream). Add
- * `searchPlaces` back if/when that key is configured.
+ * - Places/Restaurants: Google Places Text Search (New), only when
+ *   `GOOGLE_PLACES_API_KEY` is set; without it the UI is manual entry. Results
+ *   are never cached or stored (see `searchPlaces`).
  */
 
 export const tmdbSearchQuery = z.object({
@@ -65,6 +71,8 @@ export const watchProvidersBatchBody = z.object({
 });
 
 export const bookSearchQuery = z.object({ q: z.string().max(200).default("") });
+
+export const placeSearchQuery = z.object({ q: z.string().max(200).default("") });
 
 export const linkPreviewQuery = z.object({ url: z.string().max(2000) });
 
@@ -383,6 +391,92 @@ export async function searchBooks(data: z.output<typeof bookSearchQuery>): Promi
     },
     { skipCache: (rows) => rows.length === 0 },
   );
+}
+
+// ---------- Places and restaurants (Google Places) ----------
+
+function googlePlacesKey(): string | undefined {
+  return process.env.GOOGLE_PLACES_API_KEY?.trim() || undefined;
+}
+
+/** Which optional lookups are configured: booleans only, never the keys. */
+export function lookupStatus(): LookupStatus {
+  return { places: Boolean(googlePlacesKey()) };
+}
+
+type GooglePlace = {
+  id?: string;
+  displayName?: { text?: string };
+  formattedAddress?: string;
+  primaryTypeDisplayName?: { text?: string };
+  attributions?: { provider?: string; providerUri?: string }[];
+};
+
+/**
+ * Google bills by the most expensive field asked for. These stay in the "Pro"
+ * tier: rating and price level would move every search to "Enterprise", and
+ * photos cost extra and need their own author credits.
+ */
+const PLACES_FIELD_MASK = [
+  "places.id",
+  "places.displayName",
+  "places.formattedAddress",
+  "places.primaryTypeDisplayName",
+  "places.attributions",
+].join(",");
+
+/**
+ * Google Places Text Search (New). Unlike the other lookups this is not
+ * wrapped in `cached()`: Google's terms allow only the place ID to be kept, not
+ * names or addresses, so results live as long as the add dialog shows them and
+ * the shelf stores what the user typed plus the ID.
+ * https://developers.google.com/maps/documentation/places/web-service/policies
+ */
+export async function searchPlaces(
+  data: z.output<typeof placeSearchQuery>,
+): Promise<PlaceResult[]> {
+  const q = data.q.trim();
+  const key = googlePlacesKey();
+  if (q.length < 2 || !key) return [];
+
+  const failed = (reason: string) => {
+    console.warn(`[lookup] Google Places search failed: ${reason}`);
+    return new HttpError(502, "Place search isn't available right now.");
+  };
+  let places: GooglePlace[];
+  try {
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": PLACES_FIELD_MASK,
+      },
+      body: JSON.stringify({ textQuery: q, pageSize: 8 }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw failed(`HTTP ${res.status}`);
+    places = ((await res.json()) as { places?: GooglePlace[] }).places ?? [];
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw failed(err instanceof Error ? err.name : "unknown error");
+  }
+
+  return places.flatMap((p) => {
+    const name = p.displayName?.text?.trim();
+    if (!p.id || !name) return [];
+    return [
+      {
+        placeId: p.id,
+        name,
+        address: p.formattedAddress ?? null,
+        kind: p.primaryTypeDisplayName?.text ?? null,
+        attributions: (p.attributions ?? []).flatMap((a) =>
+          a.provider ? [{ provider: a.provider, uri: safeHttpUrl(a.providerUri) ?? null }] : [],
+        ),
+      },
+    ];
+  });
 }
 
 function extractMeta(html: string, property: string): string | undefined {

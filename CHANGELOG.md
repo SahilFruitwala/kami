@@ -15,6 +15,19 @@ separately in `extension/manifest.json`.
   KAMI last checked your session online.
 - Listening continues when you leave the reader, with a mini player and a "Continue listening"
   shortcut on Home.
+- Compass: link a **series** or a **movie** to a habit or a milestone, as you could a book, from its
+  page or from the habit. Ticking episodes, or marking a movie watched, counts toward the habit
+  (Ask me, or Automatic with Undo); finishing completes the milestone. A whole season at once is one
+  tick, and unticking takes back what the link added in the last 7 days, never a check-in you made.
+  Without a link nothing changes, and imports never tick anything.
+- Compass: the weekly review suggests a few things to look at under its three questions: habits that
+  fell short, seasons left partway, paused books and the oldest articles in your inbox. Nothing is
+  sent, and empty groups are hidden.
+- Shelves: books remember when they were paused. Ones paused before this show no date.
+- Shelves: **Places** and **Restaurants** tabs, with a page for each entry, notes, a link and an
+  image. Mark somewhere as been, or skip it. Restaurants also keep cuisine, price and a rating.
+  Everything can be typed in by hand; servers with a `GOOGLE_PLACES_API_KEY` can also search
+  Google Maps while adding (only the place's ID and link are saved, as Google's terms require).
 - Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are
   kept as LaTeX, and
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
@@ -26,6 +39,12 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
+  They used to stay behind, listed under the habit as "A book".
+- Compass: the Undo for an automatically completed milestone no longer disappears when that was the
+  only thing the page listed.
+- Shelves: "Add anyway" on something already on the shelf keeps the status you picked. It always
+  saved as not done, even after pressing Read, Got it or Been.
 - Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
   (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
   rendered.
@@ -53,7 +72,9 @@ separately in `extension/manifest.json`.
 
 ### Migration
 
-- None. The trip and research tables stay in the database untouched; see
+- Run `pnpm db:migrate`: `0033_media_links.sql` widens two checks and adds two columns; no existing
+  data changes. The previous version keeps working against the migrated database.
+- The trip and research tables stay in the database untouched; see
   [DATA-MODEL](docs/DATA-MODEL.md) ("Retired").
 
 ## [2.1.0]

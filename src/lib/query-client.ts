@@ -31,16 +31,18 @@ export function getAppQueryClient() {
 export const queryKeys = {
   compass: {
     all: ["compass"] as const,
+    /** Deliberately not under `all`: a check-in shouldn't look everything up again. */
+    reviewPack: ["compass-review-pack"] as const,
   },
   readingLinks: {
     all: ["reading-links"] as const,
-    book: (id: string) => [...queryKeys.readingLinks.all, "book", id] as const,
+    source: (type: string, id: string) => [...queryKeys.readingLinks.all, type, id] as const,
     habit: (id: string) => [...queryKeys.readingLinks.all, "habit", id] as const,
     suggestions: (id: string) => [...queryKeys.readingLinks.all, "suggestions", id] as const,
   },
-  /** What the last book update did for linked habits; deliberately not under readingLinks, so refetching links never clears it. */
+  /** What the last update did for linked habits; deliberately not under readingLinks, so refetching links never clears it. */
   readingLinkNotices: {
-    book: (id: string) => ["reading-link-notices", id] as const,
+    source: (id: string) => ["reading-link-notices", id] as const,
   },
   narration: {
     all: ["narration"] as const,
@@ -85,6 +87,8 @@ export const queryKeys = {
     tmdb: (kind: "movie" | "tv", query: string) =>
       [...queryKeys.lookup.all, "tmdb", kind, query] as const,
     books: (query: string) => [...queryKeys.lookup.all, "books", query] as const,
+    status: () => [...queryKeys.lookup.all, "status"] as const,
+    places: (query: string) => [...queryKeys.lookup.all, "places", query] as const,
     link: (url: string) => [...queryKeys.lookup.all, "link", url] as const,
     watchProviders: (kind: "movie" | "tv", tmdbId: string) =>
       [...queryKeys.lookup.all, "watch-providers", kind, tmdbId] as const,

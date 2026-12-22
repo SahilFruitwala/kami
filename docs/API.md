@@ -103,10 +103,14 @@ row on its own `import` budget (a dry run costs a tenth).
 
 ### lookup
 
+`GET /api/lookup/status` says which optional providers have a server key (`{ places }`). `GET /api/lookup/places?q=` searches Google Places: `[]` without `GOOGLE_PLACES_API_KEY`, `502` when Google refuses or can't be reached. It is billed per call, so it has its own limit (60/hour/user, fails closed), and its results are never cached or stored because Google's terms allow keeping only the place ID.
+
 | Method | Path                                | Source                                           |
 | ------ | ----------------------------------- | ------------------------------------------------ |
 | `GET`  | `/api/lookup/books`                 | `src/routes/api/lookup/books.ts`                 |
 | `GET`  | `/api/lookup/link`                  | `src/routes/api/lookup/link.ts`                  |
+| `GET`  | `/api/lookup/places`                | `src/routes/api/lookup/places.ts`                |
+| `GET`  | `/api/lookup/status`                | `src/routes/api/lookup/status.ts`                |
 | `GET`  | `/api/lookup/tmdb`                  | `src/routes/api/lookup/tmdb.ts`                  |
 | `GET`  | `/api/lookup/watch-providers`       | `src/routes/api/lookup/watch-providers.ts`       |
 | `POST` | `/api/lookup/watch-providers-batch` | `src/routes/api/lookup/watch-providers-batch.ts` |
@@ -125,6 +129,8 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 | `POST`   | `/api/narrations/run`          | `src/routes/api/narrations/run.ts`          |
 
 ### shelves
+
+`:type` is `movie`, `tv`, `book`, `wishlist`, `place` or `restaurant`. `PATCH /api/shelves/:type/:id` takes `{ status }`, or a full record edit for books, places and restaurants (`placeEditBody`: `title`, `notes`, `link`, `imageUrl`, plus optional `address`, `cuisine`, `price`, `rating`). `POST` takes those last four in `metadata`. A place's `link` or `imageUrl` that isn't http(s) is a `400`.
 
 | Method   | Path                                  | Source                                             |
 | -------- | ------------------------------------- | -------------------------------------------------- |
@@ -163,11 +169,14 @@ Quarterly goals, habits and check-ins. `GET` returns raw rows; weekly totals, st
 | `PATCH`  | `/api/compass/habits/:id`        | `src/routes/api/compass/habits/$id.ts`        |
 | `DELETE` | `/api/compass/habits/:id`        | `src/routes/api/compass/habits/$id.ts`        |
 | `GET`    | `/api/compass/quarters/:quarter` | `src/routes/api/compass/quarters/$quarter.ts` |
+| `GET`    | `/api/compass/review-pack`       | `src/routes/api/compass/review-pack.ts`       |
 | `PUT`    | `/api/compass/reviews`           | `src/routes/api/compass/reviews.ts`           |
 | `POST`   | `/api/compass/retro`             | `src/routes/api/compass/retro.ts`             |
 | `GET`    | `/api/compass/year/:year`        | `src/routes/api/compass/year/$year.ts`        |
 
 Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to backdate a habit. For a habit's first week, `PUT /api/compass/logs` accepts any day since that start; after that only today and the 6 days before.
+
+`GET /api/compass/review-pack` returns what the weekly review suggests, at most three of each: `paused` books (`pausedOn` is null when the date isn't known), the oldest `inbox` articles and unfinished `seasons`. It only reads. Series come from TMDB and are left out when it is slow or down.
 
 ### reading-links
 
@@ -181,4 +190,19 @@ Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to b
 | `POST`   | `/api/reading-links/:id/contribution` | `src/routes/api/reading-links/$id/contribution.ts` |
 | `POST`   | `/api/reading-links/:id/complete`     | `src/routes/api/reading-links/$id/complete.ts`     |
 
-Opt-in links from reading to Compass: a book to a done / not-done habit (as its progress moves) or to a milestone (when finished), and a saved-post folder to a habit (when an article in it is archived) (`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and, for books, status). `complete` marks a linked milestone done or takes that back. Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link. `PUT /api/shelves/book/:id/progress` also returns `links: { applied, suggestions }` for the user's links on that book, and `PATCH /api/shelves/book/:id` does when marking it read (milestones only); a book with no links returns both empty. `contribution` adds reading to a day (negative takes it back) for "Yes" and "Undo", today and the 6 days before only. Clearing a day with `PUT /api/compass/logs` (`value: 0`) also clears what linked reading added to it.
+Opt-in links into Compass. A link has a source, a target (a done / not-done habit, or a milestone) and a `mode`: `ask`, `auto` or `off`.
+
+| Source   | Feeds a habit when           | Completes a milestone when |
+| -------- | ---------------------------- | -------------------------- |
+| `book`   | its progress moves           | it is finished             |
+| `tv`     | episodes are ticked          | it is finished             |
+| `movie`  | it is watched                | it is watched              |
+| `folder` | an article in it is archived | never                      |
+
+`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and shelf status (folders have none). Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link.
+
+`PUT /api/shelves/book/:id/progress`, `PATCH /api/shelves/:type/:id` (books, series and movies, when that finishes or unfinishes them) and the three series writes (`episodes/toggle`, `PUT …/seasons/:season`, `PUT …/watched`) return `links: { applied, suggestions, changed? }`: what `auto` links did, what `ask` links offer, and whether a habit's days changed without either. With no links both lists are empty. Marking a book read completes milestones only.
+
+`complete` marks a linked milestone done or takes that back. `contribution` answers "Yes" and "Undo" for a habit, today and the 6 days before only: a book link takes `{ day, delta, unit }` (negative takes it back), a series or movie link `{ day, items, counted }` with the event's own `items` (`"2:5"` is season 2 episode 5; `"movie"` is the movie). Clearing a day with `PUT /api/compass/logs` (`value: 0`) also clears what links added to it.
+
+Ticking a season or a whole series at once is one tick for today, and only for episodes that weren't ticked before. Unticking, in any mode, takes back exactly what the link added within those 7 days; check-ins made by hand, older days and completed milestones stay.

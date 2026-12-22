@@ -106,18 +106,27 @@ Important constraints:
 
 ### Shelves — lists + typed items
 
-| Table                                           | Role                                                   |
-| ----------------------------------------------- | ------------------------------------------------------ |
-| `lists`                                         | Shelf container (`type`: movie, tv, book, wishlist, …) |
-| `list_members`                                  | Shared list membership (`owner` / `editor`)            |
-| `movies`, `tv_shows`, `books`, `wishlist_items` | Typed items (UI tabs)                                  |
-| `restaurants`, `places`                         | In schema; not currently exposed as primary UI tabs    |
-| `genres` + join tables                          | Genre tags for movie/TV/book                           |
-| `activity`                                      | List activity feed                                     |
-| `item_reactions`                                | Per-user reactions on items                            |
-| `watched_episodes`                              | Episode-level TV progress                              |
+| Table                                                                    | Role                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `lists`                                                                  | Shelf container (`type`: movie, tv, book, wishlist, …) |
+| `list_members`                                                           | Shared list membership (`owner` / `editor`)            |
+| `movies`, `tv_shows`, `books`, `wishlist_items`, `places`, `restaurants` | Typed items (UI tabs)                                  |
+| `genres` + join tables                                                   | Genre tags for movie/TV/book                           |
+| `activity`                                                               | List activity feed                                     |
+| `item_reactions`                                                         | Per-user reactions on items                            |
+| `watched_episodes`                                                       | Episode-level TV progress                              |
 
 Shared item fields (via `shelfBase()` in schema): `title`, `notes`, `link`, `image_url`, `status` (`to_try` \| `done` \| `abandoned`), `group_name`, `extra_metadata`, `added_by`, timestamps.
+
+Only `tv_shows` and `books` also allow `in_progress`.
+
+`books.paused_at` is set when a book is paused (`abandoned`) and cleared when it leaves that status.
+Null on a paused book means the date isn't known (paused before the column existed).
+
+`places` and `restaurants` keep `address`, `price` and `rating` (text, out of 5); `restaurants` adds
+`cuisine`. The UI shows price and rating for restaurants only. `kind`, `latitude` and `longitude` are
+unused. An item picked from Google Places stores `extra_metadata.googlePlaceId` and a Maps link, never
+Google's own name or address (its terms allow only the ID to be kept).
 
 Movie/TV uniqueness (partial indexes):
 
@@ -134,6 +143,17 @@ See [AI features](./ARCHITECTURE.md#ai-features).
 | `article_ai` | One row per article: `summary` jsonb (`tldr`, `keyPoints`, suggested `folderId`, `clipped` when made from only the first part of a long piece; older rows may still carry an unused `tags`), `content_hash` (sha256 of the body it was made from, to flag stale summaries), `model` that wrote it |
 
 Highlight notes (inside `articles.highlights` jsonb) are capped at 1000 chars (`HIGHLIGHT_NOTE_MAX`).
+
+### Links into Compass — `entity_links`, `compass_log_contributions`
+
+| Table                       | Role                                                                                                                                                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity_links`              | One opt-in link: `source_type` (`book`, `tv`, `movie`, `folder`; `article` is allowed but unused) + `source_id`, `target_type` (`habit`, `milestone`) + `target_id`, and `mode` (`ask`, `auto`, `off`). Unique per user and pair                                                              |
+| `compass_log_contributions` | What a link added to a habit on a day, one row per (`link_id`, `day`), apart from check-ins made by hand (`compass_logs`). `amount` + `unit` are the detail, `counted` whether the day is done, `items` jsonb the episodes (`"2:5"`) or movie behind the amount (empty for books and folders) |
+
+Both ends of a link are polymorphic ids without foreign keys, so the service that deletes a book,
+series, movie, folder, habit or milestone deletes its links in the same place. Contributions outlive
+their link: unlinking never rewrites a streak. (0031_entity_links.sql, 0033_media_links.sql)
 
 ### Narration — `allowance_entries`, `narrations`, `r2_orphans`
 

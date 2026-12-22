@@ -5,10 +5,11 @@ import {
   type BookEdit,
   type BookProgress,
   type NewShelfItem,
+  type PlaceEdit,
   type ShelfType,
 } from "@/lib/api/shelves";
 import type { ItemStatus } from "@/lib/schema";
-import type { ShelfTab } from "@/lib/shelves";
+import type { PlaceTab, ShelfTab } from "@/lib/shelves";
 import { announceLinks } from "@/hooks/use-reading-links.ts";
 import { invalidateShelves, queryKeys } from "@/lib/query-client";
 import { toastError } from "@/lib/errors";
@@ -77,6 +78,38 @@ export function useBookSearch(query: string, enabled: boolean) {
   });
 }
 
+/**
+ * Whether the server can search Google Places. While unknown, `checking`;
+ * on any failure the answer is no, and places are typed in by hand.
+ */
+export function usePlaceSearchAvailable(enabled: boolean) {
+  const query = useQuery({
+    queryKey: queryKeys.lookup.status(),
+    queryFn: () => lookupApi.status(),
+    enabled,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+  return { available: query.data?.places ?? false, checking: query.isLoading };
+}
+
+/**
+ * Google Places search for a submitted query. Each request is billed, so no
+ * retry; results are dropped once off screen because Google's terms don't
+ * allow keeping them.
+ */
+export function usePlaceSearch(query: string, enabled: boolean) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: queryKeys.lookup.places(q),
+    queryFn: () => lookupApi.places(q),
+    enabled: enabled && q.length >= 2,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 const linkPreviewQuery = (href: string) => ({
   queryKey: queryKeys.lookup.link(href),
   queryFn: () => lookupApi.link(href),
@@ -117,8 +150,9 @@ export function useSetShelfItemStatus() {
     mutationFn: (data: { type: ShelfTab; id: string; status: ItemStatus }) =>
       shelvesApi.setStatus(data.type, data.id, data.status),
     onSuccess: (res, vars) => {
-      // Marking a book read can complete a milestone it is linked to.
-      if (vars.type === "book") announceLinks(client, vars.id, res.links);
+      // Finishing something can complete a linked milestone, and a movie can tick a habit.
+      if (vars.type === "book" || vars.type === "movie" || vars.type === "tv")
+        announceLinks(client, vars.id, res.links);
       return invalidateShelves(client);
     },
   });
@@ -128,7 +162,11 @@ export function useDeleteShelfItem() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (data: { type: ShelfTab; id: string }) => shelvesApi.remove(data.type, data.id),
-    onSuccess: () => invalidateShelves(client),
+    onSuccess: () => {
+      // Its links went with it, so habits stop listing it.
+      void client.invalidateQueries({ queryKey: queryKeys.readingLinks.all });
+      return invalidateShelves(client);
+    },
   });
 }
 
@@ -166,7 +204,8 @@ export function useToggleEpisode(itemId: string) {
     mutationFn: (data: { season: number; number: number }) =>
       shelvesApi.tv.toggleEpisode(itemId, data.season, data.number),
     onError: (e) => toastError(e, "Couldn't update episodes."),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      announceLinks(client, itemId, res.links);
       void invalidateShelves(client);
       void client.invalidateQueries({ queryKey: queryKeys.shelves.seasons(itemId) });
       void client.invalidateQueries({
@@ -182,7 +221,8 @@ export function useSetSeasonWatched(itemId: string) {
     mutationFn: (data: { season: number; numbers: number[]; watched: boolean }) =>
       shelvesApi.tv.setSeasonWatched(itemId, data.season, data.numbers, data.watched),
     onError: (e) => toastError(e, "Couldn't update episodes."),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      announceLinks(client, itemId, res.links);
       void invalidateShelves(client);
       void client.invalidateQueries({ queryKey: queryKeys.shelves.seasons(itemId) });
       void client.invalidateQueries({
@@ -197,7 +237,8 @@ export function useSetShowWatched() {
   return useMutation({
     mutationFn: (data: { itemId: string; watched: boolean }) =>
       shelvesApi.tv.setWatched(data.itemId, data.watched),
-    onSuccess: (_r, vars) => {
+    onSuccess: (res, vars) => {
+      announceLinks(client, vars.itemId, res.links);
       void invalidateShelves(client);
       void client.invalidateQueries({ queryKey: queryKeys.shelves.seasons(vars.itemId) });
       void client.invalidateQueries({
@@ -241,6 +282,16 @@ export function useUpdateBook() {
   return useMutation({
     mutationFn: (data: { id: string; fields: BookEdit }) =>
       shelvesApi.books.update(data.id, data.fields),
+    onSuccess: () => invalidateShelves(client),
+  });
+}
+
+/** Edit a place's or restaurant's record. */
+export function useUpdatePlace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { type: PlaceTab; id: string; fields: PlaceEdit }) =>
+      shelvesApi.places.update(data.type, data.id, data.fields),
     onSuccess: () => invalidateShelves(client),
   });
 }

@@ -30,6 +30,7 @@ import {
   type Streak,
   type WeekStat,
 } from "./engine.ts";
+import { habitsToCheck, type HabitToCheck } from "./review.ts";
 
 export type DayCell = {
   day: IsoDay;
@@ -83,6 +84,8 @@ export type CompassModel = {
   todayList: HabitView[];
   /** Habits whose most recent pass covered yesterday (for the quiet morning note). */
   passNotes: HabitView[];
+  /** Habits that fell short in the week under review (empty while no review is open). */
+  toCheck: HabitToCheck[];
 };
 
 export function toLogMap(logs: CompassSnapshot["logs"]): LogMap {
@@ -183,6 +186,9 @@ export function buildModel(snap: CompassSnapshot): CompassModel {
     habits,
     todayList: habits.filter((h) => h.dueToday),
     passNotes: habits.filter((h) => h.streak.lastPassOn === yesterday),
+    toCheck: snap.rhythm.reviewWeek
+      ? habitsToCheck(snap.habits, logs, snap.rhythm.reviewWeek, today)
+      : [],
   };
 }
 

@@ -46,12 +46,12 @@ export type CompassHabit = {
   schedules: HabitSchedule[];
 };
 
-/** `auto` marks a day ticked by linked reading rather than by hand. */
+/** `auto` marks a day ticked by a linked book, folder, series or movie rather than by hand. */
 export type CompassLog = { habitId: string; day: IsoDay; value: number; auto?: true };
 
-type ContributionUnit = "pages" | "percent" | "minutes" | "articles";
+type ContributionUnit = "pages" | "percent" | "minutes" | "articles" | "episodes" | "movies";
 
-/** What a linked book or article added to a habit on one day. */
+/** What a link added to a habit on one day. */
 export type CompassContribution = {
   linkId: string;
   habitId: string;
@@ -83,6 +83,16 @@ export type CompassRhythm = {
   next: { quarter: QuarterKey; goalCount: number };
   /** The previous quarter's goals still waiting for a decision, if any. */
   retro: { quarter: QuarterKey; deadline: IsoDay; goals: CompassGoal[] } | null;
+};
+
+/** A few things that have been waiting, suggested alongside the weekly review. */
+export type ReviewPack = {
+  /** `pausedOn` is null for a book paused before dates were kept. */
+  paused: { id: string; title: string; pausedOn: IsoDay | null }[];
+  /** The oldest saved articles not archived yet. */
+  inbox: { id: string; title: string; savedOn: IsoDay }[];
+  /** Series with a season left partway. */
+  seasons: { showId: string; title: string; season: number; watched: number; total: number }[];
 };
 
 /** One year at a glance: each quarter's goals and every habit's history. */
@@ -148,6 +158,8 @@ export const compassApi = {
   /** A past quarter (read-only) or the next one while planning is open. "2026-q3". */
   quarter: (id: string) => http.get<QuarterRecord>(`/api/compass/quarters/${seg(id)}`),
   year: (year: number) => http.get<YearRecord>(`/api/compass/year/${seg(year)}`),
+  /** Paused books, the oldest inbox articles and unfinished seasons, for the weekly review. */
+  reviewPack: () => http.get<ReviewPack>("/api/compass/review-pack"),
   saveReview: (input: ReviewInput) => http.put<void>("/api/compass/reviews", input),
   closeQuarter: (input: RetroInput) => http.post<void>("/api/compass/retro", input),
 };

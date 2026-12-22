@@ -19,6 +19,8 @@ type To =
   | "/shelves/series"
   | "/shelves/books"
   | "/shelves/wishlist"
+  | "/shelves/places"
+  | "/shelves/restaurants"
   | "/settings";
 
 function Icon({ d }: { d: string }) {
@@ -146,6 +148,14 @@ export function SideRail({
         {item("series", "/shelves/series", "Series", dot("#3b4aa0"), counts?.tv)}
         {item("books", "/shelves/books", "Books", dot("#4f7d58"), counts?.book)}
         {item("wishlist", "/shelves/wishlist", "Wishlist", dot("#c08a45"), counts?.wishlist)}
+        {item("places", "/shelves/places", "Places", dot("#2f8399"), counts?.place)}
+        {item(
+          "restaurants",
+          "/shelves/restaurants",
+          "Restaurants",
+          dot("#9b3a7c"),
+          counts?.restaurant,
+        )}
       </nav>
 
       <div className="rd-rail-foot">

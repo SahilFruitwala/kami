@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { LibrarySnapshot } from "@/lib/api/types";
 import { invalidateUserCache } from "@/lib/cache.server.ts";
 import { getDb } from "@/lib/db.server";
-import { articles, folders } from "@/lib/schema";
+import { articles, entityLinks, folders } from "@/lib/schema";
 import {
   LIBRARY_LIMITS as L,
   clampLibraryItem,
@@ -15,6 +15,7 @@ import { uid } from "@/lib/id";
 import { libraryItemSchema } from "@/lib/api/schemas/library";
 import { loadSnapshot, sanitizeStoredHtml } from "@/lib/library-rows.server.ts";
 import { conflict } from "@/server/http";
+import { deleteLinksFrom } from "@/server/services/reading-links";
 
 export const folderIdParams = z.object({ id: z.string().min(1).max(200) });
 
@@ -57,6 +58,9 @@ export async function wipeLibrary(userId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(articles).where(eq(articles.userId, userId));
     await tx.delete(folders).where(eq(folders.userId, userId));
+    await tx
+      .delete(entityLinks)
+      .where(and(eq(entityLinks.userId, userId), eq(entityLinks.sourceType, "folder")));
   });
   await invalidateUserCache(userId, "library");
   await afterDelete();
@@ -137,6 +141,8 @@ export async function removeLibraryFolder(userId: string, id: string): Promise<v
       .set({ folderId: null })
       .where(and(eq(articles.userId, userId), eq(articles.folderId, id)));
     await tx.delete(folders).where(and(eq(folders.id, id), eq(folders.userId, userId)));
+    // Links point at the folder without a foreign key, so remove them with it.
+    await deleteLinksFrom(tx, userId, "folder", id);
   });
   await invalidateUserCache(userId, "library");
 }

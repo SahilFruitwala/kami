@@ -9,11 +9,16 @@ import {
   useAddShelfItem,
   useBookSearch,
   useFindShelfDuplicates,
+  usePlaceSearch,
+  usePlaceSearchAvailable,
   useTmdbSearch,
   useFetchLinkPreview,
 } from "@/hooks/use-shelf-queries.ts";
-import { type ShelfTab } from "@/lib/shelves.ts";
-import type { LookupResult } from "@/lib/api/types";
+import { GoogleMapsCredit, PlaceFields } from "@/components/library/place-fields.tsx";
+import { statusLabels, statusText } from "@/lib/shelf-labels.ts";
+import { googleMapsPlaceUrl, isPlaceTab, type ShelfTab } from "@/lib/shelves.ts";
+import type { ItemStatus } from "@/lib/schema";
+import type { LookupResult, PlaceResult, ShelfDuplicate } from "@/lib/api/types";
 import { cn } from "@/lib/utils.ts";
 import { errorMessage } from "@/lib/errors";
 
@@ -22,11 +27,18 @@ const ADD_TYPE_META: { id: ShelfTab; label: string; hint: string }[] = [
   { id: "tv", label: "TV series", hint: "Search TMDB by title" },
   { id: "book", label: "Book", hint: "Search Open Library by title or author" },
   { id: "wishlist", label: "Wishlist", hint: "Paste a product link to auto-fill" },
+  { id: "place", label: "Place", hint: "Name and city" },
+  { id: "restaurant", label: "Restaurant", hint: "Name and city" },
 ];
 
 /**
  * Add-to-shelf flow: pick a type → find it (TMDB / Open Library / link preview)
  * → confirm details. Lookup metadata is stored by `addShelfItem`.
+ *
+ * Places and restaurants are typed in by hand; when the server has a Google
+ * Places key there is a search step first. Google lets apps store only a
+ * place's ID, so picking a result keeps the user's own words, that ID and a
+ * Google Maps link; Google's name and address are shown beside the form only.
  */
 export function AddShelfDialog({
   open,
@@ -52,8 +64,15 @@ export function AddShelfDialog({
   const [link, setLink] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [metadata, setMetadata] = useState<Record<string, string>>({});
-  const [duplicates, setDuplicates] = useState<{ id: string; title: string; status: string }[]>([]);
+  /** Matches already on the shelf, with the status being saved so "Add anyway" keeps it. */
+  const [duplicates, setDuplicates] = useState<{
+    matches: ShelfDuplicate[];
+    status: "to_try" | "done";
+  } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** The place search as submitted (each one is billed, so not on every keystroke). */
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [googlePlace, setGooglePlace] = useState<PlaceResult | null>(null);
   const [linkFetchError, setLinkFetchError] = useState<string | null>(null);
 
   const addItem = useAddShelfItem();
@@ -61,14 +80,18 @@ export function AddShelfDialog({
   const fetchLinkPreview = useFetchLinkPreview();
 
   const tmdbKind = type === "tv" ? "tv" : "movie";
-  const searchEnabled = open && !manual && type !== "wishlist" && debounced.length >= 2;
+  const isPlace = isPlaceTab(type);
+  const placeSearch = usePlaceSearchAvailable(isPlace);
+  const canSearchPlaces = isPlace && placeSearch.available;
+  const placesQuery = usePlaceSearch(placeQuery, open && canSearchPlaces && !manual);
+  const searchEnabled = open && !manual && !isPlace && type !== "wishlist" && debounced.length >= 2;
   const tmdbQuery = useTmdbSearch(tmdbKind, debounced, searchEnabled && type !== "book");
   const booksQuery = useBookSearch(debounced, searchEnabled && type === "book");
   const lookupQuery = type === "book" ? booksQuery : tmdbQuery;
   const results = searchEnabled ? (lookupQuery.data ?? null) : null;
   const searching = searchEnabled && lookupQuery.isFetching;
   const searchError =
-    searchEnabled && lookupQuery.isError
+    (searchEnabled && lookupQuery.isError) || placesQuery.isError
       ? "Lookup failed — try again, or add it manually below."
       : linkFetchError;
 
@@ -89,9 +112,11 @@ export function AddShelfDialog({
     setLink("");
     setImageUrl("");
     setMetadata({});
-    setDuplicates([]);
+    setDuplicates(null);
     setSaveError(null);
     setLinkFetchError(null);
+    setPlaceQuery("");
+    setGooglePlace(null);
   }
 
   // Debounce the lookup query like shelf's SearchPicker (350ms).
@@ -105,7 +130,17 @@ export function AddShelfDialog({
     setLink(r.link ?? "");
     setImageUrl(r.imageUrl ?? "");
     setMetadata(r.metadata);
-    setDuplicates([]);
+    setDuplicates(null);
+  }
+
+  function pickPlace(r: PlaceResult) {
+    const name = placeQuery.trim();
+    setGooglePlace(r);
+    setTitle(name);
+    setLink(googleMapsPlaceUrl(name, r.placeId));
+    setImageUrl("");
+    setMetadata({ googlePlaceId: r.placeId });
+    setDuplicates(null);
   }
 
   function switchType(t: ShelfTab) {
@@ -117,9 +152,11 @@ export function AddShelfDialog({
     setLink("");
     setImageUrl("");
     setMetadata({});
-    setDuplicates([]);
+    setDuplicates(null);
     setSaveError(null);
     setLinkFetchError(null);
+    setPlaceQuery("");
+    setGooglePlace(null);
   }
 
   async function fetchByUrl() {
@@ -144,7 +181,7 @@ export function AddShelfDialog({
     // Movies/TV: hard-block duplicates (DB unique on tmdbId / title). Other
     // shelf types still warn once, then allow "Add anyway".
     const blockDuplicates = type === "movie" || type === "tv";
-    if (duplicates.length === 0) {
+    if (!duplicates) {
       try {
         const matches = await findDupes.mutateAsync({
           type,
@@ -152,7 +189,7 @@ export function AddShelfDialog({
           tmdbId: metadata.tmdbId,
         });
         if (matches.length > 0) {
-          setDuplicates(matches.map((m) => ({ ...m, status: String(m.status) })));
+          setDuplicates({ matches, status });
           return;
         }
       } catch (e) {
@@ -183,17 +220,20 @@ export function AddShelfDialog({
 
   const saving = addItem.isPending;
   const checkingDuplicates = findDupes.isPending;
-  const showForm = manual || title !== "";
+  /** Nothing to search with: places go straight to the form. */
+  const formOnly = isPlace && !placeSearch.checking && !placeSearch.available;
+  const showForm = manual || title !== "" || googlePlace != null || formOnly;
   const meta = ADD_TYPE_META.find((m) => m.id === type)!;
-  const doneLabel = type === "book" ? "Read" : type === "wishlist" ? "Got it" : "Watched";
-  const toTryLabel = type === "book" ? "To read" : type === "wishlist" ? "Wanted" : "To watch";
+  const labels = statusLabels(type);
+  const doneLabel = labels.done;
+  const toTryLabel = labels.toTry;
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-display">
-            {!showForm ? `Add a ${meta.label.toLowerCase()}` : "Check the details"}
+            {!showForm || formOnly ? `Add a ${meta.label.toLowerCase()}` : "Check the details"}
           </DialogTitle>
         </DialogHeader>
 
@@ -251,6 +291,81 @@ export function AddShelfDialog({
                 </div>
                 <p className="mt-2 font-sans text-xs text-ink-muted">{meta.hint}</p>
               </form>
+            ) : isPlace ? (
+              placeSearch.checking ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    // The same words again after a failure is a retry.
+                    if (query.trim() === placeQuery && placesQuery.isError)
+                      void placesQuery.refetch();
+                    else setPlaceQuery(query.trim());
+                  }}
+                >
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+                      <Input
+                        name="place-lookup"
+                        aria-label={`Search for a ${type}`}
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder={meta.hint}
+                        maxLength={200}
+                        autoComplete="off"
+                        className="pl-9"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      disabled={query.trim().length < 2 || placesQuery.isFetching}
+                    >
+                      {placesQuery.isFetching ? (
+                        <LoaderCircle className="size-4 animate-spin" aria-label="Searching" />
+                      ) : (
+                        "Search"
+                      )}
+                    </Button>
+                  </div>
+                  {placesQuery.data?.length ? (
+                    <div className="mt-3 space-y-2">
+                      <ul className="max-h-72 space-y-1 overflow-y-auto">
+                        {placesQuery.data.map((r) => (
+                          <li key={r.placeId}>
+                            <button
+                              type="button"
+                              onClick={() => pickPlace(r)}
+                              className="w-full rounded-lg p-2 text-left hover:bg-paper-warm"
+                            >
+                              <span className="block truncate text-[15px] font-medium">
+                                {r.name}
+                              </span>
+                              <span className="block truncate text-[13px] text-ink-muted">
+                                {[r.kind, r.address].filter(Boolean).join(", ")}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <GoogleMapsCredit
+                        attributions={[
+                          ...new Map(
+                            placesQuery.data
+                              .flatMap((r) => r.attributions)
+                              .map((a) => [a.provider, a]),
+                          ).values(),
+                        ]}
+                      />
+                    </div>
+                  ) : placesQuery.data ? (
+                    <p className="py-6 text-center font-sans text-sm text-ink-muted">
+                      Nothing found — add it manually below.
+                    </p>
+                  ) : null}
+                </form>
+              )
             ) : (
               <div>
                 <div className="relative">
@@ -322,7 +437,14 @@ export function AddShelfDialog({
             ) : null}
 
             <div className="flex items-center justify-end pt-1">
-              <Button type="button" variant="ghost" onClick={() => setManual(true)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  if (isPlace) setTitle(query.trim());
+                  setManual(true);
+                }}
+              >
                 <PenLine className="size-4" aria-hidden="true" />
                 Add manually
               </Button>
@@ -330,48 +452,72 @@ export function AddShelfDialog({
           </div>
         ) : (
           <div className="space-y-4">
-            {(imageUrl ||
-              metadata.author ||
-              metadata.year ||
-              metadata.genre ||
-              metadata.overview ||
-              metadata.description) && (
-              <div className="flex gap-3">
-                {imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt=""
-                    className="h-28 w-20 shrink-0 rounded-lg border border-line object-cover"
-                  />
-                ) : null}
-                <div className="min-w-0 space-y-1">
-                  {(metadata.year || metadata.genre || metadata.author) && (
-                    <p className="font-sans text-[13px] text-ink-muted">
-                      {[metadata.year, metadata.genre, metadata.author].filter(Boolean).join(", ")}
-                    </p>
-                  )}
-                  {(metadata.overview || metadata.description) && (
-                    <p className="line-clamp-4 font-display text-[14px] leading-relaxed text-ink-soft">
-                      {metadata.overview || metadata.description}
-                    </p>
-                  )}
-                </div>
+            {googlePlace ? (
+              <div className="space-y-1 rounded-lg border border-line bg-paper-warm p-3">
+                <p className="text-[15px] font-medium">{googlePlace.name}</p>
+                <p className="text-[13px] text-ink-muted">
+                  {[googlePlace.kind, googlePlace.address].filter(Boolean).join(", ")}
+                </p>
+                <GoogleMapsCredit attributions={googlePlace.attributions} />
+                <p className="pt-1 font-sans text-xs text-ink-muted">
+                  Google doesn't let apps keep its listings, so only the link to this one is saved.
+                  Name it in your own words, and add the address if you want it on the shelf.
+                </p>
               </div>
-            )}
+            ) : null}
+            {!isPlace &&
+              (imageUrl ||
+                metadata.author ||
+                metadata.year ||
+                metadata.genre ||
+                metadata.overview ||
+                metadata.description) && (
+                <div className="flex gap-3">
+                  {imageUrl ? (
+                    <img
+                      src={imageUrl}
+                      alt=""
+                      className="h-28 w-20 shrink-0 rounded-lg border border-line object-cover"
+                    />
+                  ) : null}
+                  <div className="min-w-0 space-y-1">
+                    {(metadata.year || metadata.genre || metadata.author) && (
+                      <p className="font-sans text-[13px] text-ink-muted">
+                        {[metadata.year, metadata.genre, metadata.author]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                    )}
+                    {(metadata.overview || metadata.description) && (
+                      <p className="line-clamp-4 font-display text-[14px] leading-relaxed text-ink-soft">
+                        {metadata.overview || metadata.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             <div className="space-y-1.5">
               <label htmlFor="shelf-add-title" className="font-sans text-xs font-semibold text-ink">
-                Title
+                {isPlace ? "Name" : "Title"}
               </label>
               <Input
                 id="shelf-add-title"
                 value={title}
                 onChange={(e) => {
                   setTitle(e.target.value);
-                  setDuplicates([]);
+                  setDuplicates(null);
                 }}
                 required
               />
             </div>
+            {isPlaceTab(type) ? (
+              <PlaceFields
+                tab={type}
+                idPrefix="shelf-add"
+                values={metadata}
+                onChange={(field, value) => setMetadata((m) => ({ ...m, [field]: value }))}
+              />
+            ) : null}
             <div className="space-y-1.5">
               <label htmlFor="shelf-add-notes" className="font-sans text-xs font-semibold text-ink">
                 Notes
@@ -396,7 +542,7 @@ export function AddShelfDialog({
                 placeholder="https://…"
               />
             </div>
-            {manual ? (
+            {manual || isPlace ? (
               <div className="space-y-1.5">
                 <label
                   htmlFor="shelf-add-image"
@@ -414,13 +560,13 @@ export function AddShelfDialog({
               </div>
             ) : null}
 
-            {duplicates.length > 0 ? (
+            {duplicates ? (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 font-sans text-[14px]">
                 <p className="font-medium text-ink">Already on your shelf</p>
                 <ul className="mt-1.5 space-y-0.5 text-ink-soft">
-                  {duplicates.map((m) => (
+                  {duplicates.matches.map((m) => (
                     <li key={m.id}>
-                      “{m.title}”, {m.status === "done" ? doneLabel : toTryLabel}
+                      “{m.title}”, {statusText(labels, m.status as ItemStatus)}
                     </li>
                   ))}
                 </ul>
@@ -435,26 +581,28 @@ export function AddShelfDialog({
                 type="button"
                 variant="ghost"
                 onClick={() => {
+                  if (formOnly) return onClose();
+                  setGooglePlace(null);
                   setTitle("");
                   setImageUrl("");
                   setLink("");
                   setMetadata({});
                   setManual(false);
-                  setDuplicates([]);
+                  setDuplicates(null);
                 }}
               >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Back
+                {formOnly ? null : <ArrowLeft className="size-4" aria-hidden="true" />}
+                {formOnly ? "Cancel" : "Back"}
               </Button>
-              {duplicates.length > 0 && (type === "movie" || type === "tv") ? (
+              {duplicates && (type === "movie" || type === "tv") ? (
                 <Button type="button" onClick={onClose}>
                   Done
                 </Button>
-              ) : duplicates.length > 0 ? (
+              ) : duplicates ? (
                 <Button
                   type="button"
                   disabled={saving || checkingDuplicates}
-                  onClick={() => void save("to_try")}
+                  onClick={() => void save(duplicates.status)}
                 >
                   Add anyway
                 </Button>
