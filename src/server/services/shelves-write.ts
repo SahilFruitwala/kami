@@ -302,6 +302,15 @@ export async function setShelfItemStatus(
     })
     .where(eq(table.id, data.id));
 
+  // Remember since when a book has been paused. Pausing it again keeps the
+  // date it had, which for one paused before dates were kept is none.
+  if (data.type === "book" && (data.status !== "abandoned" || item.status !== "abandoned")) {
+    await db
+      .update(books)
+      .set({ pausedAt: data.status === "abandoned" ? new Date() : null })
+      .where(eq(books.id, data.id));
+  }
+
   // Keep book progress in step with the ends of the scale: read = 100%.
   // Unmarking a finished book starts it over (100% was only a stand-in);
   // any other move to "to read" keeps the reader's place, as do reading and paused.
@@ -510,6 +519,8 @@ export async function setBookProgress(
         ? { currentPage: data.currentPage, pageCount: data.pageCount }
         : { currentPage: null }),
       status,
+      // Saving progress picks a paused book back up.
+      pausedAt: null,
       completedAt: finished ? (prev?.completedAt ?? new Date()) : null,
     })
     .where(eq(books.id, data.id));

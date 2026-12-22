@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { useCloseQuarter, useQuarter, useSaveReview } from "@/hooks/use-compass.ts";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCloseQuarter, useQuarter, useReviewPack, useSaveReview } from "@/hooks/use-compass.ts";
 import type {
   CompassGoal,
   CompassRhythm,
@@ -8,8 +8,16 @@ import type {
   QuarterGoal,
   ReviewAnswers,
 } from "@/lib/api/compass";
-import { quarterId, quarterRange, shortDay, type QuarterKey } from "@/lib/compass/dates";
+import {
+  daysBetween,
+  quarterId,
+  quarterRange,
+  shortDay,
+  type QuarterKey,
+} from "@/lib/compass/dates";
 import { goalProgress } from "@/lib/compass/engine";
+import type { CompassModel } from "@/lib/compass/model";
+import { agoLabel } from "@/lib/compass/review";
 import { cn } from "@/lib/utils.ts";
 import { Sheet, type SheetState } from "./compass-sheets.tsx";
 import { colorClass, pct } from "./compass-ui.tsx";
@@ -75,7 +83,7 @@ const QUESTIONS: [keyof ReviewAnswers, string, string][] = [
 ];
 
 /** Open Friday → Tuesday. Saves a moment after you stop typing, and on leaving a field. */
-export function ReviewCard({ rhythm }: { rhythm: CompassRhythm }) {
+export function ReviewCard({ rhythm, model }: { rhythm: CompassRhythm; model: CompassModel }) {
   const week = rhythm.reviewWeek;
   const save = useSaveReview();
   const [answers, setAnswers] = useState<ReviewAnswers>(
@@ -124,8 +132,91 @@ export function ReviewCard({ rhythm }: { rhythm: CompassRhythm }) {
             />
           </label>
         ))}
+        <ReviewSuggestions model={model} />
       </div>
     </section>
+  );
+}
+
+const HABITS_SHOWN = 4;
+
+/**
+ * Under the questions: a few things that have been waiting, each a link to
+ * where it lives. Empty groups are left out, and so is the whole block when
+ * there is nothing to say.
+ */
+function ReviewSuggestions({ model }: { model: CompassModel }) {
+  const { data } = useReviewPack();
+  const ago = (day: string) => agoLabel(daysBetween(day, model.today));
+
+  const groups: { title: string; items: { key: string; link: ReactNode; note: string }[] }[] = [
+    {
+      title: "Habits to check",
+      items: model.toCheck.slice(0, HABITS_SHOWN).map(({ habit, done, target }) => ({
+        key: habit.id,
+        link: (
+          <Link to="/compass/goal/$id" params={{ id: habit.goalId ?? "ongoing" }}>
+            {habit.name}
+          </Link>
+        ),
+        note: `${done} of ${target}`,
+      })),
+    },
+    {
+      title: "Seasons to finish",
+      items: (data?.seasons ?? []).map((s) => ({
+        key: s.showId,
+        link: (
+          <Link to="/shelves/series/$id" params={{ id: s.showId }}>
+            {s.title}
+          </Link>
+        ),
+        note: `Season ${s.season}, ${s.watched} of ${s.total}`,
+      })),
+    },
+    {
+      title: "Paused books",
+      items: (data?.paused ?? []).map((b) => ({
+        key: b.id,
+        link: (
+          <Link to="/shelves/books/$id" params={{ id: b.id }}>
+            {b.title}
+          </Link>
+        ),
+        note: b.pausedOn ? `Paused ${ago(b.pausedOn)}` : "Paused",
+      })),
+    },
+    {
+      title: "Oldest in your inbox",
+      items: (data?.inbox ?? []).map((a) => ({
+        key: a.id,
+        link: (
+          <Link to="/read" search={{ id: a.id }}>
+            {a.title}
+          </Link>
+        ),
+        note: `Saved ${ago(a.savedOn)}`,
+      })),
+    },
+  ].filter((g) => g.items.length > 0);
+
+  if (!groups.length) return null;
+  return (
+    <div className="cp-waiting" role="group" aria-label="Worth a look">
+      {groups.map((g) => (
+        <div key={g.title}>
+          <h4>{g.title}</h4>
+          <ul>
+            {g.items.map((it) => (
+              <li key={it.key}>
+                {it.link}
+                <small className="cp-num">{it.note}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 

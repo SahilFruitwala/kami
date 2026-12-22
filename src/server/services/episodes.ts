@@ -86,6 +86,14 @@ async function tmdbFetch<T>(path: string): Promise<T | null> {
   return value;
 }
 
+/** A show's seasons and how far it has aired, from TMDB. Null when TMDB can't say. */
+export function tmdbShow(tmdbId: string) {
+  return tmdbFetch<{
+    seasons?: TmdbSeasonSummary[];
+    last_episode_to_air?: { season_number: number; episode_number: number } | null;
+  }>(`tv/${tmdbId}`);
+}
+
 /** Owner-scoped show fetch — missing row and “not yours” look the same. */
 async function requireShow(userId: string, itemId: string) {
   const db = await getDb();
@@ -193,7 +201,7 @@ export async function getShowSeasons(userId: string, itemId: string): Promise<Sh
       const tmdbId = item.tmdbId != null ? String(item.tmdbId) : "";
       if (!tmdbId) return empty;
 
-      const show = await tmdbFetch<{ seasons?: TmdbSeasonSummary[] }>(`tv/${tmdbId}`);
+      const show = await tmdbShow(tmdbId);
       if (!show?.seasons) return empty;
 
       const watched = await db
@@ -370,7 +378,7 @@ export async function setShowWatched(
   let ticked: string[] = [];
   const tmdbId = item.tmdbId != null ? String(item.tmdbId) : "";
   if (tmdbId) {
-    const show = await tmdbFetch<{ seasons?: TmdbSeasonSummary[] }>(`tv/${tmdbId}`);
+    const show = await tmdbShow(tmdbId);
     if (show?.seasons) {
       const seasonEpisodes = await Promise.all(
         show.seasons.map((s) =>

@@ -14,6 +14,10 @@ separately in `extension/manifest.json`.
   (Ask me, or Automatic with Undo); finishing completes the milestone. A whole season at once is one
   tick, and unticking takes back what the link added in the last 7 days, never a check-in you made.
   Without a link nothing changes, and imports never tick anything.
+- Compass: the weekly review suggests a few things to look at under its three questions: habits that
+  fell short, seasons left partway, paused books and the oldest articles in your inbox. Nothing is
+  sent, and empty groups are hidden.
+- Shelves: books remember when they were paused. Ones paused before this show no date.
 - Shelves: **Places** and **Restaurants** tabs, with a page for each entry, notes, a link and an
   image. Mark somewhere as been, or skip it. Restaurants also keep cuisine, price and a rating.
   Everything can be typed in by hand; servers with a `GOOGLE_PLACES_API_KEY` can also search

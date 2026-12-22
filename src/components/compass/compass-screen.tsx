@@ -537,7 +537,7 @@ function Overview({
         </section>
       ) : null}
 
-      <ReviewCard key={rhythm.reviewWeek ?? "closed"} rhythm={rhythm} />
+      <ReviewCard key={rhythm.reviewWeek ?? "closed"} rhythm={rhythm} model={model} />
 
       <WeekStartSetting weekStart={weekStart} />
     </>

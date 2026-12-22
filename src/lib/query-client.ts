@@ -31,6 +31,8 @@ export function getAppQueryClient() {
 export const queryKeys = {
   compass: {
     all: ["compass"] as const,
+    /** Deliberately not under `all`: a check-in shouldn't look everything up again. */
+    reviewPack: ["compass-review-pack"] as const,
   },
   readingLinks: {
     all: ["reading-links"] as const,

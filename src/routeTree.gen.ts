@@ -34,6 +34,7 @@ import { Route as ApiArticlesLinkRouteImport } from './routes/api/articles/link'
 import { Route as ApiCompassIndexRouteImport } from './routes/api/compass/index'
 import { Route as ApiCompassLogsRouteImport } from './routes/api/compass/logs'
 import { Route as ApiCompassRetroRouteImport } from './routes/api/compass/retro'
+import { Route as ApiCompassReviewPackRouteImport } from './routes/api/compass/review-pack'
 import { Route as ApiCompassReviewsRouteImport } from './routes/api/compass/reviews'
 import { Route as ApiCompassSettingsRouteImport } from './routes/api/compass/settings'
 import { Route as ApiKindleIndexRouteImport } from './routes/api/kindle/index'
@@ -226,6 +227,11 @@ const ApiCompassLogsRoute = ApiCompassLogsRouteImport.update({
 const ApiCompassRetroRoute = ApiCompassRetroRouteImport.update({
   id: '/api/compass/retro',
   path: '/api/compass/retro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompassReviewPackRoute = ApiCompassReviewPackRouteImport.update({
+  id: '/api/compass/review-pack',
+  path: '/api/compass/review-pack',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompassReviewsRoute = ApiCompassReviewsRouteImport.update({
@@ -606,6 +612,7 @@ export interface FileRoutesByFullPath {
   '/api/articles/link': typeof ApiArticlesLinkRoute
   '/api/compass/logs': typeof ApiCompassLogsRoute
   '/api/compass/retro': typeof ApiCompassRetroRoute
+  '/api/compass/review-pack': typeof ApiCompassReviewPackRoute
   '/api/compass/reviews': typeof ApiCompassReviewsRoute
   '/api/compass/settings': typeof ApiCompassSettingsRoute
   '/api/library/bulk': typeof ApiLibraryBulkRoute
@@ -700,6 +707,7 @@ export interface FileRoutesByTo {
   '/api/articles/link': typeof ApiArticlesLinkRoute
   '/api/compass/logs': typeof ApiCompassLogsRoute
   '/api/compass/retro': typeof ApiCompassRetroRoute
+  '/api/compass/review-pack': typeof ApiCompassReviewPackRoute
   '/api/compass/reviews': typeof ApiCompassReviewsRoute
   '/api/compass/settings': typeof ApiCompassSettingsRoute
   '/api/library/bulk': typeof ApiLibraryBulkRoute
@@ -796,6 +804,7 @@ export interface FileRoutesById {
   '/api/articles/link': typeof ApiArticlesLinkRoute
   '/api/compass/logs': typeof ApiCompassLogsRoute
   '/api/compass/retro': typeof ApiCompassRetroRoute
+  '/api/compass/review-pack': typeof ApiCompassReviewPackRoute
   '/api/compass/reviews': typeof ApiCompassReviewsRoute
   '/api/compass/settings': typeof ApiCompassSettingsRoute
   '/api/library/bulk': typeof ApiLibraryBulkRoute
@@ -893,6 +902,7 @@ export interface FileRouteTypes {
     | '/api/articles/link'
     | '/api/compass/logs'
     | '/api/compass/retro'
+    | '/api/compass/review-pack'
     | '/api/compass/reviews'
     | '/api/compass/settings'
     | '/api/library/bulk'
@@ -987,6 +997,7 @@ export interface FileRouteTypes {
     | '/api/articles/link'
     | '/api/compass/logs'
     | '/api/compass/retro'
+    | '/api/compass/review-pack'
     | '/api/compass/reviews'
     | '/api/compass/settings'
     | '/api/library/bulk'
@@ -1082,6 +1093,7 @@ export interface FileRouteTypes {
     | '/api/articles/link'
     | '/api/compass/logs'
     | '/api/compass/retro'
+    | '/api/compass/review-pack'
     | '/api/compass/reviews'
     | '/api/compass/settings'
     | '/api/library/bulk'
@@ -1176,6 +1188,7 @@ export interface RootRouteChildren {
   ApiArticlesLinkRoute: typeof ApiArticlesLinkRoute
   ApiCompassLogsRoute: typeof ApiCompassLogsRoute
   ApiCompassRetroRoute: typeof ApiCompassRetroRoute
+  ApiCompassReviewPackRoute: typeof ApiCompassReviewPackRoute
   ApiCompassReviewsRoute: typeof ApiCompassReviewsRoute
   ApiCompassSettingsRoute: typeof ApiCompassSettingsRoute
   ApiLibraryBulkRoute: typeof ApiLibraryBulkRoute
@@ -1411,6 +1424,13 @@ declare module '@tanstack/react-router' {
       path: '/api/compass/retro'
       fullPath: '/api/compass/retro'
       preLoaderRoute: typeof ApiCompassRetroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/compass/review-pack': {
+      id: '/api/compass/review-pack'
+      path: '/api/compass/review-pack'
+      fullPath: '/api/compass/review-pack'
+      preLoaderRoute: typeof ApiCompassReviewPackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/compass/reviews': {
@@ -1962,6 +1982,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiArticlesLinkRoute: ApiArticlesLinkRoute,
   ApiCompassLogsRoute: ApiCompassLogsRoute,
   ApiCompassRetroRoute: ApiCompassRetroRoute,
+  ApiCompassReviewPackRoute: ApiCompassReviewPackRoute,
   ApiCompassReviewsRoute: ApiCompassReviewsRoute,
   ApiCompassSettingsRoute: ApiCompassSettingsRoute,
   ApiLibraryBulkRoute: ApiLibraryBulkRoute,

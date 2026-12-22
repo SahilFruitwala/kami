@@ -1126,6 +1126,41 @@ a.cp-banner:active {
   display: grid;
   gap: 14px;
 }
+/* Quieter than the questions above it: small type, no boxes. */
+.cp-waiting {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  font-size: 13px;
+}
+.cp-waiting h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.cp-waiting ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cp-waiting a {
+  display: block;
+  padding-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-waiting a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cp-waiting small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
 .cp-retro-card {
   padding: 18px;
   display: grid;
