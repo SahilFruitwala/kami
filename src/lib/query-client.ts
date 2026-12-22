@@ -97,6 +97,27 @@ export const queryKeys = {
   },
 } as const;
 
+/** Everything under these belongs to one person: shelves, Compass and the links between them. */
+const PERSONAL_QUERIES = [
+  queryKeys.shelves.all,
+  queryKeys.compass.all,
+  queryKeys.compass.reviewPack,
+  queryKeys.readingLinks.all,
+  ["reading-link-notices"],
+  ["book-overview"],
+] as const;
+
+/**
+ * Forget one person's shelves and Compass, so the next one to use this browser
+ * never sees them. Queries on screen start again from nothing.
+ */
+export function forgetPersonalQueries(client: QueryClient) {
+  for (const queryKey of PERSONAL_QUERIES) {
+    client.removeQueries({ queryKey, type: "inactive" });
+    void client.resetQueries({ queryKey });
+  }
+}
+
 /** Invalidate every shelves list/count after an add (⌘K or Add dialog). */
 export function invalidateShelves(client: QueryClient) {
   return client.invalidateQueries({ queryKey: queryKeys.shelves.all });
