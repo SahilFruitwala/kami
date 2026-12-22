@@ -289,6 +289,42 @@ describe("reading links", { skip: skipWithoutDb }, () => {
       assert.deepEqual(byTarget, bySource);
     });
 
+    it("deleting a folder, or wiping the library, removes its links", async () => {
+      const { addLibraryFolder, removeLibraryFolder, wipeLibrary } =
+        await import("@/server/services/library-folders");
+      const habit = await fx.habit();
+      const feeding = () => fx.links.listLinks(user.id, { targetType: "habit", targetId: habit });
+      await fx.link("book", await book(), "habit", habit);
+      const [a, b] = [
+        await addLibraryFolder(user.id, { name: "A" }),
+        await addLibraryFolder(user.id, { name: "B" }),
+      ];
+      for (const f of [a, b]) await fx.link("folder", f.id, "habit", habit, "auto");
+      await removeLibraryFolder(user.id, a.id);
+      assert.deepEqual((await feeding()).map((l) => l.sourceTitle).sort(), ["B", "Dune"]);
+      await wipeLibrary(user.id);
+      assert.deepEqual(
+        (await feeding()).map((l) => l.sourceTitle),
+        ["Dune"],
+      );
+    });
+
+    it("removing a milestone from its goal removes its links, and only its", async () => {
+      const id = await book();
+      const [gone, kept] = [await fx.milestone("Gone"), await fx.milestone("Kept")];
+      for (const m of [gone, kept]) await fx.link("book", id, "milestone", m.id);
+      await fx.compass.updateGoal(user.id, gone.goalId, {
+        name: "Goal",
+        color: "persimmon",
+        milestones: [],
+      });
+      const left = await fx.links.listLinks(user.id, { sourceType: "book", sourceId: id });
+      assert.deepEqual(
+        left.map((l) => l.targetId),
+        [kept.id],
+      );
+    });
+
     it("deleting a habit removes its links", async () => {
       const id = await book();
       const habit = await fx.habit();
