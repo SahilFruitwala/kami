@@ -27,5 +27,7 @@ export const Route = createFileRoute("/share")({
 });
 
 function SharePage() {
-  return <ShareConfirm {...Route.useSearch()} />;
+  const search = Route.useSearch();
+  // Another shared link starts over, rather than keeping the last one's "Saved".
+  return <ShareConfirm key={`${search.url}\n${search.text}`} {...search} />;
 }

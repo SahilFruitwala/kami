@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Navigate } from "@tanstack/react-router";
+import { OfflineLibraryScreen } from "@/components/offline-library.tsx";
 import { useClearLibrarySession, useLibraryBoot } from "@/hooks/use-library-boot";
+import { useLapsedSession, useOfflineUser, useOnReconnect } from "@/hooks/use-offline-user";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { errorMessage } from "@/lib/errors";
 
@@ -12,18 +14,28 @@ import { errorMessage } from "@/lib/errors";
  */
 export function AppGate({ children }: { children: React.ReactNode }) {
   const { user, isPending } = useCurrentUserState();
+  const lapsed = useLapsedSession(user?.id);
   const userId = user?.id;
   const clearSession = useClearLibrarySession();
+  const offlineUser = useOfflineUser();
 
   // Starts (or reuses) the per-user boot; never blocks this render.
-  useLibraryBoot(isPending ? undefined : userId);
+  useLibraryBoot(isPending || lapsed ? undefined : userId);
 
   useEffect(() => {
-    if (!isPending && !userId) clearSession();
+    if (!isPending && !userId && !offlineUser) clearSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, isPending]);
+  }, [userId, isPending, offlineUser]);
 
-  if (isPending) {
+  // Clerk may have given up by the time the connection returns.
+  const waiting = isPending || lapsed;
+  useOnReconnect(() => window.location.reload(), waiting || offlineUser !== null);
+
+  if (offlineUser) {
+    return <OfflineLibraryScreen userId={offlineUser} />;
+  }
+
+  if (waiting) {
     return <GateLoading label="Checking your session…" />;
   }
 

@@ -33,6 +33,11 @@ type SyncQueue<Op> = {
   sync: (label: string, op: Op) => void;
   /** Run queued ops in order until one fails; it and those after it stay queued. */
   flush: () => Promise<FlushResult>;
+  /**
+   * Save `op` for `userId` without starting their queue or sending anything:
+   * it goes out once that user is signed in. False if it could not be saved.
+   */
+  park: (userId: string, label: string, op: Op) => boolean;
   /** Drop the current user's queued ops (their data was just wiped). */
   discard: () => void;
   pending: () => number;
@@ -56,6 +61,11 @@ function notify() {
   for (const fn of listeners) fn(count);
 }
 
+/** The same queued op, though a shared queue may have re-read it from storage. */
+function sameEntry(a: Entry<unknown> | undefined, b: Entry<unknown>): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function createSyncQueue<Op>(
   name: string,
   run: (op: Op) => Promise<unknown>,
@@ -64,6 +74,12 @@ export function createSyncQueue<Op>(
     shrink?: (op: Op) => Op;
     /** The server refused this op for good: drop it rather than retry. Default: never. */
     isPermanent?: (err: unknown) => boolean;
+    /**
+     * For a queue filled from short-lived pages, often in more than one tab:
+     * an op is saved before it is first sent (the page may close mid-request),
+     * and one tab at a time sends, working from what is saved.
+     */
+    shared?: boolean;
   } = {},
 ): SyncQueue<Op> {
   let userId: string | null = null;
@@ -71,6 +87,8 @@ export function createSyncQueue<Op>(
   /** The op sent straight away while the queue was idle, until it settles. */
   let inflight: Promise<void> | null = null;
   let flushing: Promise<FlushResult> | null = null;
+  /** The last save failed, so memory knows more than storage. */
+  let unsaved = false;
   const isPermanent = opts.isPermanent ?? (() => false);
 
   const storageKey = (id: string) => `kami-outbox:${name}:${id}`;
@@ -78,6 +96,7 @@ export function createSyncQueue<Op>(
   function save() {
     if (!userId) return;
     const key = storageKey(userId);
+    unsaved = false;
     if (outbox.length === 0) {
       writeLocal(key, null);
       return;
@@ -85,6 +104,7 @@ export function createSyncQueue<Op>(
     try {
       window.localStorage.setItem(key, JSON.stringify(outbox));
     } catch {
+      unsaved = true;
       // Quota: try a slimmer copy; failing that the ops stay in memory only.
       if (!opts.shrink) return;
       const slim = outbox.map((e) => ({ ...e, op: opts.shrink!(e.op) }));
@@ -105,13 +125,27 @@ export function createSyncQueue<Op>(
     }
   }
 
-  /** Send queued ops in order until one fails for now; drop those refused for good. */
+  /** Shared queue: other tabs add and send ops too, so storage has the last word. */
+  function reload() {
+    if (opts.shared && userId && !unsaved) outbox = load(userId);
+  }
+
   async function drain(): Promise<FlushResult> {
-    const owner = userId;
-    let done = 0;
     if (inflight) await inflight;
-    while (userId === owner && outbox.length) {
-      const entry = outbox[0]!;
+    const owner = userId;
+    if (!opts.shared || !owner || typeof navigator === "undefined" || !navigator.locks) {
+      return sendAll(owner);
+    }
+    return navigator.locks.request(storageKey(owner), () => sendAll(owner));
+  }
+
+  /** Send queued ops in order until one fails for now; drop those refused for good. */
+  async function sendAll(owner: string | null): Promise<FlushResult> {
+    let done = 0;
+    for (;;) {
+      if (userId === owner) reload();
+      const entry = outbox[0];
+      if (userId !== owner || !entry) break;
       try {
         await run(entry.op);
         done += 1;
@@ -120,7 +154,9 @@ export function createSyncQueue<Op>(
         if (!isPermanent(err)) break;
       }
       // Signed out, switched user or discarded mid-run: that outbox is no longer ours.
-      if (userId === owner && outbox[0] === entry) {
+      if (userId !== owner) continue;
+      reload();
+      if (sameEntry(outbox[0], entry)) {
         outbox.shift();
         save();
         notify();
@@ -145,6 +181,18 @@ export function createSyncQueue<Op>(
     sync: (label, op) => {
       if (!userId) return;
       const entry: Entry<Op> = { label, op, at: Date.now() };
+      if (opts.shared) {
+        reload();
+        outbox.push(entry);
+        save();
+        notify();
+        if (!isOnline()) return;
+        // A flush that was just finishing may have missed this op: go again after it.
+        const running = flushing;
+        void queue.flush();
+        if (running) void running.then(() => queue.flush());
+        return;
+      }
       // Anything already waiting or in flight goes first.
       if (outbox.length || inflight || flushing || !isOnline()) {
         outbox.push(entry);
@@ -182,6 +230,15 @@ export function createSyncQueue<Op>(
         notify();
       });
       return flushing;
+    },
+    park: (id, label, op) => {
+      const entries = [...load(id), { label, op, at: Date.now() }];
+      try {
+        window.localStorage.setItem(storageKey(id), JSON.stringify(entries));
+        return true;
+      } catch {
+        return false;
+      }
     },
     discard: () => {
       outbox = [];

@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { libraryItemPatch, libraryTagOpBody } from "./schemas/library";
 import type { Folder, LibraryItem } from "@/lib/library-item";
 import type { ImportLink } from "@/lib/import/types";
+import { OWNER_HEADER } from "@/lib/pwa/offline-library";
 import { http, orNull, seg } from "./client";
 import {
   LIBRARY_BOOT_LIMIT,
@@ -17,16 +18,22 @@ export type LibraryItemPatch = z.input<typeof libraryItemPatch>;
 export type LibraryTagOp = z.input<typeof libraryTagOpBody>;
 
 export const libraryApi = {
-  /** One keyset page, newest first. The first page (no cursor) also carries folders + total. */
+  /**
+   * One keyset page, newest first. The first page (no cursor) also carries folders + total.
+   * `userId` names who is asking, for the service worker only: offline, it hands back a kept
+   * page only to the user it belongs to. The server ignores it and trusts the session alone.
+   */
   page: ({
+    userId,
     limit = LIBRARY_BOOT_LIMIT,
     cursor,
-  }: { limit?: number; cursor?: LibraryCursor | null } = {}) =>
-    http.get<LibraryPage>("/api/library", {
-      limit,
-      cursorSavedAt: cursor?.savedAt,
-      cursorId: cursor?.id,
-    }),
+  }: { userId?: string | null; limit?: number; cursor?: LibraryCursor | null } = {}) =>
+    http.get<LibraryPage>(
+      "/api/library",
+      { limit, cursorSavedAt: cursor?.savedAt, cursorId: cursor?.id },
+      undefined,
+      userId ? { [OWNER_HEADER]: userId } : undefined,
+    ),
 
   /** Full library including article bodies (JSON export). */
   export: () => http.get<LibrarySnapshot>("/api/library/export"),

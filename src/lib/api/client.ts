@@ -29,6 +29,7 @@ type RequestOptions = {
   query?: Query;
   body?: unknown;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
 };
 
 function buildUrl(path: string, query?: Query): string {
@@ -50,6 +51,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     headers: {
       accept: "application/json",
       ...(hasBody ? { "content-type": "application/json" } : {}),
+      ...opts.headers,
     },
     body: hasBody ? JSON.stringify(opts.body) : undefined,
     signal: opts.signal,
@@ -75,8 +77,8 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
 export const seg = (value: string | number) => encodeURIComponent(String(value));
 
 export const http = {
-  get: <T>(path: string, query?: Query, signal?: AbortSignal) =>
-    request<T>("GET", path, { query, signal }),
+  get: <T>(path: string, query?: Query, signal?: AbortSignal, headers?: Record<string, string>) =>
+    request<T>("GET", path, { query, signal, headers }),
   post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, { body }),
   put: <T>(path: string, body: unknown = {}) => request<T>("PUT", path, { body }),
   patch: <T>(path: string, body: unknown = {}) => request<T>("PATCH", path, { body }),

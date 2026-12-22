@@ -37,12 +37,25 @@ export function isShareSavePermanent(err: unknown): boolean {
 
 const queue = createSyncQueue<ShareSaveOp>("share-save", (op) => runShareSave(op), {
   isPermanent: isShareSavePermanent,
+  shared: true,
 });
 
-/** Queue a shared URL to save when the connection allows (offline share). */
-export function queueSharedSave(url: string) {
+/** Queue a shared URL for the signed-in user, to save when the connection allows. */
+export function queueSharedSave(userId: string, url: string): void {
+  // The share page can be the first page open, before the library boot starts the queue.
+  queue.start(userId);
   queue.sync(`Save ${url}`, { kind: "saveUrl", url });
+}
+
+/**
+ * Keep a shared URL for a user whose session can't be checked right now
+ * (offline). It waits on this device until Clerk confirms them again; nothing
+ * is sent before that. False when it could not be kept.
+ */
+export function parkSharedSave(userId: string, url: string): boolean {
+  return queue.park(userId, `Save ${url}`, { kind: "saveUrl", url });
 }
 
 export const startShareSaveQueue = queue.start;
 export const stopShareSaveQueue = queue.stop;
+export const discardShareSaves = queue.discard;

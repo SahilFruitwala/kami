@@ -1,10 +1,11 @@
 import { ApiError } from "@/lib/api/client";
 import { libraryApi, type LibraryItemPatch, type LibraryTagOp } from "@/lib/api/library";
 import { LIBRARY_BOOT_LIMIT, type LibraryCursor, type LibrarySnapshot } from "@/lib/api/types";
+import { forgetOfflineUser } from "@/lib/pwa/offline-library";
 import { clearServiceWorkerUserCache } from "@/lib/pwa/service-worker";
 import { useLibraryStore } from "@/lib/store";
 import { clampLibraryItem, type Folder, type LibraryItem } from "@/lib/library-item";
-import { startShareSaveQueue, stopShareSaveQueue } from "@/lib/share-save-queue";
+import { discardShareSaves, startShareSaveQueue, stopShareSaveQueue } from "@/lib/share-save-queue";
 import { createSyncQueue, localOnceFlag } from "@/lib/sync-queue";
 
 const LEGACY_KEY = "quarto-library";
@@ -87,6 +88,8 @@ function readLegacySnapshot(): LibrarySnapshot | null {
  * repopulate the store after sign-out or an account switch.
  */
 let bootSeq = 0;
+/** Whose library is loaded. */
+let bootUser: string | null = null;
 /** Cursor for the next background/on-demand page; null once the end is reached. */
 let nextPageCursor: LibraryCursor | null | undefined;
 let fillInflight: Promise<void> | null = null;
@@ -102,9 +105,10 @@ let fillInflight: Promise<void> | null = null;
  */
 export async function bootstrapLibraryFromServer(userId: string): Promise<void> {
   const seq = ++bootSeq;
+  bootUser = userId;
   queue.start(userId);
   startShareSaveQueue(userId);
-  const page = await libraryApi.page({ limit: LIBRARY_BOOT_LIMIT });
+  const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
 
   if ((page.total ?? 0) === 0 && page.folders.length === 0 && !legacyMigrated.isSet()) {
@@ -134,7 +138,7 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
  */
 export async function reloadLibraryFromServer(): Promise<void> {
   const seq = ++bootSeq;
-  const page = await libraryApi.page({ limit: LIBRARY_BOOT_LIMIT });
+  const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
   useLibraryStore
     .getState()
@@ -150,7 +154,11 @@ async function fillRemainingLibrary(): Promise<void> {
   const seq = bootSeq;
   fillInflight = (async () => {
     while (nextPageCursor && seq === bootSeq) {
-      const page = await libraryApi.page({ limit: LIBRARY_BOOT_LIMIT, cursor: nextPageCursor });
+      const page = await libraryApi.page({
+        userId: bootUser,
+        limit: LIBRARY_BOOT_LIMIT,
+        cursor: nextPageCursor,
+      });
       // Signed out or switched account mid-fill: stop; the new boot restarts.
       if (seq !== bootSeq) return;
       useLibraryStore.getState().appendLibraryItems(page.library, page.nextCursor == null);
@@ -180,7 +188,7 @@ export async function loadMoreLibrary(): Promise<boolean> {
     const last = state.library[state.library.length - 1];
     cursor = last ? { savedAt: last.savedAt, id: last.id } : null;
   }
-  const page = await libraryApi.page({ limit: LIBRARY_BOOT_LIMIT, cursor });
+  const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT, cursor });
   if (seq !== bootSeq) return false;
   useLibraryStore.getState().appendLibraryItems(page.library, page.nextCursor == null);
   nextPageCursor = page.nextCursor;
@@ -256,10 +264,15 @@ export function syncRemoveFolder(id: string) {
 /** Delete every server row for this account, then clear local state.
  *  Explicit user action — not queued; throws when unreachable. */
 export async function wipeLibraryAccount(): Promise<void> {
-  await libraryApi.wipe();
-  clearServiceWorkerUserCache();
+  try {
+    await libraryApi.wipe();
+  } finally {
+    // Unreachable server: the caller clears this device, so its offline copy goes too.
+    clearServiceWorkerUserCache();
+  }
   // Queued writes would recreate rows the wipe just deleted.
   queue.discard();
+  discardShareSaves();
   nextPageCursor = null;
   useLibraryStore.setState({
     library: [],
@@ -271,10 +284,12 @@ export async function wipeLibraryAccount(): Promise<void> {
 
 export function clearLibraryLocal() {
   clearServiceWorkerUserCache();
+  forgetOfflineUser();
   queue.stop();
   stopShareSaveQueue();
   nextPageCursor = undefined;
   bootSeq += 1;
+  bootUser = null;
   useLibraryStore.setState({
     library: [],
     folders: [],

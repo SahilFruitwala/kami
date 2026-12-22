@@ -3,10 +3,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button.tsx";
 import { useLibraryBoot } from "@/hooks/use-library-boot";
+import { useOfflineUser, useOnReconnect } from "@/hooks/use-offline-user";
+import { ApiError } from "@/lib/api/client";
 import { libraryApi } from "@/lib/api/library";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { buildSharePath, parseSharedUrl } from "@/lib/share-target.ts";
-import { queueSharedSave } from "@/lib/share-save-queue.ts";
+import { parkSharedSave, queueSharedSave } from "@/lib/share-save-queue.ts";
 import { useLibraryStore } from "@/lib/store.ts";
 
 type Props = { url?: string; text?: string; title?: string };
@@ -44,6 +46,7 @@ function hostOf(url: string): string {
  */
 export function ShareConfirm({ url, text, title }: Props) {
   const { user, isPending } = useCurrentUserState();
+  const offlineUser = useOfflineUser();
   // Boots the library for this user, which also starts the offline save queue.
   useLibraryBoot(isPending ? undefined : user?.id);
   const navigate = useNavigate();
@@ -51,6 +54,10 @@ export function ShareConfirm({ url, text, title }: Props) {
   const [error, setError] = useState("");
 
   const shared = parseSharedUrl({ url, text });
+  // Parked for a user Clerk hasn't confirmed: start the app when it can be sent.
+  const parked = phase.kind === "queued" && !user;
+  useOnReconnect(() => window.location.assign("/app"), parked);
+
   const goHome = () => void navigate({ to: "/app", replace: true });
 
   if (!shared) {
@@ -72,7 +79,7 @@ export function ShareConfirm({ url, text, title }: Props) {
     );
   }
 
-  if (isPending) {
+  if (isPending && !offlineUser) {
     return (
       <Shell>
         <p role="status" aria-live="polite" className="text-sm text-ink-muted">
@@ -82,7 +89,7 @@ export function ShareConfirm({ url, text, title }: Props) {
     );
   }
 
-  if (!user) {
+  if (!user && !offlineUser) {
     // Clerk's SignIn honors `redirect_url`, returning to the same share params.
     const signIn = `/login?redirect_url=${encodeURIComponent(buildSharePath({ url, text, title }))}`;
     return (
@@ -99,8 +106,14 @@ export function ShareConfirm({ url, text, title }: Props) {
   async function save() {
     if (!shared) return;
     setError("");
+    if (!user) {
+      if (offlineUser && parkSharedSave(offlineUser, shared)) savedOffline();
+      else setError("This link couldn't be kept on this device. Try again when you're online.");
+      return;
+    }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      queueOffline(shared);
+      queueSharedSave(user.id, shared);
+      savedOffline();
       return;
     }
     setPhase({ kind: "saving" });
@@ -116,12 +129,18 @@ export function ShareConfirm({ url, text, title }: Props) {
       setPhase({ kind: "saved", id: result.item.id, existed: result.existed });
     } catch (err) {
       console.error("[share] save failed:", err);
-      queueOffline(shared);
+      // The server answered and said no: say so, rather than promise a save that may never come.
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setPhase({ kind: "idle" });
+        return;
+      }
+      queueSharedSave(user.id, shared);
+      savedOffline();
     }
   }
 
-  function queueOffline(link: string) {
-    queueSharedSave(link);
+  function savedOffline() {
     toast.success("Saved offline — will sync when you're back online");
     setPhase({ kind: "queued" });
   }

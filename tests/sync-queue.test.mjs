@@ -216,3 +216,76 @@ describe("createSyncQueue", () => {
     }),
   );
 });
+
+describe("shared queue (several tabs)", () => {
+  const key = (name) => `kami-outbox:${name}:u1`;
+  const saved = (name) => JSON.parse(store.get(key(name)) ?? "[]").map((e) => e.op.n);
+
+  it("saves an op before sending it, in case the page closes", async () => {
+    let release;
+    const run = () => new Promise((r) => (release = r));
+    const q = createSyncQueue("t-durable", run, { shared: true });
+    q.start("u1");
+    q.sync("a", { n: 1 });
+    assert.deepEqual(saved("t-durable"), [1]);
+    await tick();
+    release();
+    await tick();
+    assert.deepEqual(saved("t-durable"), []);
+  });
+
+  it(
+    "keeps ops saved by another tab, and doesn't resend what that tab sent",
+    quiet(async () => {
+      const a = runner();
+      const b = runner();
+      const tabA = createSyncQueue("t-tabs", a.run, { shared: true });
+      const tabB = createSyncQueue("t-tabs", b.run, { shared: true });
+      tabA.start("u1");
+      tabB.start("u1");
+      tabA.sync("a", { n: 1 });
+      await tick();
+      tabB.sync("b", { n: 2 });
+      await tick();
+      assert.deepEqual(saved("t-tabs"), [1, 2]);
+      b.ok = true;
+      await tabB.flush();
+      a.ok = true;
+      await tabA.flush();
+      assert.deepEqual([...b.ran, ...a.ran], [{ n: 1 }, { n: 2 }]);
+      assert.deepEqual(saved("t-tabs"), []);
+    }),
+  );
+
+  it("drops a refused op and carries on with the next", async () => {
+    const ran = [];
+    const run = async (op) => {
+      if (op.n === 1) throw new Error("no");
+      ran.push(op.n);
+    };
+    const q = createSyncQueue("t-refused", run, { shared: true, isPermanent: () => true });
+    q.start("u1");
+    await quiet(async () => {
+      q.sync("a", { n: 1 });
+      q.sync("b", { n: 2 });
+      await q.flush();
+      await tick();
+    })();
+    assert.deepEqual(ran, [2]);
+    assert.equal(q.pending(), 0);
+  });
+
+  it("parks an op for a user without sending it until they start", async () => {
+    const r = runner();
+    r.ok = true;
+    const q = createSyncQueue("t-park", r.run, { shared: true });
+    assert.equal(q.park("u1", "a", { n: 1 }), true);
+    await q.flush();
+    q.start("u2");
+    await tick();
+    assert.deepEqual(r.ran, []);
+    q.start("u1");
+    await tick();
+    assert.deepEqual(r.ran, [{ n: 1 }]);
+  });
+});

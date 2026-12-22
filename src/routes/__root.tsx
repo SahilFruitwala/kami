@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { PageLoading } from "@/components/page-loading.tsx";
 import { registerServiceWorker } from "@/lib/pwa/service-worker.ts";
 import { ConfirmHost } from "@/components/confirm-dialog.tsx";
+import { SessionWatch } from "@/components/session-watch.tsx";
 import { NarrationHost } from "@/components/narration-host.tsx";
 
 const APP_NAME = "KAMI";
@@ -133,6 +134,7 @@ function RootComponent() {
       {authMounted ? (
         <Suspense fallback={<PageLoading />}>
           <AuthProvider>
+            <SessionWatch />
             <ThemeShell />
           </AuthProvider>
         </Suspense>
