@@ -176,6 +176,8 @@ Quarterly goals, habits and check-ins. `GET` returns raw rows; weekly totals, st
 
 Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to backdate a habit. For a habit's first week, `PUT /api/compass/logs` accepts any day since that start; after that only today and the 6 days before.
 
+`GET /api/compass/review-pack` returns what the weekly review suggests, at most three of each: `paused` books (`pausedOn` is null when the date isn't known), the oldest `inbox` articles and unfinished `seasons`. It only reads. Series come from TMDB and are left out when it is slow or down.
+
 ### reading-links
 
 | Method   | Path                                  | Source                                             |

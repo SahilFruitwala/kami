@@ -120,6 +120,9 @@ Shared item fields (via `shelfBase()` in schema): `title`, `notes`, `link`, `ima
 
 Only `tv_shows` and `books` also allow `in_progress`.
 
+`books.paused_at` is set when a book is paused (`abandoned`) and cleared when it leaves that status.
+Null on a paused book means the date isn't known (paused before the column existed).
+
 `places` and `restaurants` keep `address`, `price` and `rating` (text, out of 5); `restaurants` adds
 `cuisine`. The UI shows price and rating for restaurants only. `kind`, `latitude` and `longitude` are
 unused. An item picked from Google Places stores `extra_metadata.googlePlaceId` and a Maps link, never
