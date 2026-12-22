@@ -28,6 +28,7 @@ export type SharedShelfList = {
 };
 
 export type SharedShelfDetail = SharedShelfSummary & {
+  itemCount: number;
   members: (ShelfPerson & { id: string; role: ShelfRole; joinedAt: string })[];
   /** The join code. Only the owner is sent it; null for editors and when there is none. */
   code: string | null;
@@ -100,4 +101,29 @@ export function formatJoinCode(code: string): string {
 /** The code goes after the `#`: browsers don't send that part to servers or in referrers. */
 export function inviteUrl(origin: string, code: string): string {
   return `${origin}/shelves/join#${code}`;
+}
+
+/** Who a shelf is shared with, from your side: "You and Bea", "You, Bea and 3 others". */
+export function sharedWithText(members: ShelfPerson[]): string {
+  const others = members.filter((m) => !m.isYou).map((m) => m.name);
+  if (others.length === 0) return "Only you so far";
+  if (others.length === 1) return `You and ${others[0]}`;
+  if (others.length === 2) return `You, ${others[0]} and ${others[1]}`;
+  return `You, ${others[0]} and ${others.length - 1} others`;
+}
+
+/** Said before clearing progress that isn't only yours. */
+export const sharedProgressNote = (shelfName: string) =>
+  `Everyone on “${shelfName}” shares the same progress.`;
+
+/** "just now", "5 minutes ago", "yesterday", then a date. */
+export function timeAgo(iso: string, now = Date.now()): string {
+  const then = new Date(iso);
+  const minutes = Math.floor((now - then.getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  const say = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 60) return say.format(-minutes, "minute");
+  if (minutes < 24 * 60) return say.format(-Math.floor(minutes / 60), "hour");
+  if (minutes < 7 * 24 * 60) return say.format(-Math.floor(minutes / (24 * 60)), "day");
+  return then.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }

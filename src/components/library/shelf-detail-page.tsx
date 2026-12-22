@@ -17,6 +17,7 @@ import { BookEditDialog } from "@/components/library/book-edit-dialog.tsx";
 import { PlaceEditDialog } from "@/components/library/place-edit-dialog.tsx";
 import { BookProgress } from "@/components/library/book-progress.tsx";
 import { EpisodeTracker } from "@/components/library/episode-tracker.tsx";
+import { SharedItemNote } from "@/components/library/shared-shelf-parts.tsx";
 import { ShelfHabitLinks } from "@/components/library/shelf-habit-links.tsx";
 import { WatchWhere } from "@/components/library/watch-where.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -78,17 +79,21 @@ export function ShelfDetailPage({
   const query = useShelfDetail(tab, id);
   const data = query.data ?? null;
   const detail = data && data.type !== "wishlist" ? data : null;
+  // An item's own page knows its shelf, even when the link to it didn't say.
+  const back: ShelvesSearch = detail
+    ? { ...listSearch, shelf: detail.shelf?.id ?? undefined }
+    : listSearch;
 
   return (
     <AppShell active={meta.pane} onOpenItem={() => undefined}>
       <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-16 sm:px-6 lg:px-12">
         <Link
           to={shelfPath(tab)}
-          search={listSearch}
+          search={back}
           className="inline-flex min-h-11 items-center gap-1.5 font-sans text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hanko/40"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          {meta.label}
+          {detail?.shelf ? detail.shelf.name : meta.label}
         </Link>
 
         {query.isPending ? (
@@ -98,7 +103,9 @@ export function ShelfDetailPage({
             <title>Not on your shelf · Kami</title>
             <p className="font-display text-xl text-ink">Not on your shelf</p>
             <p className="mt-2 font-sans text-sm text-ink-muted">
-              This {tab === "tv" ? "series" : tab} was removed, or the link is wrong.
+              {listSearch.shelf
+                ? `This ${tab === "tv" ? "series" : tab} was removed, or the shelf isn’t shared with you any more.`
+                : `This ${tab === "tv" ? "series" : tab} was removed, or the link is wrong.`}
             </p>
             <Button asChild className="mt-4 bg-hanko text-paper hover:bg-shu">
               <Link to={shelfPath(tab)} search={listSearch}>
@@ -107,7 +114,7 @@ export function ShelfDetailPage({
             </Button>
           </div>
         ) : (
-          <DetailBody detail={detail} tab={tab} eyebrow={meta.eyebrow} listSearch={listSearch} />
+          <DetailBody detail={detail} tab={tab} eyebrow={meta.eyebrow} listSearch={back} />
         )}
       </div>
     </AppShell>
@@ -158,8 +165,9 @@ function DetailBody({
         <div className="poster-frame relative overflow-hidden rounded-[4px] shadow-[var(--g-shadow-lifted)]">
           {item.imageUrl ? (
             <img
-              // Any site's address can be typed in for a place, so it goes through our proxy.
-              src={isPlace ? previewImageSrc(item.imageUrl) : item.imageUrl}
+              // Any site's address can be typed in for a place, and anyone's can come from a
+              // shared shelf, so those go through our proxy.
+              src={isPlace || detail.shelf ? previewImageSrc(item.imageUrl) : item.imageUrl}
               alt={isPlace ? item.title : `Cover of ${item.title}`}
               width={512}
               height={768}
@@ -202,6 +210,7 @@ function DetailBody({
               ))}
             </div>
           ) : null}
+          {detail.shelf ? <SharedItemNote shelf={detail.shelf} /> : null}
         </header>
 
         <div className="flex flex-wrap gap-2">
@@ -372,11 +381,13 @@ function DetailBody({
                 {detail.item.lastEpisode ? `, Last ${detail.item.lastEpisode}` : ""}
               </span>
             </h2>
-            <EpisodeTracker itemId={detail.item.id} />
+            <EpisodeTracker itemId={detail.item.id} sharedShelf={detail.shelf?.name} />
           </section>
         ) : null}
 
-        {detail.type === "book" || detail.type === "tv" || detail.type === "movie" ? (
+        {/* Someone else's tick must never move your habits, so shared things can't be linked. */}
+        {!detail.shelf &&
+        (detail.type === "book" || detail.type === "tv" || detail.type === "movie") ? (
           <ShelfHabitLinks
             type={detail.type}
             id={detail.item.id}

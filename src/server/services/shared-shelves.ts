@@ -31,7 +31,7 @@ import {
   type SharedShelfSummary,
 } from "@/lib/shelf-sharing.ts";
 import type { ShelfCard, ShelfTab } from "@/lib/shelves.ts";
-import { shelfStatus } from "@/lib/shelves-db.server.ts";
+import { shelfStatus, tableForType } from "@/lib/shelves-db.server.ts";
 import { badRequest, conflict, forbidden, notFound } from "@/server/http";
 import { shelfCards, shelfListQuery } from "@/server/services/shelves";
 import { addItemToList, duplicatesOnList, duplicatesQuery } from "@/server/services/shelves-write";
@@ -100,6 +100,11 @@ export async function listSharedShelves(userId: string): Promise<SharedShelfList
 export async function getSharedShelf(userId: string, shelfId: string): Promise<SharedShelfDetail> {
   const shelf = await requireSharedShelf(userId, shelfId);
   const db = await getDb();
+  const table = tableForType(shelf.type);
+  const [{ n: itemCount }] = await db
+    .select({ n: count() })
+    .from(table)
+    .where(eq(table.listId, shelfId));
   const rows = await db
     .select({
       id: listMembers.id,
@@ -126,6 +131,7 @@ export async function getSharedShelf(userId: string, shelfId: string): Promise<S
     role: shelf.role,
     ownerName: members.find((m) => m.role === "owner")?.name ?? publicName(null),
     memberCount: members.length,
+    itemCount,
     members,
     code: shelf.role === "owner" ? shelf.joinCode : null,
     sharingOn: shelf.sharingOn,

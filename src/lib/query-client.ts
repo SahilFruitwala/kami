@@ -80,6 +80,20 @@ export const queryKeys = {
     episodesAll: (itemId: string) => [...queryKeys.shelves.all, "episodes", itemId] as const,
     episodes: (itemId: string, season: number) =>
       [...queryKeys.shelves.all, "episodes", itemId, season] as const,
+    /** Every shared shelf you belong to. */
+    shared: () => [...queryKeys.shelves.all, "shared"] as const,
+    sharedShelf: (id: string) => [...queryKeys.shelves.all, "shared-shelf", id] as const,
+    sharedItems: (id: string, args: { status?: ItemStatus; query: string; limit: number }) =>
+      [
+        ...queryKeys.shelves.sharedShelf(id),
+        "items",
+        args.status ?? "all",
+        args.query,
+        args.limit,
+      ] as const,
+    sharedActivity: (id: string, limit: number) =>
+      [...queryKeys.shelves.sharedShelf(id), "activity", limit] as const,
+    invite: (code: string) => [...queryKeys.shelves.all, "invite", code] as const,
     pageCount: (bookId: string) => [...queryKeys.shelves.all, "page-count", bookId] as const,
   },
   lookup: {

@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
   BookOpen,
@@ -13,6 +13,7 @@ import {
   Plus,
   SlidersHorizontal,
   Tv,
+  Users,
   Utensils,
   X,
 } from "lucide-react";
@@ -38,6 +39,8 @@ import { ShelfDetail } from "@/components/gloss/shelf-detail.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { AddShelfDialog } from "@/components/library/add-shelf-dialog.tsx";
+import { SharedShelfDialog } from "@/components/library/shared-shelf-dialog.tsx";
+import { NewSharedShelfDialog, ShelfSwitcher } from "@/components/library/shared-shelf-parts.tsx";
 import { ShelfFolio } from "@/components/library/shelf-folio.tsx";
 import { statusMeta, statusToApi } from "@/lib/shelf-status.ts";
 import {
@@ -50,9 +53,15 @@ import {
   useShelfItems,
   useWatchProvidersBatch,
 } from "@/hooks/use-shelf-queries.ts";
+import { useSharedShelf, useSharedShelves } from "@/hooks/use-shared-shelves.ts";
+import { ApiError } from "@/lib/api/client";
+import { confirmAction } from "@/lib/confirm.ts";
+import { errorMessage } from "@/lib/errors";
+import { previewImageSrc } from "@/lib/image-url.ts";
+import { sharedWithText } from "@/lib/shelf-sharing.ts";
 import { STATUS_DOT } from "@/lib/gloss/palette.ts";
 import { statusLabels } from "@/lib/shelf-labels.ts";
-import { isPlaceTab, type ShelfCard, type ShelfTab } from "@/lib/shelves.ts";
+import { isPlaceTab, shelfPath, type ShelfCard, type ShelfTab } from "@/lib/shelves.ts";
 import type { ShelvesSearch } from "@/lib/shelves-search.ts";
 import { readLocal, usePersistedPref, writeLocal } from "@/lib/local-pref.ts";
 import type { CountryWatch } from "@/lib/api/types.ts";
@@ -186,6 +195,13 @@ const DETAIL_PATH = {
  */
 export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: ShelvesSearch }) {
   const navigate = useNavigate();
+  /** Set when this is a shared shelf; the page is remounted when it changes. */
+  const shelfId = search.shelf;
+  const sharedShelves = useSharedShelves();
+  const sharedQuery = useSharedShelf(shelfId);
+  const shared = sharedQuery.data ?? null;
+  const [creating, setCreating] = useState(false);
+  const [managing, setManaging] = useState(false);
   const { query, setQuery, deferredQuery, status, setStatus, limit, loadMore, urlSearch } =
     useShelfFilters(tab, search, MEDIA_PAGE);
   const kind: MediaKind = KIND[tab];
@@ -212,16 +228,34 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
   const countsQuery = useShelfCounts();
   const itemsQuery = useShelfItems({
     type: tab,
+    shelfId,
     status: statusToApi(status),
     query: deferredQuery,
     limit,
   });
-  const items = useMemo(
-    () => (itemsQuery.isPending && !itemsQuery.data ? null : (itemsQuery.data ?? [])),
-    [itemsQuery.isPending, itemsQuery.data],
-  );
+  const items = useMemo(() => {
+    if (itemsQuery.isPending && !itemsQuery.data) return null;
+    const cards = itemsQuery.data ?? [];
+    // Other people's image addresses go through our proxy, so they can't see who looks.
+    return shelfId
+      ? cards.map((c) => (c.imageUrl ? { ...c, imageUrl: previewImageSrc(c.imageUrl) } : c))
+      : cards;
+  }, [itemsQuery.isPending, itemsQuery.data, shelfId]);
   const hasMore = items != null && items.length >= limit;
-  const shelfCount = countsQuery.data?.[tab] ?? null;
+  const shelfCount = shelfId ? (shared?.itemCount ?? null) : (countsQuery.data?.[tab] ?? null);
+
+  const ownName = `My ${copy.title.toLowerCase()}`;
+  const sameType = sharedShelves.data?.shelves.filter((s) => s.type === tab) ?? [];
+  // Nothing about sharing shows until you have a shared shelf or may make one.
+  const sharing = shelfId != null || sharedShelves.data?.canCreate === true || sameType.length > 0;
+  /** Gone, or no longer shared with you. An old copy may still be in hand, so ask the errors first. */
+  const lost =
+    shelfId != null &&
+    (sharedQuery.data === null ||
+      (itemsQuery.error instanceof ApiError && itemsQuery.error.status === 404));
+  const failed = shelfId != null && !lost && !shared && sharedQuery.isError;
+  const pickShelf = (shelf: string | undefined) =>
+    void navigate({ to: shelfPath(tab), search: { shelf } });
 
   const listSearch = urlSearch;
 
@@ -288,7 +322,8 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
   /** Wishlist items open the product page (or a dialog); everything else opens its own page. */
   function openItem(card: ShelfCard) {
     if (tab === "wishlist") {
-      if (card.link) window.open(card.link, "_blank", "noopener,noreferrer");
+      // On a shared shelf, show it first: who added it, and their notes.
+      if (card.link && !shelfId) window.open(card.link, "_blank", "noopener,noreferrer");
       else setDetailId(card.id);
       return;
     }
@@ -306,22 +341,137 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
   useBookOverviewLookup(picked?.id ?? "", isBook && pickedItem != null && !pickedItem.overview);
   const unitOne = copy.unit[0];
 
+  const switcher = sharing ? (
+    <>
+      <ShelfSwitcher
+        ownName={ownName}
+        shelves={sameType}
+        current={shelfId}
+        canCreate={sharedShelves.data?.canCreate ?? false}
+        onPick={pickShelf}
+        onCreate={() => setCreating(true)}
+      />
+      <NewSharedShelfDialog
+        open={creating}
+        type={tab}
+        unit={copy.unit[1]}
+        onClose={() => setCreating(false)}
+        onCreated={(id) => {
+          setCreating(false);
+          pickShelf(id);
+        }}
+      />
+    </>
+  ) : null;
+
+  // A link can name a shelf of another type: open it where it belongs.
+  if (shared && !lost && shared.type !== tab)
+    return <Navigate to={shelfPath(shared.type)} search={{ shelf: shared.id }} replace />;
+
+  if (lost || failed) {
+    return (
+      <AppShell active={ACTIVE[tab]} onOpenItem={() => undefined}>
+        <GlossPage>
+          <GlossColumn className="pt-10 pb-16 sm:pt-14">
+            {switcher}
+            <div role="alert" className="flex flex-col items-center py-16 text-center">
+              <h1 className="font-display text-[28px] tracking-tight text-ink">
+                {lost ? "This shelf isn’t open to you" : "Couldn’t open this shelf"}
+              </h1>
+              <p className="mt-2 max-w-sm font-sans text-sm text-ink-muted">
+                {lost
+                  ? "It was deleted, or it isn’t shared with you any more. Your own shelf is just as you left it."
+                  : errorMessage(sharedQuery.error, "Please try again.")}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {failed ? (
+                  <button
+                    type="button"
+                    className="g-btn g-btn--ink"
+                    onClick={() => void sharedQuery.refetch()}
+                  >
+                    Try again
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="g-btn g-btn--ghost"
+                  onClick={() => pickShelf(undefined)}
+                >
+                  Go to {ownName.toLowerCase()}
+                </button>
+              </div>
+            </div>
+          </GlossColumn>
+        </GlossPage>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell active={ACTIVE[tab]} onOpenItem={() => undefined}>
       <GlossPage>
         <GlossColumn className="pt-10 pb-6 sm:pt-14">
-          <GlossEyebrow icon={<EyebrowIcon className="size-4" aria-hidden="true" />}>
-            {copy.eyebrow}
+          {switcher}
+          <GlossEyebrow
+            icon={
+              shelfId ? (
+                <Users className="size-4" aria-hidden="true" />
+              ) : (
+                <EyebrowIcon className="size-4" aria-hidden="true" />
+              )
+            }
+          >
+            {shelfId ? `Shared shelf, ${copy.title}` : copy.eyebrow}
           </GlossEyebrow>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-            <h1 className="g-h1 text-ink">{copy.title}</h1>
+            <h1 className="g-h1 min-w-0 text-ink [overflow-wrap:anywhere]">
+              {!shelfId ? (
+                copy.title
+              ) : shared ? (
+                shared.name
+              ) : (
+                <>
+                  <span className="sr-only">Loading shared shelf</span>
+                  <Skeleton className="h-[1em] w-64 max-w-full" />
+                </>
+              )}
+            </h1>
             <div className="mb-2 flex items-center gap-2">
-              <button type="button" className="g-btn g-btn--ink" onClick={() => setAddOpen(true)}>
+              <button
+                type="button"
+                className="g-btn g-btn--ink"
+                disabled={shelfId != null && !shared}
+                onClick={() => setAddOpen(true)}
+              >
                 <Plus className="size-4" aria-hidden="true" />
                 Add to shelf
               </button>
             </div>
           </div>
+          {shared ? (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-paper-warm px-4 py-3">
+              <p className="min-w-0 flex-1 basis-60 font-sans text-sm text-ink-soft [overflow-wrap:anywhere]">
+                <strong className="font-semibold text-ink">{sharedWithText(shared.members)}</strong>{" "}
+                {shared.sharingOn
+                  ? shared.memberCount > 1
+                    ? "see and change everything here: the same notes, the same progress."
+                    : "can see this shelf. Invite people to share it."
+                  : "can see this shelf, because sharing is switched off for your account."}
+              </p>
+              <button
+                type="button"
+                className="g-btn g-btn--ghost"
+                aria-haspopup="dialog"
+                onClick={() => setManaging(true)}
+              >
+                <Users className="size-4" aria-hidden="true" />
+                {shared.role === "owner" ? "People and invites" : "People and activity"}
+              </button>
+            </div>
+          ) : sharing && !shelfId ? (
+            <p className="mt-4 font-sans text-sm text-ink-muted">Only you can see this shelf.</p>
+          ) : null}
           <div className="mt-4">
             <GlossStats
               parts={[
@@ -507,6 +657,22 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
                 Any service
               </button>
             </div>
+          ) : shelfId && itemsQuery.isError && !itemsQuery.data ? (
+            <div role="alert" className="flex flex-col items-center py-16 text-center">
+              <p className="font-display text-[28px] tracking-tight text-ink">
+                Couldn’t load what’s on it
+              </p>
+              <p className="mt-2 max-w-sm font-sans text-sm text-ink-muted">
+                {errorMessage(itemsQuery.error, "Please try again.")}
+              </p>
+              <button
+                type="button"
+                className="g-btn g-btn--ghost mt-5"
+                onClick={() => void itemsQuery.refetch()}
+              >
+                Try again
+              </button>
+            </div>
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center py-16 text-center">
               <p className="font-display text-[28px] tracking-tight text-ink">
@@ -544,7 +710,13 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
               )}
             </div>
           ) : shownView === "posters" ? (
-            <PosterGrid items={sorted} tab={tab} filtered={status !== "all"} onOpen={openItem} />
+            <PosterGrid
+              items={sorted}
+              tab={tab}
+              filtered={status !== "all"}
+              sharedShelf={shared?.name}
+              onOpen={openItem}
+            />
           ) : (
             <>
               <SpineCarousel<ShelfCard>
@@ -600,12 +772,23 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
                     status: pickedItem.status === "done" ? "to_try" : "done",
                   })
                 }
-                onRemove={() =>
-                  deleteMutation.mutate(
-                    { type: tab, id: pickedItem.id },
-                    { onSuccess: () => api.close() },
-                  )
-                }
+                onRemove={() => {
+                  void (async () => {
+                    const ok =
+                      !shared ||
+                      (await confirmAction({
+                        title: `Remove “${pickedItem.title}” from “${shared.name}”?`,
+                        description:
+                          "It goes for everyone on the shelf, with its notes and progress.",
+                        confirmLabel: "Remove",
+                      }));
+                    if (!ok) return;
+                    deleteMutation.mutate(
+                      { type: tab, id: pickedItem.id },
+                      { onSuccess: () => api.close() },
+                    );
+                  })();
+                }}
               />
             )}
             onClosed={() => setPicked(null)}
@@ -631,9 +814,28 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
           open={addOpen}
           initialTab={tab}
           lockType
+          target={
+            shared
+              ? {
+                  id: shared.id,
+                  name: shared.name,
+                  seenBy: "Everyone on it will see this, notes included.",
+                }
+              : sharing
+                ? { name: ownName, seenBy: "Only you can see it." }
+                : undefined
+          }
           onClose={() => setAddOpen(false)}
           onAdded={() => setAddOpen(false)}
         />
+        {shared ? (
+          <SharedShelfDialog
+            shelf={shared}
+            open={managing}
+            onClose={() => setManaging(false)}
+            onGone={() => pickShelf(undefined)}
+          />
+        ) : null}
       </GlossPage>
     </AppShell>
   );

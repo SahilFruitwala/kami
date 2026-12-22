@@ -23,6 +23,7 @@ import { Route as CompassIndexRouteImport } from './routes/compass/index'
 import { Route as CompassYearRouteImport } from './routes/compass/year'
 import { Route as LoginSplatRouteImport } from './routes/login.$'
 import { Route as ShelvesIndexRouteImport } from './routes/shelves/index'
+import { Route as ShelvesJoinRouteImport } from './routes/shelves/join'
 import { Route as ShelvesWishlistRouteImport } from './routes/shelves/wishlist'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as ApiAiOrganizeRouteImport } from './routes/api/ai/organize'
@@ -182,6 +183,11 @@ const LoginSplatRoute = LoginSplatRouteImport.update({
 const ShelvesIndexRoute = ShelvesIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ShelvesRouteRoute,
+} as any)
+const ShelvesJoinRoute = ShelvesJoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => ShelvesRouteRoute,
 } as any)
 const ShelvesWishlistRoute = ShelvesWishlistRouteImport.update({
@@ -664,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/api/img': typeof ApiImgRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
+  '/shelves/join': typeof ShelvesJoinRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/compass/': typeof CompassIndexRoute
@@ -769,6 +776,7 @@ export interface FileRoutesByTo {
   '/api/img': typeof ApiImgRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
+  '/shelves/join': typeof ShelvesJoinRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/compass': typeof CompassIndexRoute
@@ -876,6 +884,7 @@ export interface FileRoutesById {
   '/api/img': typeof ApiImgRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
+  '/shelves/join': typeof ShelvesJoinRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/compass/': typeof CompassIndexRoute
@@ -984,6 +993,7 @@ export interface FileRouteTypes {
     | '/api/img'
     | '/compass/year'
     | '/login/$'
+    | '/shelves/join'
     | '/shelves/wishlist'
     | '/sign-up/$'
     | '/compass/'
@@ -1089,6 +1099,7 @@ export interface FileRouteTypes {
     | '/api/img'
     | '/compass/year'
     | '/login/$'
+    | '/shelves/join'
     | '/shelves/wishlist'
     | '/sign-up/$'
     | '/compass'
@@ -1195,6 +1206,7 @@ export interface FileRouteTypes {
     | '/api/img'
     | '/compass/year'
     | '/login/$'
+    | '/shelves/join'
     | '/shelves/wishlist'
     | '/sign-up/$'
     | '/compass/'
@@ -1480,6 +1492,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/shelves/'
       preLoaderRoute: typeof ShelvesIndexRouteImport
+      parentRoute: typeof ShelvesRouteRoute
+    }
+    '/shelves/join': {
+      id: '/shelves/join'
+      path: '/join'
+      fullPath: '/shelves/join'
+      preLoaderRoute: typeof ShelvesJoinRouteImport
       parentRoute: typeof ShelvesRouteRoute
     }
     '/shelves/wishlist': {
@@ -2116,6 +2135,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ShelvesRouteRouteChildren {
+  ShelvesJoinRoute: typeof ShelvesJoinRoute
   ShelvesWishlistRoute: typeof ShelvesWishlistRoute
   ShelvesIndexRoute: typeof ShelvesIndexRoute
   ShelvesBooksIdRoute: typeof ShelvesBooksIdRoute
@@ -2131,6 +2151,7 @@ interface ShelvesRouteRouteChildren {
 }
 
 const ShelvesRouteRouteChildren: ShelvesRouteRouteChildren = {
+  ShelvesJoinRoute: ShelvesJoinRoute,
   ShelvesWishlistRoute: ShelvesWishlistRoute,
   ShelvesIndexRoute: ShelvesIndexRoute,
   ShelvesBooksIdRoute: ShelvesBooksIdRoute,
