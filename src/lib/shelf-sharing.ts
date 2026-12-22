@@ -1,0 +1,103 @@
+import type { ActivityAction } from "@/lib/schema.ts";
+import type { ShelfTab } from "@/lib/shelves.ts";
+
+/** Shared shelves: limits, codes, names and response types. Client-safe. */
+
+export const MAX_MEMBERS = 20;
+export const MAX_SHARED_SHELVES = 20;
+export const MAX_SHELF_NAME = 60;
+
+export type ShelfRole = "owner" | "editor";
+
+/** How one member appears to another. Never an email, account id or picture. */
+export type ShelfPerson = { name: string; isYou: boolean };
+
+export type SharedShelfSummary = {
+  id: string;
+  name: string;
+  type: ShelfTab;
+  role: ShelfRole;
+  ownerName: string;
+  memberCount: number;
+};
+
+export type SharedShelfList = {
+  /** Whether this person may make shared shelves. Being invited doesn't need it. */
+  canCreate: boolean;
+  shelves: SharedShelfSummary[];
+};
+
+export type SharedShelfDetail = SharedShelfSummary & {
+  members: (ShelfPerson & { id: string; role: ShelfRole; joinedAt: string })[];
+  /** The join code. Only the owner is sent it; null for editors and when there is none. */
+  code: string | null;
+  /** False when the owner's sharing is switched off: only they can see the shelf. */
+  sharingOn: boolean;
+};
+
+export type ShelfInvite = {
+  name: string;
+  type: ShelfTab;
+  ownerName: string;
+  memberCount: number;
+  youAppearAs: string;
+  /** The shelf's id if you already belong to it. */
+  joinedId: string | null;
+};
+
+export type ShelfActivity = {
+  id: string;
+  action: ActivityAction;
+  actor: ShelfPerson;
+  itemId: string | null;
+  itemTitle: string | null;
+  detail: string | null;
+  at: string;
+};
+
+/** On an item's detail: the shared shelf it is on, or null on a personal one. */
+export type ItemShelf = {
+  id: string;
+  name: string;
+  role: ShelfRole;
+  /** Null when that person's account is gone. */
+  addedBy: ShelfPerson | null;
+};
+
+const NO_NAME = "A member";
+
+/**
+ * The name other members see. Accounts without a real name are stored as
+ * "User", or as a username that can be an email address: neither is shown.
+ */
+export function publicName(name: string | null | undefined): string {
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed || trimmed.toLowerCase() === "user" || trimmed.includes("@")) return NO_NAME;
+  return trimmed.slice(0, 60);
+}
+
+/** Crockford's base 32: no I, L, O or U, so a code survives being read aloud. */
+export const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+export const CODE_LENGTH = 16;
+const CODE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
+
+/** The join code in what someone typed or pasted (a code or an invite link), or null. */
+export function codeFromInput(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const code = input
+    .slice(input.lastIndexOf("#") + 1)
+    .toUpperCase()
+    .replace(/[\s-]/g, "")
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1");
+  return CODE.test(code) ? code : null;
+}
+
+export function formatJoinCode(code: string): string {
+  return code.match(/.{1,4}/g)?.join("-") ?? code;
+}
+
+/** The code goes after the `#`: browsers don't send that part to servers or in referrers. */
+export function inviteUrl(origin: string, code: string): string {
+  return `${origin}/shelves/join#${code}`;
+}

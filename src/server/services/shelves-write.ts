@@ -17,7 +17,6 @@ import {
 import {
   addShelfItemInput,
   findExistingMovieOrTv,
-  findOwnedItem,
   getOrCreateDefaultList,
   isUniqueViolation,
   normalizeTitle,
@@ -28,9 +27,11 @@ import {
   syncGenres,
   tableForType,
 } from "@/lib/shelves-db.server.ts";
+import { findItemAccess, requireItem, type ItemAccess } from "@/lib/shelf-access.server.ts";
+import { logActivity, logItemActivity } from "@/lib/shelf-activity.server.ts";
 import { hasInProgress } from "@/lib/shelf-status.ts";
 import { isPlaceTab } from "@/lib/shelves.ts";
-import { badRequest, conflict, notFound } from "@/server/http";
+import { badRequest, conflict } from "@/server/http";
 import { resolveMovieImport, type ShelvedMovies } from "@/lib/import/plan.ts";
 import {
   deleteLinksFrom,
@@ -70,9 +71,26 @@ export const bookIdParams = z.object({ id: z.string().min(1).max(200) });
 
 type ShelfType = z.output<typeof shelfType>;
 
+type NewItem = z.output<typeof addShelfItemInput>;
+type AddedItem = {
+  id: string;
+  listId: string;
+  type: ShelfType;
+  status: z.output<typeof shelfStatus>;
+};
+
+/** Add something to the user's own (default) shelf for its type. */
+export async function addShelfItem(userId: string, data: NewItem): Promise<AddedItem> {
+  if (!data.title.trim()) throw badRequest("Title is required");
+  const listId = await getOrCreateDefaultList(userId, data.type);
+  const added = await addItemToList(userId, listId, data, "Already on your shelf");
+  await invalidateUserCache(userId, "shelves");
+  return added;
+}
+
 /**
- * Add a movie / TV show / book / wishlist item / place / restaurant to the user's default shelf for
- * its type. Accepts the `metadata` produced by the lookup providers
+ * Add a movie / TV show / book / wishlist item / place / restaurant to a shelf the caller has
+ * already checked `userId` may use. Accepts the `metadata` produced by the lookup providers
  * (`year`, `overview`, `genre`, `author`, `tmdbId`, `description`, `source`,
  * …) and fans it out into the typed columns + genre junctions, mirroring
  * shelf's `insertConcreteItem`.
@@ -80,16 +98,17 @@ type ShelfType = z.output<typeof shelfType>;
  * Movies and TV shows are unique per list by TMDB id (when present) or
  * normalized title — duplicates are rejected instead of inserted again.
  */
-export async function addShelfItem(
+export async function addItemToList(
   userId: string,
-  data: z.output<typeof addShelfItemInput>,
-): Promise<{ id: string; listId: string; type: ShelfType; status: z.output<typeof shelfStatus> }> {
+  listId: string,
+  data: NewItem,
+  duplicateMessage: string,
+): Promise<AddedItem> {
   const db = await getDb();
   const title = data.title.trim();
   if (!title) throw badRequest("Title is required");
   const metadata = data.metadata ?? {};
   const status = data.status;
-  const listId = await getOrCreateDefaultList(userId, data.type);
   const id = crypto.randomUUID();
   const completedAt = status === "done" ? new Date() : null;
   const isPlace = isPlaceTab(data.type);
@@ -115,7 +134,7 @@ export async function addShelfItem(
       normalizedTitle,
     });
     if (existing) {
-      throw conflict("Already on your shelf");
+      throw conflict(duplicateMessage);
     }
   }
 
@@ -233,36 +252,43 @@ export async function addShelfItem(
       }
 
       await syncGenres(tx, data.type, id, metadata.genre);
-      await tx.insert(activity).values({
-        id: crypto.randomUUID(),
+      await logActivity(tx, {
         listId,
-        userId: userId,
+        userId,
         action: status === "done" ? "completed" : "added",
         itemTitle: title,
         itemType: data.type,
+        itemId: id,
       });
     });
   } catch (err) {
     // Race: unique indexes on movies/tv may reject a concurrent insert.
     if ((data.type === "movie" || data.type === "tv") && isUniqueViolation(err)) {
-      throw conflict("Already on your shelf");
+      throw conflict(duplicateMessage);
     }
     throw err;
   }
 
-  await invalidateUserCache(userId, "shelves");
   return { id, listId, type: data.type, status };
 }
 
-/** Title / TMDB matches already on this shelf — for duplicate warnings at add-time. */
+/** Title / TMDB matches already on the user's own shelf — for duplicate warnings at add-time. */
 export async function findShelfDuplicates(
   userId: string,
+  data: z.output<typeof duplicatesQuery> & { type: ShelfType },
+): Promise<ShelfDuplicate[]> {
+  if (!data.title.trim()) return [];
+  return duplicatesOnList(await getOrCreateDefaultList(userId, data.type), data);
+}
+
+/** The same for any shelf the caller has already checked. */
+export async function duplicatesOnList(
+  listId: string,
   data: z.output<typeof duplicatesQuery> & { type: ShelfType },
 ): Promise<ShelfDuplicate[]> {
   const title = data.title.trim();
   if (!title) return [];
   const db = await getDb();
-  const listId = await getOrCreateDefaultList(userId, data.type);
   const normalized = normalizeTitle(title);
   const tmdbId = optionalInteger(data.tmdbId);
 
@@ -281,6 +307,13 @@ export async function findShelfDuplicates(
     .limit(5);
 }
 
+const STATUS_ACTION = {
+  done: "completed",
+  abandoned: "abandoned",
+  to_try: "reverted",
+  in_progress: "started",
+} as const;
+
 /** Flip to_try ↔ done ↔ abandoned on any shelf type. */
 export async function setShelfItemStatus(
   userId: string,
@@ -289,8 +322,7 @@ export async function setShelfItemStatus(
   // The other tables' CHECK constraint has no in-between status.
   if (data.status === "in_progress" && !hasInProgress(data.type))
     throw badRequest("Only books and series can be in progress");
-  const item = await findOwnedItem(userId, data.type, data.id);
-  if (!item) throw notFound("Item not found");
+  const item = await requireItem(userId, data.type, data.id);
 
   const db = await getDb();
   const table = tableForType(data.type);
@@ -327,18 +359,9 @@ export async function setShelfItemStatus(
     }
   }
 
-  // Starting a book/series is not worth an activity entry.
-  if (item.status !== data.status && data.status !== "in_progress") {
-    const action =
-      data.status === "done" ? "completed" : data.status === "abandoned" ? "abandoned" : "reverted";
-    await db.insert(activity).values({
-      id: crypto.randomUUID(),
-      listId: item.listId,
-      userId: userId,
-      action,
-      itemTitle: item.title,
-      itemType: data.type,
-    });
+  // Starting a book/series is only worth an entry when someone else will read it.
+  if (item.status !== data.status && (item.shared || data.status !== "in_progress")) {
+    await logItemActivity(db, userId, item, data.type, STATUS_ACTION[data.status]);
   }
 
   await invalidateUserCache(userId, "shelves");
@@ -347,12 +370,9 @@ export async function setShelfItemStatus(
 }
 
 /** What a status change means for linked habits and milestones. Undefined when it means nothing. */
-async function linksAfterStatus(
-  userId: string,
-  type: ShelfType,
-  item: { id: string; title: string; status: string },
-  status: string,
-) {
+async function linksAfterStatus(userId: string, type: ShelfType, item: ItemAccess, status: string) {
+  // One person's update to a shared shelf never moves anyone's habits, their own included.
+  if (item.shared) return undefined;
   const wasDone = item.status === "done";
   const done = status === "done";
   if (wasDone === done) return undefined;
@@ -374,8 +394,7 @@ export async function updateBook(
   fields: z.output<typeof bookEditBody>,
 ) {
   if (data.type !== "book") throw badRequest("Only books can be edited");
-  const item = await findOwnedItem(userId, "book", data.id);
-  if (!item) throw notFound("Item not found");
+  const item = await requireItem(userId, "book", data.id);
   let imageUrl: string | null | undefined;
   if (fields.imageUrl !== undefined) {
     imageUrl = fields.imageUrl ? safeHttpUrl(fields.imageUrl) : null;
@@ -399,6 +418,7 @@ export async function updateBook(
         : books.currentPage,
     })
     .where(eq(books.id, data.id));
+  if (item.shared) await logItemActivity(db, userId, item, "book", "edited");
 
   await invalidateUserCache(userId, "shelves");
   return { id: data.id, type: data.type };
@@ -411,8 +431,7 @@ export async function updatePlace(
   fields: z.output<typeof placeEditBody>,
 ) {
   if (!isPlaceTab(data.type)) throw badRequest("Those fields are for places and restaurants");
-  const item = await findOwnedItem(userId, data.type, data.id);
-  if (!item) throw notFound("Item not found");
+  const item = await requireItem(userId, data.type, data.id);
 
   // `undefined` leaves a column alone; blank clears it.
   const text = (v: string | null | undefined) => (v === undefined ? undefined : v || null);
@@ -435,6 +454,7 @@ export async function updatePlace(
   } else {
     await db.update(places).set(shared).where(eq(places.id, data.id));
   }
+  if (item.shared) await logItemActivity(db, userId, item, data.type, "edited");
 
   await invalidateUserCache(userId, "shelves");
   return { id: data.id, type: data.type };
@@ -450,7 +470,7 @@ function typedUrl(value: string | null | undefined, label: string): string | nul
 
 /** Remove a shelf item (watched episodes cascade for TV). */
 export async function deleteShelfItem(userId: string, data: { type: ShelfType; id: string }) {
-  const item = await findOwnedItem(userId, data.type, data.id);
+  const item = await findItemAccess(userId, data.type, data.id);
   if (!item) return { deleted: false };
 
   const db = await getDb();
@@ -458,16 +478,9 @@ export async function deleteShelfItem(userId: string, data: { type: ShelfType; i
   await db.transaction(async (tx) => {
     await tx.delete(table).where(eq(table.id, data.id));
     // Links point at the item without a foreign key, so remove them with it.
-    if (data.type === "book" || data.type === "tv" || data.type === "movie")
+    if (!item.shared && (data.type === "book" || data.type === "tv" || data.type === "movie"))
       await deleteLinksFrom(tx, userId, data.type, data.id);
-    await tx.insert(activity).values({
-      id: crypto.randomUUID(),
-      listId: item.listId,
-      userId: userId,
-      action: "removed",
-      itemTitle: item.title,
-      itemType: data.type,
-    });
+    await logItemActivity(tx, userId, item, data.type, "removed");
   });
   await invalidateUserCache(userId, "shelves");
   return { deleted: true };
@@ -489,8 +502,7 @@ export async function setBookProgress(
   progress: z.output<typeof bookProgressBody>,
 ) {
   const data = { id, ...progress };
-  const item = await findOwnedItem(userId, "book", data.id);
-  if (!item) throw notFound("Item not found");
+  const item = await requireItem(userId, "book", data.id);
 
   const percent =
     data.mode === "pages"
@@ -525,19 +537,16 @@ export async function setBookProgress(
     })
     .where(eq(books.id, data.id));
 
+  const saved = finished ? 100 : Math.min(percent, 99);
   if (item.status !== status && status !== "in_progress") {
-    await db.insert(activity).values({
-      id: crypto.randomUUID(),
-      listId: item.listId,
-      userId: userId,
-      action: status === "done" ? "completed" : "reverted",
-      itemTitle: item.title,
-      itemType: "book",
-    });
+    await logItemActivity(db, userId, item, "book", STATUS_ACTION[status]);
+  } else if (item.shared && status === "in_progress") {
+    const detail = data.mode === "pages" ? `page ${data.currentPage}` : `${saved}%`;
+    await logItemActivity(db, userId, item, "book", "progress", detail);
   }
 
   await invalidateUserCache(userId, "shelves");
-  const saved = finished ? 100 : Math.min(percent, 99);
+  if (item.shared) return { status, percent: saved, links: { applied: [], suggestions: [] } };
   const book = { id: item.id, title: item.title };
   const links = await onBookProgress(
     userId,

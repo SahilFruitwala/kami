@@ -7,7 +7,6 @@ export {
 } from "@/lib/api/schemas/shelves";
 import { getDb } from "@/lib/db.server";
 import { normalizeTitle } from "@/lib/normalize-title.ts";
-import type { ItemStatus } from "@/lib/schema";
 import {
   bookGenres,
   books,
@@ -94,7 +93,7 @@ export async function getOrCreateDefaultList(userId: string, type: ItemType): Pr
 
 export type AppDb = Awaited<ReturnType<typeof getDb>>;
 /** A database handle or an open transaction on it. */
-type DbOrTx = AppDb | Parameters<Parameters<AppDb["transaction"]>[0]>[0];
+export type DbOrTx = AppDb | Parameters<Parameters<AppDb["transaction"]>[0]>[0];
 
 export async function syncGenres(
   db: DbOrTx,
@@ -190,31 +189,4 @@ export function tableForType(type: ItemType): ShelfTable {
     case "place":
       return places;
   }
-}
-
-/** Owner-scoped row lookup — missing and “not yours” both return null. */
-export async function findOwnedItem(
-  userId: string,
-  type: ItemType,
-  id: string,
-): Promise<{
-  id: string;
-  listId: string;
-  title: string;
-  status: ItemStatus;
-} | null> {
-  const db = await getDb();
-  const table = tableForType(type);
-  const rows = await db
-    .select({
-      id: table.id,
-      listId: table.listId,
-      title: table.title,
-      status: table.status,
-    })
-    .from(table)
-    .innerJoin(lists, eq(table.listId, lists.id))
-    .where(and(eq(lists.ownerId, userId), eq(table.id, id)))
-    .limit(1);
-  return rows[0] ?? null;
 }
