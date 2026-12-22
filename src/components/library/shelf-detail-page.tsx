@@ -14,10 +14,10 @@ import {
 import { AppShell } from "@/components/app-shell.tsx";
 import { Hanko, KamiEyebrow, WashiTag } from "@/components/kami.tsx";
 import { BookEditDialog } from "@/components/library/book-edit-dialog.tsx";
-import { BookHabitLinks } from "@/components/library/book-habit-links.tsx";
 import { PlaceEditDialog } from "@/components/library/place-edit-dialog.tsx";
 import { BookProgress } from "@/components/library/book-progress.tsx";
 import { EpisodeTracker } from "@/components/library/episode-tracker.tsx";
+import { ShelfHabitLinks } from "@/components/library/shelf-habit-links.tsx";
 import { WatchWhere } from "@/components/library/watch-where.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -362,8 +362,6 @@ function DetailBody({
           />
         ) : null}
 
-        {detail.type === "book" ? <BookHabitLinks bookId={detail.item.id} /> : null}
-
         {detail.type === "tv" ? (
           <section aria-labelledby="episodes-heading" className="kami-sheet p-4 sm:p-5">
             <h2 id="episodes-heading" className="kami-label mb-3 text-ink-muted">
@@ -376,6 +374,14 @@ function DetailBody({
             </h2>
             <EpisodeTracker itemId={detail.item.id} />
           </section>
+        ) : null}
+
+        {detail.type === "book" || detail.type === "tv" || detail.type === "movie" ? (
+          <ShelfHabitLinks
+            type={detail.type}
+            id={detail.item.id}
+            floatNotices={detail.type === "tv"}
+          />
         ) : null}
 
         {added || finished ? (

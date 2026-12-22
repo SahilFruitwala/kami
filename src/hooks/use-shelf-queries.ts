@@ -150,8 +150,9 @@ export function useSetShelfItemStatus() {
     mutationFn: (data: { type: ShelfTab; id: string; status: ItemStatus }) =>
       shelvesApi.setStatus(data.type, data.id, data.status),
     onSuccess: (res, vars) => {
-      // Marking a book read can complete a milestone it is linked to.
-      if (vars.type === "book") announceLinks(client, vars.id, res.links);
+      // Finishing something can complete a linked milestone, and a movie can tick a habit.
+      if (vars.type === "book" || vars.type === "movie" || vars.type === "tv")
+        announceLinks(client, vars.id, res.links);
       return invalidateShelves(client);
     },
   });
@@ -161,7 +162,11 @@ export function useDeleteShelfItem() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (data: { type: ShelfTab; id: string }) => shelvesApi.remove(data.type, data.id),
-    onSuccess: () => invalidateShelves(client),
+    onSuccess: () => {
+      // Its links went with it, so habits stop listing it.
+      void client.invalidateQueries({ queryKey: queryKeys.readingLinks.all });
+      return invalidateShelves(client);
+    },
   });
 }
 
@@ -199,7 +204,8 @@ export function useToggleEpisode(itemId: string) {
     mutationFn: (data: { season: number; number: number }) =>
       shelvesApi.tv.toggleEpisode(itemId, data.season, data.number),
     onError: (e) => toastError(e, "Couldn't update episodes."),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      announceLinks(client, itemId, res.links);
       void invalidateShelves(client);
       void client.invalidateQueries({ queryKey: queryKeys.shelves.seasons(itemId) });
       void client.invalidateQueries({
@@ -215,7 +221,8 @@ export function useSetSeasonWatched(itemId: string) {
     mutationFn: (data: { season: number; numbers: number[]; watched: boolean }) =>
       shelvesApi.tv.setSeasonWatched(itemId, data.season, data.numbers, data.watched),
     onError: (e) => toastError(e, "Couldn't update episodes."),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      announceLinks(client, itemId, res.links);
       void invalidateShelves(client);
       void client.invalidateQueries({ queryKey: queryKeys.shelves.seasons(itemId) });
       void client.invalidateQueries({
@@ -230,7 +237,8 @@ export function useSetShowWatched() {
   return useMutation({
     mutationFn: (data: { itemId: string; watched: boolean }) =>
       shelvesApi.tv.setWatched(data.itemId, data.watched),
-    onSuccess: (_r, vars) => {
+    onSuccess: (res, vars) => {
+      announceLinks(client, vars.itemId, res.links);
       void invalidateShelves(client);
       void client.invalidateQueries({ queryKey: queryKeys.shelves.seasons(vars.itemId) });
       void client.invalidateQueries({

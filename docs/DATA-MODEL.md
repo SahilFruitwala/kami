@@ -141,6 +141,17 @@ See [AI features](./ARCHITECTURE.md#ai-features).
 
 Highlight notes (inside `articles.highlights` jsonb) are capped at 1000 chars (`HIGHLIGHT_NOTE_MAX`).
 
+### Links into Compass — `entity_links`, `compass_log_contributions`
+
+| Table                       | Role                                                                                                                                                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity_links`              | One opt-in link: `source_type` (`book`, `tv`, `movie`, `folder`; `article` is allowed but unused) + `source_id`, `target_type` (`habit`, `milestone`) + `target_id`, and `mode` (`ask`, `auto`, `off`). Unique per user and pair                                                              |
+| `compass_log_contributions` | What a link added to a habit on a day, one row per (`link_id`, `day`), apart from check-ins made by hand (`compass_logs`). `amount` + `unit` are the detail, `counted` whether the day is done, `items` jsonb the episodes (`"2:5"`) or movie behind the amount (empty for books and folders) |
+
+Both ends of a link are polymorphic ids without foreign keys, so the service that deletes a book,
+series, movie, folder, habit or milestone deletes its links in the same place. Contributions outlive
+their link: unlinking never rewrites a streak. (0031_entity_links.sql, 0033_media_links.sql)
+
 ### Narration — `allowance_entries`, `narrations`, `r2_orphans`
 
 | Table               | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

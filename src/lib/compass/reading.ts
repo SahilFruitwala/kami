@@ -32,7 +32,7 @@ export function readingDelta(
  */
 export function readingCounts(
   amount: number,
-  unit: "pages" | "percent" | "minutes" | "articles",
+  unit: "pages" | "percent" | "minutes" | "articles" | "episodes" | "movies",
   threshold: number | null,
 ): boolean {
   if (amount <= 0) return false;

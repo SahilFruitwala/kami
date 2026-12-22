@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import type { LinkOutcome } from "@/lib/api/reading-links";
 import type { EpisodeRow, SeasonRow, ShowSeasons } from "@/lib/api/types";
 import {
   CacheTTL,
@@ -12,6 +13,7 @@ import {
 import { getDb } from "@/lib/db.server";
 import { listMembers, tvShows, watchedEpisodes } from "@/lib/schema";
 import { notFound } from "@/server/http";
+import { episodeKey, onEpisodesChanged } from "@/server/services/reading-links";
 
 /**
  * TV episode tracking — Postgres port of `shelf/src/server/episodes.ts`.
@@ -109,16 +111,25 @@ function chunkRows<T>(rows: T[], size = WATCHED_INSERT_CHUNK): T[][] {
   return out;
 }
 
+/** Tick episodes, skipping any already ticked. Returns the ones that weren't. */
 async function insertWatchedInChunks(
   db: Awaited<ReturnType<typeof getDb>>,
   rows: (typeof watchedEpisodes.$inferInsert)[],
-) {
+): Promise<string[]> {
+  const ticked: string[] = [];
   for (const chunk of chunkRows(rows)) {
-    await db.insert(watchedEpisodes).values(chunk).onConflictDoNothing();
+    const made = await db
+      .insert(watchedEpisodes)
+      .values(chunk)
+      .onConflictDoNothing()
+      .returning({ season: watchedEpisodes.season, number: watchedEpisodes.number });
+    ticked.push(...made.map((e) => episodeKey(e.season, e.number)));
   }
+  return ticked;
 }
 
-async function syncShowProgress(itemId: string) {
+/** Bring a show's counters and status in line with its ticks. Says whether that just finished it. */
+async function syncShowProgress(itemId: string): Promise<{ finished: boolean }> {
   const db = await getDb();
   const rows = await db
     .select({ season: watchedEpisodes.season, number: watchedEpisodes.number })
@@ -159,6 +170,7 @@ async function syncShowProgress(itemId: string) {
       completedAt: status === "done" ? (show?.completedAt ?? new Date()) : null,
     })
     .where(eq(tvShows.id, itemId));
+  return { finished: status === "done" && show?.status !== "done" };
 }
 
 export async function getShowSeasons(userId: string, itemId: string): Promise<ShowSeasons> {
@@ -258,8 +270,8 @@ export async function getSeasonEpisodes(
 export async function toggleEpisode(
   userId: string,
   data: { itemId: string; season: number; number: number },
-): Promise<{ watched: boolean }> {
-  const { db } = await requireShow(userId, data.itemId);
+): Promise<{ watched: boolean; links: LinkOutcome }> {
+  const { db, item } = await requireShow(userId, data.itemId);
 
   const existing = await db
     .select({ id: watchedEpisodes.id })
@@ -277,32 +289,32 @@ export async function toggleEpisode(
     await db.delete(watchedEpisodes).where(eq(watchedEpisodes.id, existing[0].id));
     await syncShowProgress(data.itemId);
     await invalidateUserCache(userId, "shelves");
-    return { watched: false };
+    return { watched: false, links: await onEpisodesChanged(userId, item, [], false) };
   }
 
-  await db
-    .insert(watchedEpisodes)
-    .values({
+  const ticked = await insertWatchedInChunks(db, [
+    {
       id: crypto.randomUUID(),
       itemId: data.itemId,
       season: data.season,
       number: data.number,
       watchedAt: new Date(),
-    })
-    .onConflictDoNothing();
+    },
+  ]);
 
-  await syncShowProgress(data.itemId);
+  const { finished } = await syncShowProgress(data.itemId);
   await invalidateUserCache(userId, "shelves");
-  return { watched: true };
+  return { watched: true, links: await onEpisodesChanged(userId, item, ticked, finished) };
 }
 
 export async function setSeasonWatched(
   userId: string,
   data: { itemId: string; season: number; numbers: number[]; watched: boolean },
-): Promise<void> {
-  const { db } = await requireShow(userId, data.itemId);
-  if (data.numbers.length === 0) return;
+): Promise<{ links: LinkOutcome }> {
+  const { db, item } = await requireShow(userId, data.itemId);
+  if (data.numbers.length === 0) return { links: { applied: [], suggestions: [] } };
 
+  let ticked: string[] = [];
   if (data.watched) {
     const existing = await db
       .select({ number: watchedEpisodes.number })
@@ -310,7 +322,7 @@ export async function setSeasonWatched(
       .where(and(eq(watchedEpisodes.itemId, data.itemId), eq(watchedEpisodes.season, data.season)));
     const seen = new Set(existing.map((e) => e.number));
     const missing = data.numbers.filter((n) => !seen.has(n));
-    await insertWatchedInChunks(
+    ticked = await insertWatchedInChunks(
       db,
       missing.map((number) => ({
         id: crypto.randomUUID(),
@@ -332,15 +344,16 @@ export async function setSeasonWatched(
       );
   }
 
-  await syncShowProgress(data.itemId);
+  const { finished } = await syncShowProgress(data.itemId);
   await invalidateUserCache(userId, "shelves");
+  return { links: await onEpisodesChanged(userId, item, ticked, finished) };
 }
 
 /** Mark every TMDB episode watched, or clear all ticks. Also sets show status. */
 export async function setShowWatched(
   userId: string,
   data: { itemId: string; watched: boolean },
-): Promise<void> {
+): Promise<{ links: LinkOutcome }> {
   const { db, item } = await requireShow(userId, data.itemId);
 
   if (!data.watched) {
@@ -351,9 +364,10 @@ export async function setShowWatched(
       .set({ status: "to_try", completedAt: null })
       .where(eq(tvShows.id, data.itemId));
     await invalidateUserCache(userId, "shelves");
-    return;
+    return { links: await onEpisodesChanged(userId, item, [], false) };
   }
 
+  let ticked: string[] = [];
   const tmdbId = item.tmdbId != null ? String(item.tmdbId) : "";
   if (tmdbId) {
     const show = await tmdbFetch<{ seasons?: TmdbSeasonSummary[] }>(`tv/${tmdbId}`);
@@ -383,7 +397,7 @@ export async function setShowWatched(
           });
         }
       });
-      await insertWatchedInChunks(db, toInsert);
+      ticked = await insertWatchedInChunks(db, toInsert);
       await syncShowProgress(data.itemId);
     }
   }
@@ -393,4 +407,6 @@ export async function setShowWatched(
     .set({ status: "done", completedAt: new Date() })
     .where(eq(tvShows.id, data.itemId));
   await invalidateUserCache(userId, "shelves");
+  // A show with no episode list has nothing for a habit to count, but it is still finished.
+  return { links: await onEpisodesChanged(userId, item, ticked, item.status !== "done") };
 }

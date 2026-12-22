@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import fc from "fast-check";
+import { withAutoLogs } from "../../src/lib/compass/auto.ts";
 import { addDays, weekDays, weekStartOf } from "../../src/lib/compass/dates.ts";
 import {
   consistency,
@@ -18,6 +19,7 @@ import {
   streak,
   weekStat,
 } from "../../src/lib/compass/engine.ts";
+import { toLogMap } from "../../src/lib/compass/model.ts";
 
 const BASE = "2026-01-05";
 
@@ -124,6 +126,67 @@ describe("Compass streaks", () => {
         assert.ok(after.current >= before.current, `current ${before.current} → ${after.current}`);
       }),
       { numRuns: 500 },
+    );
+  });
+});
+
+describe("Automatic check-ins", () => {
+  const arbUnits = fc.constantFrom("pages", "percent", "articles", "episodes", "movies");
+  /** Check-ins by hand, plus days a few links (books, folders, series, movies) counted. */
+  const arbLinked = fc
+    .tuple(
+      arbScenario.filter((s) => s.habit.kind === "check"),
+      fc.array(
+        fc.record({
+          linkId: fc.constantFrom("a", "b", "c"),
+          back: fc.nat(120),
+          unit: arbUnits,
+          amount: fc.integer({ min: 1, max: 40 }),
+          counted: fc.boolean(),
+        }),
+        { maxLength: 40 },
+      ),
+    )
+    .map(([s, raw]) => ({
+      ...s,
+      manual: [...s.logs.get("h")].map(([day]) => ({ habitId: "h", day, value: 1 })),
+      contributions: raw
+        .map(({ back, ...c }) => ({
+          ...c,
+          habitId: "h",
+          day: addDays(s.today, -back),
+          label: null,
+        }))
+        .filter((c) => c.day >= s.habit.createdOn),
+    }));
+  const streakOf = (logs, s) => streak(s.habit, toLogMap(logs), s.today, s.weekStart);
+
+  it("never replace a manual one, and never count a day twice", () => {
+    fc.assert(
+      fc.property(arbLinked, (s) => {
+        const merged = withAutoLogs(s.manual, s.contributions, [s.habit]);
+        assert.deepEqual(merged.slice(0, s.manual.length), s.manual);
+        assert.equal(new Set(merged.map((l) => l.day)).size, merged.length);
+        assert.ok(merged.every((l) => l.value === 1));
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it("count toward a streak exactly like a tick by hand, and taking them back restores it", () => {
+    fc.assert(
+      fc.property(arbLinked, (s) => {
+        const merged = withAutoLogs(s.manual, s.contributions, [s.habit]);
+        const days = new Set([
+          ...s.manual.map((l) => l.day),
+          ...s.contributions.filter((c) => c.counted).map((c) => c.day),
+        ]);
+        const byHand = [...days].map((day) => ({ habitId: "h", day, value: 1 }));
+        assert.deepEqual(streakOf(merged, s), streakOf(byHand, s));
+        assert.ok(streakOf(merged, s).current >= streakOf(s.manual, s).current);
+        assert.deepEqual(streakOf(withAutoLogs(s.manual, [], [s.habit]), s), streakOf(s.manual, s));
+      }),
+      { numRuns: 300 },
     );
   });
 });

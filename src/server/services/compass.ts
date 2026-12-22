@@ -418,7 +418,13 @@ async function writeMilestones(
   const known = new Set(existing.map((m) => m.id));
   const keep = new Set(list.flatMap((m) => (m.id && known.has(m.id) ? [m.id] : [])));
   const gone = [...known].filter((x) => !keep.has(x));
-  if (gone.length) await db.delete(compassMilestones).where(inArray(compassMilestones.id, gone));
+  if (gone.length) {
+    // Links point at a milestone without a foreign key, so remove them with it.
+    await db
+      .delete(entityLinks)
+      .where(and(eq(entityLinks.targetType, "milestone"), inArray(entityLinks.targetId, gone)));
+    await db.delete(compassMilestones).where(inArray(compassMilestones.id, gone));
+  }
 
   for (const [sort, m] of list.entries()) {
     const values = { title: m.title, dueOn: m.dueOn ?? null, weight: m.weight, sort };
@@ -793,7 +799,7 @@ export async function closeQuarter(
           weight: m.weight,
           sort: i,
         });
-        // Books linked to the old milestone follow it to the carried one.
+        // Whatever is linked to the old milestone follows it to the carried one.
         await db
           .update(entityLinks)
           .set({ targetId: carriedId })

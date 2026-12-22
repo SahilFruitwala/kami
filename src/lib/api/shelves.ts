@@ -112,13 +112,16 @@ export const shelvesApi = {
       http.get<EpisodeRow[]>(`${show(id)}/seasons/${seg(season)}`),
 
     toggleEpisode: (id: string, season: number, number: number) =>
-      http.post<{ watched: boolean }>(`${show(id)}/episodes/toggle`, { season, number }),
+      http.post<{ watched: boolean; links: LinkOutcome }>(`${show(id)}/episodes/toggle`, {
+        season,
+        number,
+      }),
 
     setSeasonWatched: (id: string, season: number, numbers: number[], watched: boolean) =>
-      http.put<void>(`${show(id)}/seasons/${seg(season)}`, { numbers, watched }),
+      http.put<{ links: LinkOutcome }>(`${show(id)}/seasons/${seg(season)}`, { numbers, watched }),
 
     /** Tick every TMDB episode (or clear all) and set the show's status. */
     setWatched: (id: string, watched: boolean) =>
-      http.put<void>(`${show(id)}/watched`, { watched }),
+      http.put<{ links: LinkOutcome }>(`${show(id)}/watched`, { watched }),
   },
 };

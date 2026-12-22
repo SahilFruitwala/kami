@@ -9,6 +9,11 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Compass: link a **series** or a **movie** to a habit or a milestone, as you could a book, from its
+  page or from the habit. Ticking episodes, or marking a movie watched, counts toward the habit
+  (Ask me, or Automatic with Undo); finishing completes the milestone. A whole season at once is one
+  tick, and unticking takes back what the link added in the last 7 days, never a check-in you made.
+  Without a link nothing changes, and imports never tick anything.
 - Shelves: **Places** and **Restaurants** tabs, with a page for each entry, notes, a link and an
   image. Mark somewhere as been, or skip it. Restaurants also keep cuisine, price and a rating.
   Everything can be typed in by hand; servers with a `GOOGLE_PLACES_API_KEY` can also search
@@ -24,6 +29,10 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
+  They used to stay behind, listed under the habit as "A book".
+- Compass: the Undo for an automatically completed milestone no longer disappears when that was the
+  only thing the page listed.
 - Shelves: "Add anyway" on something already on the shelf keeps the status you picked. It always
   saved as not done, even after pressing Read, Got it or Been.
 - Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
@@ -53,7 +62,9 @@ separately in `extension/manifest.json`.
 
 ### Migration
 
-- None. The trip and research tables stay in the database untouched; see
+- Run `pnpm db:migrate`: `0033_media_links.sql` widens two checks and adds two columns; no existing
+  data changes. The previous version keeps working against the migrated database.
+- The trip and research tables stay in the database untouched; see
   [DATA-MODEL](docs/DATA-MODEL.md) ("Retired").
 
 ## [2.1.0]

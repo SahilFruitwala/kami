@@ -46,12 +46,12 @@ export type CompassHabit = {
   schedules: HabitSchedule[];
 };
 
-/** `auto` marks a day ticked by linked reading rather than by hand. */
+/** `auto` marks a day ticked by a linked book, folder, series or movie rather than by hand. */
 export type CompassLog = { habitId: string; day: IsoDay; value: number; auto?: true };
 
-type ContributionUnit = "pages" | "percent" | "minutes" | "articles";
+type ContributionUnit = "pages" | "percent" | "minutes" | "articles" | "episodes" | "movies";
 
-/** What a linked book or article added to a habit on one day. */
+/** What a link added to a habit on one day. */
 export type CompassContribution = {
   linkId: string;
   habitId: string;
