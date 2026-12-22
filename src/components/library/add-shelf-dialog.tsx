@@ -18,7 +18,7 @@ import { GoogleMapsCredit, PlaceFields } from "@/components/library/place-fields
 import { statusLabels, statusText } from "@/lib/shelf-labels.ts";
 import { googleMapsPlaceUrl, isPlaceTab, type ShelfTab } from "@/lib/shelves.ts";
 import type { ItemStatus } from "@/lib/schema";
-import type { LookupResult, PlaceResult } from "@/lib/api/types";
+import type { LookupResult, PlaceResult, ShelfDuplicate } from "@/lib/api/types";
 import { cn } from "@/lib/utils.ts";
 import { errorMessage } from "@/lib/errors";
 
@@ -64,7 +64,11 @@ export function AddShelfDialog({
   const [link, setLink] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [metadata, setMetadata] = useState<Record<string, string>>({});
-  const [duplicates, setDuplicates] = useState<{ id: string; title: string; status: string }[]>([]);
+  /** Matches already on the shelf, with the status being saved so "Add anyway" keeps it. */
+  const [duplicates, setDuplicates] = useState<{
+    matches: ShelfDuplicate[];
+    status: "to_try" | "done";
+  } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   /** The place search as submitted (each one is billed, so not on every keystroke). */
   const [placeQuery, setPlaceQuery] = useState("");
@@ -108,7 +112,7 @@ export function AddShelfDialog({
     setLink("");
     setImageUrl("");
     setMetadata({});
-    setDuplicates([]);
+    setDuplicates(null);
     setSaveError(null);
     setLinkFetchError(null);
     setPlaceQuery("");
@@ -126,7 +130,7 @@ export function AddShelfDialog({
     setLink(r.link ?? "");
     setImageUrl(r.imageUrl ?? "");
     setMetadata(r.metadata);
-    setDuplicates([]);
+    setDuplicates(null);
   }
 
   function pickPlace(r: PlaceResult) {
@@ -136,7 +140,7 @@ export function AddShelfDialog({
     setLink(googleMapsPlaceUrl(name, r.placeId));
     setImageUrl("");
     setMetadata({ googlePlaceId: r.placeId });
-    setDuplicates([]);
+    setDuplicates(null);
   }
 
   function switchType(t: ShelfTab) {
@@ -148,7 +152,7 @@ export function AddShelfDialog({
     setLink("");
     setImageUrl("");
     setMetadata({});
-    setDuplicates([]);
+    setDuplicates(null);
     setSaveError(null);
     setLinkFetchError(null);
     setPlaceQuery("");
@@ -177,7 +181,7 @@ export function AddShelfDialog({
     // Movies/TV: hard-block duplicates (DB unique on tmdbId / title). Other
     // shelf types still warn once, then allow "Add anyway".
     const blockDuplicates = type === "movie" || type === "tv";
-    if (duplicates.length === 0) {
+    if (!duplicates) {
       try {
         const matches = await findDupes.mutateAsync({
           type,
@@ -185,7 +189,7 @@ export function AddShelfDialog({
           tmdbId: metadata.tmdbId,
         });
         if (matches.length > 0) {
-          setDuplicates(matches.map((m) => ({ ...m, status: String(m.status) })));
+          setDuplicates({ matches, status });
           return;
         }
       } catch (e) {
@@ -501,7 +505,7 @@ export function AddShelfDialog({
                 value={title}
                 onChange={(e) => {
                   setTitle(e.target.value);
-                  setDuplicates([]);
+                  setDuplicates(null);
                 }}
                 required
               />
@@ -556,11 +560,11 @@ export function AddShelfDialog({
               </div>
             ) : null}
 
-            {duplicates.length > 0 ? (
+            {duplicates ? (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 font-sans text-[14px]">
                 <p className="font-medium text-ink">Already on your shelf</p>
                 <ul className="mt-1.5 space-y-0.5 text-ink-soft">
-                  {duplicates.map((m) => (
+                  {duplicates.matches.map((m) => (
                     <li key={m.id}>
                       “{m.title}”, {statusText(labels, m.status as ItemStatus)}
                     </li>
@@ -584,21 +588,21 @@ export function AddShelfDialog({
                   setLink("");
                   setMetadata({});
                   setManual(false);
-                  setDuplicates([]);
+                  setDuplicates(null);
                 }}
               >
                 {formOnly ? null : <ArrowLeft className="size-4" aria-hidden="true" />}
                 {formOnly ? "Cancel" : "Back"}
               </Button>
-              {duplicates.length > 0 && (type === "movie" || type === "tv") ? (
+              {duplicates && (type === "movie" || type === "tv") ? (
                 <Button type="button" onClick={onClose}>
                   Done
                 </Button>
-              ) : duplicates.length > 0 ? (
+              ) : duplicates ? (
                 <Button
                   type="button"
                   disabled={saving || checkingDuplicates}
-                  onClick={() => void save("to_try")}
+                  onClick={() => void save(duplicates.status)}
                 >
                   Add anyway
                 </Button>

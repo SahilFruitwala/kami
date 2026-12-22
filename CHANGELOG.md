@@ -24,6 +24,8 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Shelves: "Add anyway" on something already on the shelf keeps the status you picked. It always
+  saved as not done, even after pressing Read, Got it or Been.
 - Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
   (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
   rendered.
