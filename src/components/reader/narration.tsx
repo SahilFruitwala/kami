@@ -288,10 +288,10 @@ function PlayerBar({
   const speed = store.speed;
   const [starting, setStarting] = useState(false);
 
-  // Make this article's audio ready (without playing) unless something else holds the player.
+  // Make this article's audio ready (without playing) unless the listener has other audio going.
   useEffect(() => {
     const cur = useNarrationPlayer.getState();
-    if (cur.articleId === null) void loadAudio(trackOf(item), view);
+    if (!cur.started) void loadAudio(trackOf(item), view);
     // Re-run for a new article or re-created audio only, not on every item edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [articleId, view.createdAt]);

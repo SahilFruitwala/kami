@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
-import { useCurrentUserState } from "@/lib/auth/use-current-user.ts";
 import {
   audioEvents,
   close,
@@ -22,7 +21,8 @@ import { pendingSyncCount, subscribeSyncQueues } from "@/lib/sync-queue.ts";
  */
 export function NarrationHost() {
   const src = useNarrationPlayer((s) => s.src);
-  const articleId = useNarrationPlayer((s) => s.articleId);
+  // Audio the reader page only made ready (never played) doesn't follow you around.
+  const active = useNarrationPlayer((s) => s.started && s.articleId !== null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
@@ -49,21 +49,9 @@ export function NarrationHost() {
         onEnded={audioEvents.onEnded}
         onError={(e) => void audioEvents.onError(e.currentTarget)}
       />
-      {/* Clerk only exists past the landing page; a player can't be loaded before that. */}
-      {articleId && pathname !== "/" ? <SignedOutStop /> : null}
-      {articleId && !hidesMiniBar(pathname) ? <MiniBar /> : null}
+      {active && !hidesMiniBar(pathname) ? <MiniBar /> : null}
     </>
   );
-}
-
-/** Stops the audio if the session ends. */
-function SignedOutStop() {
-  const { user, isPending } = useCurrentUserState();
-  const signedOut = !isPending && !user;
-  useEffect(() => {
-    if (signedOut) close();
-  }, [signedOut]);
-  return null;
 }
 
 /** True while the app-shell offline/sync pill is showing, so the bar can sit above it. */
@@ -102,16 +90,19 @@ function MiniBar() {
   // The reader page shows the full player for its own article.
   if (!articleId || (pathname === "/read" && readingId === articleId)) return null;
 
+  // Another article's reader has its own dock and player at the bottom, so sit under its header.
+  const place =
+    pathname === "/read"
+      ? "top-[calc(4.25rem+env(safe-area-inset-top))]"
+      : pillVisible
+        ? "bottom-[calc(7rem+env(safe-area-inset-bottom))] lg:bottom-4"
+        : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-4";
   const pct = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
   return (
     <div
       role="region"
       aria-label="Now playing"
-      className={`g-bar-in fixed inset-x-2 z-40 overflow-hidden rounded-2xl bg-surface/95 shadow-[var(--shadow-raised)] backdrop-blur-xl lg:inset-x-auto lg:left-1/2 lg:w-[28rem] lg:-translate-x-1/2 ${
-        pillVisible
-          ? "bottom-[calc(7rem+env(safe-area-inset-bottom))]"
-          : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))]"
-      } lg:bottom-4`}
+      className={`g-bar-in fixed inset-x-2 z-40 overflow-hidden rounded-2xl bg-surface/95 shadow-[var(--shadow-raised)] backdrop-blur-xl lg:inset-x-auto lg:left-1/2 lg:w-[28rem] lg:-translate-x-1/2 ${place}`}
     >
       <div className="flex items-center gap-1 px-2 py-1.5">
         <button

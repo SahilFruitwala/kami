@@ -105,6 +105,8 @@ type PlayerState = {
   time: number;
   duration: number;
   speed: number;
+  /** The listener asked for this audio; until then it is only made ready in the reader. */
+  started: boolean;
   /** Autoplay was refused by the browser after a user-initiated load. */
   autoplayBlocked: boolean;
 };
@@ -121,6 +123,7 @@ const IDLE = {
   playing: false,
   time: 0,
   duration: 0,
+  started: false,
   autoplayBlocked: false,
 } satisfies Partial<PlayerState>;
 
@@ -146,7 +149,9 @@ let saveTimer: ReturnType<typeof setInterval> | null = null;
 function savePosition(): void {
   const { articleId } = get();
   if (!audio || !articleId || switching) return;
-  void narrationApi.savePosition(articleId, audio.currentTime).catch(() => {});
+  // An element that failed has forgotten its place; the store hasn't.
+  const at = audio.error ? get().time : audio.currentTime;
+  void narrationApi.savePosition(articleId, at).catch(() => {});
 }
 
 function stopSaveTimer() {
@@ -231,12 +236,13 @@ export async function load(
     voice: view.voice,
     time: view.positionSeconds,
     duration: view.durationSeconds ?? 0,
+    started: autoplay,
   });
   applyMediaSession();
   try {
     const { url } = await narrationApi.audio(track.articleId);
     if (token !== loadToken) return;
-    set({ src: url });
+    setSource(url);
   } catch {
     if (token !== loadToken) return;
     switching = false;
@@ -248,6 +254,11 @@ export async function load(
 
 export function play(): void {
   if (!audio || !get().src) return;
+  // The audio stopped loading earlier: this tap is the listener trying again.
+  if (audio.error) {
+    if (!renewing) void renew(audio, true);
+    return;
+  }
   void audio.play().catch(() => {});
 }
 
@@ -318,14 +329,14 @@ export const audioEvents = {
     }
   },
   onTimeUpdate(el: HTMLAudioElement) {
-    if (!switching) set({ time: el.currentTime });
+    if (!switching && !el.error) set({ time: el.currentTime });
   },
   onSeeked(el: HTMLAudioElement) {
     // While playing, the interval saves; a seek while paused saves here.
     if (el.paused) savePosition();
   },
   onPlay() {
-    set({ playing: true });
+    set({ playing: true, started: true });
     const { articleId } = get();
     if (articleId) writeLastArticleId(articleId);
     stopSaveTimer();
@@ -345,23 +356,46 @@ export const audioEvents = {
     savePosition();
   },
   /** The presigned URL expired (or the network blipped): get a fresh one and carry on. */
-  async onError(el: HTMLAudioElement) {
-    const { articleId, src } = get();
-    if (!articleId || !src || renewing) return;
-    renewing = true;
-    const token = loadToken;
-    restoreAt = el.currentTime || restoreAt;
-    resumeOnReady = get().playing || !el.paused;
-    switching = true;
-    try {
-      const { url } = await narrationApi.audio(articleId);
-      if (token !== loadToken) return;
-      set({ src: url });
-    } catch {
-      switching = false;
-      renewing = false;
-      set({ playing: false });
-      toast.error("The audio stopped loading. Try again in a moment.");
-    }
+  onError(el: HTMLAudioElement) {
+    const { articleId, src, playing } = get();
+    if (!articleId || !src) return;
+    // The fresh link failed too: asking for another would go round forever.
+    if (renewing) loadFailed();
+    else void renew(el, playing || !el.paused);
   },
 };
+
+/** Point the `<audio>` at `url`. */
+function setSource(url: string): void {
+  // The same link again changes nothing in the DOM, so the element is told to retry.
+  if (url === get().src) audio?.load();
+  else set({ src: url });
+}
+
+/** Give up on the loaded audio, keeping its place; play() tries once more. */
+function loadFailed(): void {
+  switching = false;
+  renewing = false;
+  resumeOnReady = false;
+  stopSaveTimer();
+  set({ playing: false });
+  toast.error("The audio stopped loading. Try again in a moment.");
+}
+
+async function renew(el: HTMLAudioElement, resume: boolean): Promise<void> {
+  const { articleId } = get();
+  if (!articleId) return;
+  const token = loadToken;
+  // A failed element may have reset its clock to 0; the store still has the place.
+  restoreAt = el.currentTime || get().time || restoreAt;
+  resumeOnReady = resume;
+  renewing = true;
+  switching = true;
+  set({ time: restoreAt });
+  try {
+    const { url } = await narrationApi.audio(articleId);
+    if (token === loadToken) setSource(url);
+  } catch {
+    if (token === loadToken) loadFailed();
+  }
+}
