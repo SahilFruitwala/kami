@@ -7,6 +7,7 @@ import {
   Gift,
   House,
   LibraryBig,
+  MapPin,
   ChevronDown,
   Compass,
   Search,
@@ -15,6 +16,7 @@ import {
   // ScanSearch,
   Settings as SettingsIcon,
   Tv,
+  Utensils,
 } from "lucide-react";
 import { KAMI_GLYPH } from "@/components/kami.tsx";
 import { ThemeToggle } from "@/components/theme-toggle.tsx";
@@ -32,6 +34,8 @@ export type SitePane =
   | "series"
   | "books"
   | "wishlist"
+  | "places"
+  | "restaurants"
   | "settings";
 
 type Pane = {
@@ -44,7 +48,9 @@ type Pane = {
     | "/shelves/movies"
     | "/shelves/series"
     | "/shelves/books"
-    | "/shelves/wishlist";
+    | "/shelves/wishlist"
+    | "/shelves/places"
+    | "/shelves/restaurants";
   label: string;
   icon: typeof LibraryBig;
 };
@@ -63,18 +69,20 @@ const SHELF_PANES: Pane[] = [
   { id: "series", to: "/shelves/series", label: "Series", icon: Tv },
   { id: "books", to: "/shelves/books", label: "Books", icon: BookOpen },
   { id: "wishlist", to: "/shelves/wishlist", label: "Wishlist", icon: Gift },
+  { id: "places", to: "/shelves/places", label: "Places", icon: MapPin },
+  { id: "restaurants", to: "/shelves/restaurants", label: "Restaurants", icon: Utensils },
 ];
 
 const PANES: Pane[] = [...SANCTUARY_PANES, ...SHELF_PANES];
 
-const SHELF_IDS = new Set<SitePane>(["movies", "series", "books", "wishlist"]);
+const SHELF_IDS = new Set<SitePane>(SHELF_PANES.map((p) => p.id));
 
 const NAV_LINK =
   "relative z-[1] flex h-9 items-center gap-1.5 rounded-full px-4 font-sans text-[14.5px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40";
 
 /**
  * Top bar: wordmark, a pill nav whose highlight slides to the active page
- * (Shelves opens a menu of the four shelf pages), and a tool cluster on the
+ * (Shelves opens a menu of the shelf pages), and a tool cluster on the
  * right. Phones get a compact top row plus a bottom tab bar.
  */
 export function SiteHeader({
@@ -112,7 +120,7 @@ export function SiteHeader({
 
   useEffect(() => setShelvesOpen(false), [active]);
 
-  // The phone tab bar scrolls; keep the current page's tab in view (Wishlist sits last).
+  // The phone tab bar scrolls; keep the current page's tab in view (the shelves sit last).
   const tabBar = useRef<HTMLUListElement>(null);
   useEffect(() => {
     tabBar.current

@@ -25,7 +25,7 @@ import {
   wishlistItems,
 } from "@/lib/schema";
 
-import { type ShelfCard, type ShelfDetail, type ShelfTab } from "@/lib/shelves.ts";
+import { SHELF_TABS, type ShelfCard, type ShelfDetail, type ShelfTab } from "@/lib/shelves.ts";
 import { shelfStatus, shelfType, tableForType } from "@/lib/shelves-db.server.ts";
 import { notFound } from "@/server/http";
 
@@ -54,38 +54,22 @@ function jsonRow<T extends Record<string, unknown>>(row: T): JsonRow<T> {
 }
 
 export async function getShelfCounts(userId: string): Promise<Record<ShelfTab, number>> {
-  // Four COUNT queries on every shelves render — a 60s per-user entry
+  // A COUNT query per shelf on every shelves render — a 60s per-user entry
   // absorbs remount bursts; writes invalidate it below.
   return cached(userFeatureKey(userId, "shelves", "counts"), CacheTTL.shelfReads, async () => {
     const db = await getDb();
-    const [[m], [t], [b], [w]] = await Promise.all([
-      db
-        .select({ value: count() })
-        .from(movies)
-        .innerJoin(lists, eq(movies.listId, lists.id))
-        .where(eq(lists.ownerId, userId)),
-      db
-        .select({ value: count() })
-        .from(tvShows)
-        .innerJoin(lists, eq(tvShows.listId, lists.id))
-        .where(eq(lists.ownerId, userId)),
-      db
-        .select({ value: count() })
-        .from(books)
-        .innerJoin(lists, eq(books.listId, lists.id))
-        .where(eq(lists.ownerId, userId)),
-      db
-        .select({ value: count() })
-        .from(wishlistItems)
-        .innerJoin(lists, eq(wishlistItems.listId, lists.id))
-        .where(eq(lists.ownerId, userId)),
-    ]);
-    return {
-      movie: Number(m?.value ?? 0),
-      tv: Number(t?.value ?? 0),
-      book: Number(b?.value ?? 0),
-      wishlist: Number(w?.value ?? 0),
-    };
+    const counts = await Promise.all(
+      SHELF_TABS.map(async (tab) => {
+        const table = tableForType(tab);
+        const [row] = await db
+          .select({ value: count() })
+          .from(table)
+          .innerJoin(lists, eq(table.listId, lists.id))
+          .where(eq(lists.ownerId, userId));
+        return [tab, Number(row?.value ?? 0)] as const;
+      }),
+    );
+    return Object.fromEntries(counts) as Record<ShelfTab, number>;
   });
 }
 
@@ -137,7 +121,9 @@ const CARD_EXTRAS: { [K in ShelfKind]: (row: ShelfRow[K]) => CardExtras } = {
     overview: r.description,
     link: r.link,
   }),
-  restaurant: (r) => ({ subtitle: r.cuisine ?? r.address ?? null }),
+  restaurant: (r) => ({
+    subtitle: [r.cuisine, r.price].filter(Boolean).join(" · ") || r.address,
+  }),
   place: (r) => ({ subtitle: r.address ?? null }),
 };
 
@@ -184,7 +170,15 @@ export async function listShelfItems(userId: string, data: ShelfListArgs): Promi
         ? undefined
         : data.type === "book"
           ? or(ilike(books.title, pattern), ilike(books.author, pattern))
-          : ilike(table.title, pattern);
+          : data.type === "restaurant"
+            ? or(
+                ilike(restaurants.title, pattern),
+                ilike(restaurants.cuisine, pattern),
+                ilike(restaurants.address, pattern),
+              )
+            : data.type === "place"
+              ? or(ilike(places.title, pattern), ilike(places.address, pattern))
+              : ilike(table.title, pattern);
       const rows = await db
         .select({ item: table })
         .from(table)
@@ -271,6 +265,24 @@ export async function getShelfItem(
           .innerJoin(genres, eq(bookGenres.genreId, genres.id))
           .where(eq(bookGenres.bookId, data.id));
         return { type: "book", item: jsonRow(rows[0].books), genres: g.map((r) => r.name) };
+      }
+      if (data.type === "place") {
+        const rows = await db
+          .select()
+          .from(places)
+          .innerJoin(lists, eq(places.listId, lists.id))
+          .where(and(owner, eq(places.id, data.id)))
+          .limit(1);
+        return rows[0] ? { type: "place", item: jsonRow(rows[0].places) } : null;
+      }
+      if (data.type === "restaurant") {
+        const rows = await db
+          .select()
+          .from(restaurants)
+          .innerJoin(lists, eq(restaurants.listId, lists.id))
+          .where(and(owner, eq(restaurants.id, data.id)))
+          .limit(1);
+        return rows[0] ? { type: "restaurant", item: jsonRow(rows[0].restaurants) } : null;
       }
       const rows = await db
         .select()

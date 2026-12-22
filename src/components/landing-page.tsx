@@ -18,7 +18,7 @@ import { Hanko, KAMI_GLYPH } from "@/components/kami.tsx";
 // Every claim below maps to a real capability in src/:
 // capture (paste / link-only / bookmarklet + extension → /capture), tidy (auto clean-up, restore original),
 // reader (5 fonts, 3 paper tones), narration (on request, English only, allowance, saved position),
-// highlights (3 inks, vault), shelves (movies/TV/books/wishlist, episode tracker), library (tags, folders, ⌘K search), settings (JSON/OPML/CSV export).
+// highlights (3 inks, vault), shelves (movies/TV/books/wishlist/places/restaurants, episode tracker), library (tags, folders, ⌘K search), settings (JSON/OPML/CSV export).
 const PILLARS = [
   {
     icon: Link2,
@@ -38,7 +38,7 @@ const PILLARS = [
   {
     icon: LibraryBig,
     title: "Track",
-    copy: "Shelves for movies, shows, books, and a wishlist, with episode tracking and where to watch.",
+    copy: "Shelves for movies, shows, books, a wishlist, places, and restaurants, with episode tracking and where to watch.",
   },
 ] as const;
 
@@ -252,7 +252,7 @@ export function LandingPage() {
             And everything you’re watching or reading next.
           </h2>
           <p className="mt-2.5 font-sans text-base text-ink-soft">
-            Movies, shows, books, and a wishlist on their own shelves.
+            Movies, shows, books, a wishlist, places, and restaurants on their own shelves.
           </p>
           <ul
             className="kami-sheet-raised mt-8 px-6 py-2 text-left sm:px-8"

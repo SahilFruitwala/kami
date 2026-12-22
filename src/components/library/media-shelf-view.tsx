@@ -9,9 +9,11 @@ import {
   Layers,
   LayoutGrid,
   LoaderCircle,
+  MapPin,
   Plus,
   SlidersHorizontal,
   Tv,
+  Utensils,
   X,
 } from "lucide-react";
 import { PosterGrid } from "@/components/library/poster-grid.tsx";
@@ -50,13 +52,12 @@ import {
 } from "@/hooks/use-shelf-queries.ts";
 import { STATUS_DOT } from "@/lib/gloss/palette.ts";
 import { statusLabels } from "@/lib/shelf-labels.ts";
-import { type ShelfCard } from "@/lib/shelves.ts";
+import { isPlaceTab, type ShelfCard, type ShelfTab } from "@/lib/shelves.ts";
 import type { ShelvesSearch } from "@/lib/shelves-search.ts";
 import { readLocal, usePersistedPref, writeLocal } from "@/lib/local-pref.ts";
 import type { CountryWatch } from "@/lib/api/types.ts";
 import { useShelfFilters } from "@/hooks/use-shelf-filters.ts";
 
-type MediaTab = "movie" | "tv" | "book" | "wishlist";
 const VIEWS = ["posters", "shelf"] as const;
 const ARRANGES = ["status", "title", "year", "added"] as const;
 type View = (typeof VIEWS)[number];
@@ -79,7 +80,7 @@ const regionNames =
     : null;
 
 /** Per-device "where to watch" filter: a country plus one streaming service. */
-function useWatchFilter(tab: MediaTab) {
+function useWatchFilter(tab: ShelfTab) {
   const [country, setCountryState] = useState(
     () => readLocal("kami-watch-country") ?? guessCountry(),
   );
@@ -103,7 +104,7 @@ function useWatchFilter(tab: MediaTab) {
 const STATUS_ORDER: ShelfCard["status"][] = ["in_progress", "to_try", "done", "abandoned"];
 
 const COPY: Record<
-  MediaTab,
+  ShelfTab,
   { title: string; eyebrow: string; unit: [string, string]; empty: string }
 > = {
   movie: {
@@ -130,28 +131,67 @@ const COPY: Record<
     unit: ["wish", "wishes"],
     empty: "Paste a product link to wrap your first wish.",
   },
+  place: {
+    title: "Places",
+    eyebrow: "Place shelf",
+    unit: ["place", "places"],
+    empty: "Add somewhere you want to go: a name is enough.",
+  },
+  restaurant: {
+    title: "Restaurants",
+    eyebrow: "Restaurant shelf",
+    unit: ["restaurant", "restaurants"],
+    empty: "Add somewhere you want to eat: a name is enough.",
+  },
 };
 
-const KIND: Record<MediaTab, MediaKind> = {
+const KIND: Record<ShelfTab, MediaKind> = {
   movie: "vhs",
   tv: "dvd",
   book: "book",
   wishlist: "gift",
+  // Only books have the spine view, so places need no cover art of their own.
+  place: "book",
+  restaurant: "book",
 };
-const ACTIVE = { movie: "movies", tv: "series", book: "books", wishlist: "wishlist" } as const;
+/** Icons for the page eyebrow and the "All" chip. */
+const ICONS: Record<ShelfTab, [eyebrow: typeof Film, all: typeof Film]> = {
+  movie: [Film, Clapperboard],
+  tv: [Disc3, Tv],
+  book: [BookOpen, BookOpen],
+  wishlist: [Gift, Gift],
+  place: [MapPin, MapPin],
+  restaurant: [Utensils, Utensils],
+};
+const ACTIVE = {
+  movie: "movies",
+  tv: "series",
+  book: "books",
+  wishlist: "wishlist",
+  place: "places",
+  restaurant: "restaurants",
+} as const;
+const DETAIL_PATH = {
+  movie: "/shelves/movies/$id",
+  tv: "/shelves/series/$id",
+  book: "/shelves/books/$id",
+  place: "/shelves/places/$id",
+  restaurant: "/shelves/restaurants/$id",
+} as const;
 
 /**
- * Movies and Series as a video-rental shelf (Gloss): VHS tapes for films,
+ * One shelf page. Movies and Series are a video-rental shelf (Gloss): VHS tapes for films,
  * DVD keepcases for shows. Pull one out, it turns to its sleeve and opens to
  * show the tape or disc; "Open" dissolves into the detail page.
  */
-export function MediaShelfView({ tab, search }: { tab: MediaTab; search: ShelvesSearch }) {
+export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: ShelvesSearch }) {
   const navigate = useNavigate();
   const { query, setQuery, deferredQuery, status, setStatus, limit, loadMore, urlSearch } =
     useShelfFilters(tab, search, MEDIA_PAGE);
   const kind: MediaKind = KIND[tab];
   const copy = COPY[tab];
   const isBook = tab === "book";
+  const [EyebrowIcon, AllIcon] = ICONS[tab];
   const labels = statusLabels(tab);
   const [view, setView] = usePersistedPref<View>(`kami-${tab}-view-v2`, VIEWS, "posters");
   const [arrange, setArrange] = usePersistedPref<Arrange>(
@@ -165,7 +205,7 @@ export function MediaShelfView({ tab, search }: { tab: MediaTab; search: Shelves
   const [picked, setPicked] = useState<{ id: string; from: DOMRect } | null>(null);
   const setStatusMutation = useSetShelfItemStatus();
   const deleteMutation = useDeleteShelfItem();
-  // Only books offer a view choice; movies, series and the wishlist are always poster/card grids.
+  // Only books offer a view choice; the other shelves are always poster/card grids.
   const shownView: View = isBook ? view : "posters";
 
   const detailQuery = useShelfDetail(tab, detailId);
@@ -253,12 +293,7 @@ export function MediaShelfView({ tab, search }: { tab: MediaTab; search: Shelves
       return;
     }
     void navigate({
-      to:
-        tab === "movie"
-          ? "/shelves/movies/$id"
-          : tab === "tv"
-            ? "/shelves/series/$id"
-            : "/shelves/books/$id",
+      to: DETAIL_PATH[tab],
       params: { id: card.id },
       search: listSearch,
     });
@@ -275,19 +310,7 @@ export function MediaShelfView({ tab, search }: { tab: MediaTab; search: Shelves
     <AppShell active={ACTIVE[tab]} onOpenItem={() => undefined}>
       <GlossPage>
         <GlossColumn className="pt-10 pb-6 sm:pt-14">
-          <GlossEyebrow
-            icon={
-              kind === "vhs" ? (
-                <Film className="size-4" aria-hidden="true" />
-              ) : kind === "dvd" ? (
-                <Disc3 className="size-4" aria-hidden="true" />
-              ) : kind === "gift" ? (
-                <Gift className="size-4" aria-hidden="true" />
-              ) : (
-                <BookOpen className="size-4" aria-hidden="true" />
-              )
-            }
-          >
+          <GlossEyebrow icon={<EyebrowIcon className="size-4" aria-hidden="true" />}>
             {copy.eyebrow}
           </GlossEyebrow>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
@@ -309,10 +332,14 @@ export function MediaShelfView({ tab, search }: { tab: MediaTab; search: Shelves
                         value: items.filter((i) => i.status === "done").length,
                         label: labels.done.toLowerCase(),
                       },
-                      {
-                        value: items.filter((i) => i.status === "in_progress").length,
-                        label: labels.inProgress.toLowerCase(),
-                      },
+                      ...(isPlaceTab(tab)
+                        ? []
+                        : [
+                            {
+                              value: items.filter((i) => i.status === "in_progress").length,
+                              label: labels.inProgress.toLowerCase(),
+                            },
+                          ]),
                       {
                         value: items.filter((i) => i.status === "to_try").length,
                         label: labels.toTry.toLowerCase(),
@@ -379,7 +406,7 @@ export function MediaShelfView({ tab, search }: { tab: MediaTab; search: Shelves
                 options={[
                   { id: "status", label: "Status" },
                   { id: "title", label: "Title" },
-                  { id: "year", label: "Year" },
+                  ...(isPlaceTab(tab) ? [] : [{ id: "year" as const, label: "Year" }]),
                   { id: "added", label: "Added" },
                 ]}
               />
@@ -436,15 +463,7 @@ export function MediaShelfView({ tab, search }: { tab: MediaTab; search: Shelves
                 onClick={() => setStatus(s.id)}
                 icon={
                   s.id === "all" ? (
-                    kind === "vhs" ? (
-                      <Clapperboard className="size-3" aria-hidden="true" />
-                    ) : kind === "dvd" ? (
-                      <Tv className="size-3" aria-hidden="true" />
-                    ) : kind === "gift" ? (
-                      <Gift className="size-3" aria-hidden="true" />
-                    ) : (
-                      <BookOpen className="size-3" aria-hidden="true" />
-                    )
+                    <AllIcon className="size-3" aria-hidden="true" />
                   ) : (
                     <span
                       className="size-2 rounded-full"

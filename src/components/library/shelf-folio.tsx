@@ -9,11 +9,13 @@ import { statusText } from "@/lib/shelf-labels.ts";
 import { type ShelfDetail } from "@/lib/shelves.ts";
 
 export function ShelfFolio({ detail, onClose }: { detail: ShelfDetail; onClose: () => void }) {
-  const genres = detail.type === "wishlist" ? [] : detail.genres;
+  const genres = "genres" in detail ? detail.genres : [];
   const overview =
     detail.type === "movie" || detail.type === "tv" || detail.type === "book"
       ? detail.item.overview
-      : detail.item.description;
+      : detail.type === "wishlist"
+        ? detail.item.description
+        : null;
   const { busy, labels, setDone, remove } = useShelfItemActions(detail, onClose);
   const isDone = detail.item.status === "done";
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);

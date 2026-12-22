@@ -17,6 +17,8 @@ const RATE_LIMITS = {
   extract: { limit: 120, windowSeconds: 600 },
   /** Metadata lookups: TMDB search/providers/seasons, Open Library, link preview. */
   lookup: { limit: 240, windowSeconds: 60 },
+  /** Google Places searches: billed per request, so far tighter than `lookup`. */
+  places: { limit: 60, windowSeconds: 3600 },
   /** Authenticated image proxy (a shelf grid loads many covers at once). */
   image: { limit: 600, windowSeconds: 60 },
   /** Images the proxy newly copies into R2 on view (saves warm theirs without it). */
@@ -34,7 +36,7 @@ const RATE_LIMITS = {
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
 
 /**
- * Buckets that spend paid third-party credits (model tokens, Deepgram) or
+ * Buckets that spend paid third-party credits (model tokens, Deepgram, Google Places) or
  * our storage. If the limiter itself is down these fail *closed*: a database
  * blip must not become an unmetered window on someone else's bill. Everything
  * else fails open so normal reading/saving keeps working (a refused
@@ -43,6 +45,7 @@ export type RateLimitBucket = keyof typeof RATE_LIMITS;
 const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set([
   "ai",
   "narration",
+  "places",
   "imageStore",
   "kindle",
 ]);

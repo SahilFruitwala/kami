@@ -101,6 +101,23 @@ export type LookupResult = {
   metadata: Record<string, string>;
 };
 
+/** Lookup providers that need a server key; the UI hides the ones that are off. */
+export type LookupStatus = { places: boolean };
+
+/**
+ * One Google Places hit. Shown while adding and never stored: Google lets apps
+ * keep only the place ID (see `searchPlaces`).
+ */
+export type PlaceResult = {
+  placeId: string;
+  name: string;
+  address: string | null;
+  /** "Ramen restaurant", "Museum". */
+  kind: string | null;
+  /** Third-party data providers Google requires to be credited. */
+  attributions: { provider: string; uri: string | null }[];
+};
+
 export type WatchProvider = {
   name: string;
   logo?: string;

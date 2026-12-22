@@ -51,8 +51,37 @@ export const bookEditBody = z.object({
   imageUrl: z.string().trim().max(2000).nullable().optional(),
 });
 
-/** `PATCH /api/shelves/:type/:id`: a status change, or (books only) an edit. */
-export const shelfPatchBody = z.union([statusBody, bookEditBody]);
+const placeText = (max: number) => z.string().trim().max(max).nullable().optional();
+
+/**
+ * Where a place or restaurant is and what it's like. Restaurants use all
+ * four; places only the address. Left out means "not given" on add and "keep"
+ * on edit; null or blank clears.
+ */
+export const placeDetails = z.object({
+  address: placeText(500),
+  cuisine: placeText(100),
+  /** Free text: "$$", "about 40 a head". */
+  price: placeText(60),
+  /** Out of 5, as text (the column's type). */
+  rating: z
+    .string()
+    .trim()
+    .regex(/^(?:|[0-4](?:\.\d{1,2})?|5(?:\.0{1,2})?)$/, "Rating must be a number from 0 to 5.")
+    .nullable()
+    .optional(),
+});
+
+/** `PATCH /api/shelves/{place,restaurant}/:id` with these fields: edit the record. */
+export const placeEditBody = placeDetails.extend({
+  title: z.string().trim().min(1).max(300),
+  notes: z.string().trim().max(2000).nullable(),
+  link: z.string().trim().max(2000).nullable(),
+  imageUrl: z.string().trim().max(2000).nullable(),
+});
+
+/** `PATCH /api/shelves/:type/:id`: a status change, or an edit (books, places, restaurants). */
+export const shelfPatchBody = z.union([statusBody, bookEditBody, placeEditBody]);
 
 export const bookProgressBody = z
   .union([

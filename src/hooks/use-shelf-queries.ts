@@ -5,10 +5,11 @@ import {
   type BookEdit,
   type BookProgress,
   type NewShelfItem,
+  type PlaceEdit,
   type ShelfType,
 } from "@/lib/api/shelves";
 import type { ItemStatus } from "@/lib/schema";
-import type { ShelfTab } from "@/lib/shelves";
+import type { PlaceTab, ShelfTab } from "@/lib/shelves";
 import { announceLinks } from "@/hooks/use-reading-links.ts";
 import { invalidateShelves, queryKeys } from "@/lib/query-client";
 import { toastError } from "@/lib/errors";
@@ -74,6 +75,38 @@ export function useBookSearch(query: string, enabled: boolean) {
     enabled: enabled && q.length >= 2,
     staleTime: LOOKUP_STALE_TIME,
     gcTime: LOOKUP_GC_TIME,
+  });
+}
+
+/**
+ * Whether the server can search Google Places. While unknown, `checking`;
+ * on any failure the answer is no, and places are typed in by hand.
+ */
+export function usePlaceSearchAvailable(enabled: boolean) {
+  const query = useQuery({
+    queryKey: queryKeys.lookup.status(),
+    queryFn: () => lookupApi.status(),
+    enabled,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+  return { available: query.data?.places ?? false, checking: query.isLoading };
+}
+
+/**
+ * Google Places search for a submitted query. Each request is billed, so no
+ * retry; results are dropped once off screen because Google's terms don't
+ * allow keeping them.
+ */
+export function usePlaceSearch(query: string, enabled: boolean) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: queryKeys.lookup.places(q),
+    queryFn: () => lookupApi.places(q),
+    enabled: enabled && q.length >= 2,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
   });
 }
 
@@ -241,6 +274,16 @@ export function useUpdateBook() {
   return useMutation({
     mutationFn: (data: { id: string; fields: BookEdit }) =>
       shelvesApi.books.update(data.id, data.fields),
+    onSuccess: () => invalidateShelves(client),
+  });
+}
+
+/** Edit a place's or restaurant's record. */
+export function useUpdatePlace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { type: PlaceTab; id: string; fields: PlaceEdit }) =>
+      shelvesApi.places.update(data.type, data.id, data.fields),
     onSuccess: () => invalidateShelves(client),
   });
 }

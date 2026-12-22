@@ -4,8 +4,8 @@ import {
   useSetShelfItemStatus,
   useSetShowWatched,
 } from "@/hooks/use-shelf-queries.ts";
-import { statusLabels } from "@/lib/shelf-labels.ts";
-import type { ShelfDetail } from "@/lib/shelves.ts";
+import { statusLabels, statusToast } from "@/lib/shelf-labels.ts";
+import { isPlaceTab, type ShelfDetail } from "@/lib/shelves.ts";
 import { toastError } from "@/lib/errors";
 import { confirmAction } from "@/lib/confirm.ts";
 
@@ -37,11 +37,7 @@ export function useShelfItemActions(detail: ShelfDetail, onRemoved: () => void) 
           status: done ? "done" : "to_try",
         });
       }
-      toast.success(
-        done
-          ? `Marked “${title}” ${labels.done.toLowerCase()}`
-          : `Moved “${title}” back to ${labels.toTry.toLowerCase()}`,
-      );
+      toast.success(statusToast(detail.type, title, done ? "done" : "to_try"));
     } catch (e) {
       toastError(e, "Couldn't update status.");
     }
@@ -58,20 +54,23 @@ export function useShelfItemActions(detail: ShelfDetail, onRemoved: () => void) 
     }
   }
 
-  /** Drop a series or abandon a book; resume puts it back where progress says. */
+  /** Drop a series, pause a book or skip a place; resume puts it back where progress says. */
   async function setAbandoned(abandoned: boolean) {
-    if (detail.type !== "tv" && detail.type !== "book") return;
+    const isPlace = isPlaceTab(detail.type);
+    if (detail.type !== "tv" && detail.type !== "book" && !isPlace) return;
     const status = abandoned
       ? "abandoned"
-      : detail.type === "tv" && detail.item.episodesWatched === 0
+      : isPlace || (detail.type === "tv" && detail.item.episodesWatched === 0)
         ? "to_try"
         : "in_progress";
     try {
       await setStatus.mutateAsync({ type: detail.type, id, status });
       toast.success(
         abandoned
-          ? `Marked “${title}” ${labels.abandoned.toLowerCase()}`
-          : `Picked “${title}” back up`,
+          ? statusToast(detail.type, title, "abandoned")
+          : isPlace
+            ? statusToast(detail.type, title, "to_try")
+            : `Picked “${title}” back up`,
       );
     } catch (e) {
       toastError(e, "Couldn't update status.");
