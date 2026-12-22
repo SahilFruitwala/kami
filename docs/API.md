@@ -187,4 +187,19 @@ Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to b
 | `POST`   | `/api/reading-links/:id/contribution` | `src/routes/api/reading-links/$id/contribution.ts` |
 | `POST`   | `/api/reading-links/:id/complete`     | `src/routes/api/reading-links/$id/complete.ts`     |
 
-Opt-in links from reading to Compass: a book to a done / not-done habit (as its progress moves) or to a milestone (when finished), and a saved-post folder to a habit (when an article in it is archived) (`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and, for books, status). `complete` marks a linked milestone done or takes that back. Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link. `PUT /api/shelves/book/:id/progress` also returns `links: { applied, suggestions }` for the user's links on that book, and `PATCH /api/shelves/book/:id` does when marking it read (milestones only); a book with no links returns both empty. `contribution` adds reading to a day (negative takes it back) for "Yes" and "Undo", today and the 6 days before only. Clearing a day with `PUT /api/compass/logs` (`value: 0`) also clears what linked reading added to it.
+Opt-in links into Compass. A link has a source, a target (a done / not-done habit, or a milestone) and a `mode`: `ask`, `auto` or `off`.
+
+| Source   | Feeds a habit when           | Completes a milestone when |
+| -------- | ---------------------------- | -------------------------- |
+| `book`   | its progress moves           | it is finished             |
+| `tv`     | episodes are ticked          | it is finished             |
+| `movie`  | it is watched                | it is watched              |
+| `folder` | an article in it is archived | never                      |
+
+`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and shelf status (folders have none). Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link.
+
+`PUT /api/shelves/book/:id/progress`, `PATCH /api/shelves/:type/:id` (books, series and movies, when that finishes or unfinishes them) and the three series writes (`episodes/toggle`, `PUT …/seasons/:season`, `PUT …/watched`) return `links: { applied, suggestions, changed? }`: what `auto` links did, what `ask` links offer, and whether a habit's days changed without either. With no links both lists are empty. Marking a book read completes milestones only.
+
+`complete` marks a linked milestone done or takes that back. `contribution` answers "Yes" and "Undo" for a habit, today and the 6 days before only: a book link takes `{ day, delta, unit }` (negative takes it back), a series or movie link `{ day, items, counted }` with the event's own `items` (`"2:5"` is season 2 episode 5; `"movie"` is the movie). Clearing a day with `PUT /api/compass/logs` (`value: 0`) also clears what links added to it.
+
+Ticking a season or a whole series at once is one tick for today, and only for episodes that weren't ticked before. Unticking, in any mode, takes back exactly what the link added within those 7 days; check-ins made by hand, older days and completed milestones stay.

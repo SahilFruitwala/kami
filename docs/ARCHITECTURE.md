@@ -236,6 +236,22 @@ A future phone app uses the same endpoints as the web app:
 
 ---
 
+## Links into Compass
+
+Reading and watching reach Compass only through links the reader made (`entity_links`). The write
+that moved the source calls a hook in `src/server/services/reading-links.ts` after it has saved
+(`onBookProgress`, `onEpisodesChanged`, `onMovieWatched`, `onFinished`, `onArticleArchived`); the
+hook applies `auto` links, returns what `ask` links offer, and never throws into the save.
+
+- Automatic days live in `compass_log_contributions`, apart from check-ins by hand, and are merged
+  in `withAutoLogs`. A check-in by hand always wins, so nothing automatic can overwrite or remove one.
+- Books and folders keep an amount per day. Series and movies keep the items behind it, and
+  `syncItems` reconciles the last 7 days with what is ticked on the shelf now, under a lock on the
+  link: repeating a call, racing two, or unticking something that was never counted changes nothing.
+- Imports (Goodreads, StoryGraph, Letterboxd) call no hooks.
+
+---
+
 ## AI features
 
 Optional AI helpers across the library (summaries, tidy, auto-tag, organize,
