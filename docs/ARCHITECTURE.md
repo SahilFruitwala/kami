@@ -268,6 +268,9 @@ An operator turns it on per person with `pnpm sharing:grant <email> on`; people 
 need it. Turning it off hides their shelves from everyone else and stops the codes; nothing is
 deleted.
 
+Not built: handing a shelf to another owner, reactions (`item_reactions` is unused) and public pages
+without sign-in (`lists.view_code` is unused, #131).
+
 ## Links into Compass
 
 Reading and watching reach Compass only through links the reader made (`entity_links`). The write

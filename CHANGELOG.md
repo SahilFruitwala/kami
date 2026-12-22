@@ -9,6 +9,13 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Shelves: **shared shelves**, for accounts the operator turns on (`pnpm sharing:grant`). Make a named
+  shelf of one type, send a link or a code, and everyone who joins adds to it, changes it and shares
+  its notes and progress. Switch between it and your own shelf at the top of the page. An activity
+  list shows who did what. The owner can rename the shelf, remove people, replace or turn off the
+  invite, and delete it; anyone else can leave. Your own shelves are never shared, people see your
+  name but never your email address, and shared items can't be linked to Compass, so nobody moves
+  anyone else's habits.
 - KAMI installs as an app. Sharing a link to it (Android) opens a confirm screen, and nothing is
   saved until you tap Save. With no connection you can look through the titles in your library and
   queue shared links, which are saved when you are back online. This works for up to 24 hours after
@@ -39,6 +46,10 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Creating an account keeps the page you were headed for, as signing in already did.
+- Signing in as someone else in the same browser no longer shows the last person's shelves or
+  Compass for a moment.
+- Ticking an episode in two places at once no longer unticks it.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".
