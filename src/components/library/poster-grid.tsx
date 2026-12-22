@@ -10,8 +10,8 @@ import {
 import { confirmAction } from "@/lib/confirm.ts";
 import { toastError } from "@/lib/errors";
 import { previewImageSrc } from "@/lib/image-url.ts";
-import { statusLabels } from "@/lib/shelf-labels.ts";
-import type { ShelfCard, ShelfTab } from "@/lib/shelves.ts";
+import { statusLabels, statusToast } from "@/lib/shelf-labels.ts";
+import { isPlaceTab, type ShelfCard, type ShelfTab } from "@/lib/shelves.ts";
 
 /** Front-loaded cascade, capped so a long shelf never waits on its tail. */
 const delay = (i: number) => `${Math.round(Math.sqrt(Math.min(i, 16)) * 60)}ms`;
@@ -29,7 +29,7 @@ function meta(card: ShelfCard, tab: ShelfTab): string {
 }
 
 /**
- * Posters for Movies, Series, Books and Wishlist, with the everyday actions
+ * Posters for every shelf, with the everyday actions
  * (done / undo / delete) right on the card so nothing needs opening.
  * `filtered` is true when the list shows one status, so a card whose status
  * changes is about to leave: it fades out first instead of vanishing.
@@ -76,11 +76,7 @@ export function PosterGrid({
       if (tab === "tv") await setShowWatched.mutateAsync({ itemId: card.id, watched: done });
       else
         await setStatus.mutateAsync({ type: tab, id: card.id, status: done ? "done" : "to_try" });
-      toast.success(
-        done
-          ? `Marked “${card.title}” ${labels.done.toLowerCase()}`
-          : `Moved “${card.title}” back to ${labels.toTry.toLowerCase()}`,
-      );
+      toast.success(statusToast(tab, card.title, done ? "done" : "to_try"));
     } catch (e) {
       leave(card.id, false);
       toastError(e, "Couldn't update status.");
@@ -108,8 +104,14 @@ export function PosterGrid({
     }
   }
 
-  const doneVerb = tab === "book" ? "Read" : tab === "wishlist" ? "Got it" : "Watched";
-  const undoVerb = tab === "book" ? "Unread" : tab === "wishlist" ? "Want again" : "Unwatch";
+  const doneVerb = labels.done;
+  const undoVerb = isPlaceTab(tab)
+    ? "Go again"
+    : tab === "book"
+      ? "Unread"
+      : tab === "wishlist"
+        ? "Want again"
+        : "Unwatch";
 
   return (
     <ul className="rd-poster-grid" role="list">

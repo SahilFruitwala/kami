@@ -15,6 +15,7 @@ import { AppShell } from "@/components/app-shell.tsx";
 import { Hanko, KamiEyebrow, WashiTag } from "@/components/kami.tsx";
 import { BookEditDialog } from "@/components/library/book-edit-dialog.tsx";
 import { BookHabitLinks } from "@/components/library/book-habit-links.tsx";
+import { PlaceEditDialog } from "@/components/library/place-edit-dialog.tsx";
 import { BookProgress } from "@/components/library/book-progress.tsx";
 import { EpisodeTracker } from "@/components/library/episode-tracker.tsx";
 import { WatchWhere } from "@/components/library/watch-where.tsx";
@@ -24,6 +25,7 @@ import { useShelfItemActions } from "@/hooks/use-shelf-item-actions.ts";
 import { statusText } from "@/lib/shelf-labels.ts";
 import { useBookOverviewLookup, useShelfDetail } from "@/hooks/use-shelf-queries.ts";
 import { cn } from "@/lib/utils.ts";
+import { previewImageSrc } from "@/lib/image-url.ts";
 import { shelfPath, type ShelfDetail, type ShelfTab } from "@/lib/shelves.ts";
 import type { ShelvesSearch } from "@/lib/shelves-search.ts";
 
@@ -31,11 +33,17 @@ type DetailTab = Exclude<ShelfTab, "wishlist">;
 
 const TAB_META: Record<
   DetailTab,
-  { pane: "movies" | "series" | "books"; label: string; eyebrow: string }
+  {
+    pane: "movies" | "series" | "books" | "places" | "restaurants";
+    label: string;
+    eyebrow: string;
+  }
 > = {
   movie: { pane: "movies", label: "Movies", eyebrow: "Movie Shelf" },
   tv: { pane: "series", label: "Series", eyebrow: "Series Shelf" },
   book: { pane: "books", label: "Books", eyebrow: "Book Shelf" },
+  place: { pane: "places", label: "Places", eyebrow: "Place Shelf" },
+  restaurant: { pane: "restaurants", label: "Restaurants", eyebrow: "Restaurant Shelf" },
 };
 
 function formatDate(v: Date | string | number | null | undefined): string | null {
@@ -55,7 +63,7 @@ function httpUrl(value: string | null | undefined): string | null {
   }
 }
 
-/** Full page for one movie, series, or book — deep-linkable from anywhere. */
+/** Full page for one movie, series, book, place or restaurant — deep-linkable from anywhere. */
 export function ShelfDetailPage({
   tab,
   id,
@@ -128,21 +136,19 @@ function DetailBody({
   const [editing, setEditing] = useState(false);
   // Books saved before synopses were stored get one from Open Library on first view.
   const isBook = detail.type === "book";
-  const synopsisLookup = useBookOverviewLookup(item.id, isBook && !item.overview);
-  const lookingForSynopsis = isBook && !item.overview && synopsisLookup.isFetching;
+  const place = detail.type === "place" || detail.type === "restaurant" ? detail.item : null;
+  const isPlace = place != null;
+  const overview = "overview" in detail.item ? detail.item.overview : null;
+  const synopsisLookup = useBookOverviewLookup(item.id, isBook && !overview);
+  const lookingForSynopsis = isBook && !overview && synopsisLookup.isFetching;
   const isDone = item.status === "done";
   const isActive = item.status === "in_progress";
   const isDropped = item.status === "abandoned";
   const added = formatDate(item.createdAt);
   const finished = formatDate(item.completedAt);
   const link = httpUrl(item.link);
-  const year = detail.type === "book" ? detail.item.publishYear : detail.item.releaseYear;
-  const byline =
-    detail.type === "book"
-      ? [detail.item.author, year].filter(Boolean).join(", ")
-      : year
-        ? String(year)
-        : "";
+  const byline = bylineOf(detail);
+  const genres = "genres" in detail ? detail.genres : [];
 
   return (
     <article className="mt-4 grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-12">
@@ -152,8 +158,9 @@ function DetailBody({
         <div className="poster-frame relative overflow-hidden rounded-[4px] shadow-[var(--g-shadow-lifted)]">
           {item.imageUrl ? (
             <img
-              src={item.imageUrl}
-              alt={`Cover of ${item.title}`}
+              // Any site's address can be typed in for a place, so it goes through our proxy.
+              src={isPlace ? previewImageSrc(item.imageUrl) : item.imageUrl}
+              alt={isPlace ? item.title : `Cover of ${item.title}`}
               width={512}
               height={768}
               fetchPriority="high"
@@ -186,9 +193,9 @@ function DetailBody({
           </KamiEyebrow>
           <h1 className="g-h1-topic text-balance text-ink">{item.title}</h1>
           {byline ? <p className="font-display text-lg text-ink-soft italic">{byline}</p> : null}
-          {detail.genres.length > 0 ? (
+          {genres.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
-              {detail.genres.map((g) => (
+              {genres.map((g) => (
                 <WashiTag key={g} tone="bamboo">
                   {g}
                 </WashiTag>
@@ -210,7 +217,7 @@ function DetailBody({
               ) : (
                 <RotateCcw className="size-4" aria-hidden="true" />
               )}
-              {detail.type === "book" ? "Resume reading" : "Resume watching"}
+              {isPlace ? labels.toTry : isBook ? "Resume reading" : "Resume watching"}
             </Button>
           ) : (
             <>
@@ -272,10 +279,10 @@ function DetailBody({
               className="text-ink-muted hover:text-ink"
             >
               <CircleSlash className="size-4" aria-hidden="true" />
-              {detail.type === "book" ? "Pause book" : "Drop series"}
+              {isPlace ? "Skip it" : isBook ? "Pause book" : "Drop series"}
             </Button>
           ) : null}
-          {detail.type === "book" ? (
+          {isBook || isPlace ? (
             <>
               <Button
                 type="button"
@@ -286,7 +293,11 @@ function DetailBody({
                 <Pencil className="size-4" aria-hidden="true" />
                 Edit
               </Button>
-              <BookEditDialog book={detail.item} open={editing} onOpenChange={setEditing} />
+              {detail.type === "book" ? (
+                <BookEditDialog book={detail.item} open={editing} onOpenChange={setEditing} />
+              ) : detail.type === "place" || detail.type === "restaurant" ? (
+                <PlaceEditDialog detail={detail} open={editing} onOpenChange={setEditing} />
+              ) : null}
             </>
           ) : null}
           <Button
@@ -301,10 +312,19 @@ function DetailBody({
           </Button>
         </div>
 
-        {item.overview ? (
+        {place?.address ? (
+          <section>
+            <h2 className="kami-label text-ink-muted">Address</h2>
+            <p className="mt-1.5 max-w-prose font-display text-[17px] text-ink-soft [overflow-wrap:anywhere]">
+              {place.address}
+            </p>
+          </section>
+        ) : null}
+
+        {overview ? (
           <section aria-label="Overview">
             <p className="max-w-prose font-display text-[17px] leading-relaxed text-ink-soft text-pretty">
-              {item.overview}
+              {overview}
             </p>
           </section>
         ) : lookingForSynopsis ? (
@@ -314,7 +334,7 @@ function DetailBody({
           </section>
         ) : null}
 
-        {detail.type !== "book" && detail.item.tmdbId != null ? (
+        {(detail.type === "movie" || detail.type === "tv") && detail.item.tmdbId != null ? (
           <section aria-labelledby="where-heading">
             <h2 id="where-heading" className="kami-label text-ink-muted">
               Where to watch
@@ -377,6 +397,16 @@ function DetailBody({
       </div>
     </article>
   );
+}
+
+/** The italic line under the title: author and year, or cuisine, price and rating. */
+function bylineOf(detail: Exclude<ShelfDetail, { type: "wishlist" }>): string {
+  if (detail.type === "book")
+    return [detail.item.author, detail.item.publishYear].filter(Boolean).join(", ");
+  if (detail.type === "movie" || detail.type === "tv") return String(detail.item.releaseYear ?? "");
+  const { price, rating } = detail.item;
+  const cuisine = detail.type === "restaurant" ? detail.item.cuisine : null;
+  return [cuisine, price, rating ? `${rating} out of 5` : null].filter(Boolean).join(" · ");
 }
 
 function DetailSkeleton() {

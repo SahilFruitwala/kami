@@ -1,5 +1,5 @@
 import type { ItemStatus } from "@/lib/schema.ts";
-import type { ShelfTab } from "@/lib/shelves.ts";
+import { isPlaceTab, type ShelfTab } from "@/lib/shelves.ts";
 
 /** Display word for an item's current status. */
 export function statusText(labels: ReturnType<typeof statusLabels>, status: ItemStatus): string {
@@ -7,6 +7,18 @@ export function statusText(labels: ReturnType<typeof statusLabels>, status: Item
   if (status === "in_progress") return labels.inProgress;
   if (status === "abandoned") return labels.abandoned;
   return labels.toTry;
+}
+
+/** Toast after a status change ("Marked “Dune” read", "You've been to “Dishoom”"). */
+export function statusToast(
+  type: ShelfTab,
+  title: string,
+  status: Exclude<ItemStatus, "in_progress">,
+): string {
+  const labels = statusLabels(type);
+  if (status === "to_try") return `Moved “${title}” back to ${labels.toTry.toLowerCase()}`;
+  if (status === "done" && isPlaceTab(type)) return `You've been to “${title}”`;
+  return `Marked “${title}” ${statusText(labels, status).toLowerCase()}`;
 }
 
 /** Status wording per shelf type ("Watched" vs "Read" vs "Got it"). */
@@ -28,6 +40,15 @@ export function statusLabels(type: ShelfTab) {
       toTry: "Wanted",
       markDone: "Mark got it",
       markTry: "Mark wanted",
+    };
+  if (isPlaceTab(type))
+    return {
+      inProgress: "In progress",
+      abandoned: "Skipped",
+      done: "Been",
+      toTry: "Want to go",
+      markDone: "Mark as been",
+      markTry: "Want to go again",
     };
   return {
     inProgress: "Watching",

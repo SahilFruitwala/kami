@@ -6,6 +6,7 @@ import {
   setShelfItemStatus,
   shelfPatchBody,
   updateBook,
+  updatePlace,
 } from "@/server/services/shelves-write";
 
 export const Route = createFileRoute("/api/shelves/$type/$id")({
@@ -19,7 +20,9 @@ export const Route = createFileRoute("/api/shelves/$type/$id")({
         ({ userId, params, body }) =>
           "status" in body
             ? setShelfItemStatus(userId, { ...params, status: body.status })
-            : updateBook(userId, params, body),
+            : "author" in body
+              ? updateBook(userId, params, body)
+              : updatePlace(userId, params, body),
       ),
       DELETE: apiHandler({ params: shelfItemParams }, ({ userId, params }) =>
         deleteShelfItem(userId, params),

@@ -28,6 +28,8 @@ import {
   syncGenres,
   tableForType,
 } from "@/lib/shelves-db.server.ts";
+import { hasInProgress } from "@/lib/shelf-status.ts";
+import { isPlaceTab } from "@/lib/shelves.ts";
 import { badRequest, conflict, notFound } from "@/server/http";
 import { resolveMovieImport, type ShelvedMovies } from "@/lib/import/plan.ts";
 import { onBookFinished, onBookProgress } from "@/server/services/reading-links";
@@ -37,6 +39,8 @@ import {
   bookProgressBody,
   importBooksBody,
   importMoviesBody,
+  placeDetails,
+  placeEditBody,
   shelfPatchBody,
   statusBody,
 } from "@/lib/api/schemas/shelves";
@@ -62,7 +66,7 @@ export const bookIdParams = z.object({ id: z.string().min(1).max(200) });
 type ShelfType = z.output<typeof shelfType>;
 
 /**
- * Add a movie / TV show / book / wishlist item to the user's default shelf for
+ * Add a movie / TV show / book / wishlist item / place / restaurant to the user's default shelf for
  * its type. Accepts the `metadata` produced by the lookup providers
  * (`year`, `overview`, `genre`, `author`, `tmdbId`, `description`, `source`,
  * …) and fans it out into the typed columns + genre junctions, mirroring
@@ -83,13 +87,21 @@ export async function addShelfItem(
   const listId = await getOrCreateDefaultList(userId, data.type);
   const id = crypto.randomUUID();
   const completedAt = status === "done" ? new Date() : null;
-  const link = safeHttpUrl(data.link) ?? null;
-  const imageUrl = safeHttpUrl(data.imageUrl) ?? null;
+  const isPlace = isPlaceTab(data.type);
+  // Places are typed in by hand, so a mistyped address is reported rather than dropped.
+  const link = isPlace ? typedUrl(data.link, "Link") : (safeHttpUrl(data.link) ?? null);
+  const imageUrl = isPlace
+    ? typedUrl(data.imageUrl, "Image")
+    : (safeHttpUrl(data.imageUrl) ?? null);
   const notes = data.notes?.trim() ? data.notes.trim() : null;
   const normalizedTitle = normalizeTitle(title);
   const tmdbId = optionalInteger(metadata.tmdbId);
+  const place = placeDetails.parse(isPlace ? metadata : {});
   const extraMetadata = Object.fromEntries(
-    Object.entries(metadata).filter(([, v]) => v.trim() !== ""),
+    Object.entries(metadata).filter(
+      // A place's own columns are editable; a second copy here would go stale.
+      ([k, v]) => v.trim() !== "" && !(isPlace && k in placeDetails.shape),
+    ),
   );
 
   if (data.type === "movie" || data.type === "tv") {
@@ -172,9 +184,10 @@ export async function addShelfItem(
           extraMetadata,
           addedBy: userId,
           completedAt,
-          address: metadata.address ?? null,
-          rating: metadata.rating ?? null,
-          price: metadata.price ?? null,
+          address: place.address || null,
+          cuisine: place.cuisine || null,
+          rating: place.rating || null,
+          price: place.price || null,
           kind: metadata.kind ?? null,
         });
       } else if (data.type === "place") {
@@ -190,9 +203,9 @@ export async function addShelfItem(
           extraMetadata,
           addedBy: userId,
           completedAt,
-          address: metadata.address ?? null,
-          rating: metadata.rating ?? null,
-          price: metadata.price ?? null,
+          address: place.address || null,
+          rating: place.rating || null,
+          price: place.price || null,
           kind: metadata.kind ?? null,
         });
       } else {
@@ -255,16 +268,11 @@ export async function findShelfDuplicates(
     });
     return found ? [found] : [];
   }
-  if (data.type === "book")
-    return db
-      .select({ id: books.id, title: books.title, status: books.status })
-      .from(books)
-      .where(and(eq(books.listId, listId), eq(books.normalizedTitle, normalized)))
-      .limit(5);
+  const table = tableForType(data.type);
   return db
-    .select({ id: wishlistItems.id, title: wishlistItems.title, status: wishlistItems.status })
-    .from(wishlistItems)
-    .where(and(eq(wishlistItems.listId, listId), eq(wishlistItems.normalizedTitle, normalized)))
+    .select({ id: table.id, title: table.title, status: table.status })
+    .from(table)
+    .where(and(eq(table.listId, listId), eq(table.normalizedTitle, normalized)))
     .limit(5);
 }
 
@@ -273,6 +281,9 @@ export async function setShelfItemStatus(
   userId: string,
   data: { type: ShelfType; id: string; status: z.output<typeof shelfStatus> },
 ) {
+  // The other tables' CHECK constraint has no in-between status.
+  if (data.status === "in_progress" && !hasInProgress(data.type))
+    throw badRequest("Only books and series can be in progress");
   const item = await findOwnedItem(userId, data.type, data.id);
   if (!item) throw notFound("Item not found");
 
@@ -365,6 +376,50 @@ export async function updateBook(
 
   await invalidateUserCache(userId, "shelves");
   return { id: data.id, type: data.type };
+}
+
+/** Edit a place or restaurant: name, notes, link, image, address and (restaurants) cuisine, price, rating. */
+export async function updatePlace(
+  userId: string,
+  data: { type: ShelfType; id: string },
+  fields: z.output<typeof placeEditBody>,
+) {
+  if (!isPlaceTab(data.type)) throw badRequest("Those fields are for places and restaurants");
+  const item = await findOwnedItem(userId, data.type, data.id);
+  if (!item) throw notFound("Item not found");
+
+  // `undefined` leaves a column alone; blank clears it.
+  const text = (v: string | null | undefined) => (v === undefined ? undefined : v || null);
+  const shared = {
+    title: fields.title,
+    normalizedTitle: normalizeTitle(fields.title),
+    notes: fields.notes || null,
+    link: typedUrl(fields.link, "Link"),
+    imageUrl: typedUrl(fields.imageUrl, "Image"),
+    address: text(fields.address),
+    price: text(fields.price),
+    rating: text(fields.rating),
+  };
+  const db = await getDb();
+  if (data.type === "restaurant") {
+    await db
+      .update(restaurants)
+      .set({ ...shared, cuisine: text(fields.cuisine) })
+      .where(eq(restaurants.id, data.id));
+  } else {
+    await db.update(places).set(shared).where(eq(places.id, data.id));
+  }
+
+  await invalidateUserCache(userId, "shelves");
+  return { id: data.id, type: data.type };
+}
+
+/** A web address the user typed: blank is null, anything but http(s) is refused. */
+function typedUrl(value: string | null | undefined, label: string): string | null {
+  if (!value?.trim()) return null;
+  const url = safeHttpUrl(value);
+  if (!url) throw badRequest(`${label} must be a web address starting with https://`);
+  return url;
 }
 
 /** Remove a shelf item (watched episodes cascade for TV). */

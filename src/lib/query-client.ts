@@ -85,6 +85,8 @@ export const queryKeys = {
     tmdb: (kind: "movie" | "tv", query: string) =>
       [...queryKeys.lookup.all, "tmdb", kind, query] as const,
     books: (query: string) => [...queryKeys.lookup.all, "books", query] as const,
+    status: () => [...queryKeys.lookup.all, "status"] as const,
+    places: (query: string) => [...queryKeys.lookup.all, "places", query] as const,
     link: (url: string) => [...queryKeys.lookup.all, "link", url] as const,
     watchProviders: (kind: "movie" | "tv", tmdbId: string) =>
       [...queryKeys.lookup.all, "watch-providers", kind, tmdbId] as const,

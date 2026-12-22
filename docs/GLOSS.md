@@ -40,7 +40,7 @@ older flat "Matrix Quiet" theme is gone.
   border). List entries use `.kami-row` (lifts on hover).
 - **Labels**: `.kami-label` is Inter 13px / 500, sentence case, untracked.
 - **Chrome**: a top bar (`site-header.tsx`) with a pill nav whose highlight
-  slides to the active page (`useSlidePill`); Shelves opens a menu of the four
+  slides to the active page (`useSlidePill`); Shelves opens a menu of the
   shelf pages. Phones get a bottom tab bar. There is no sidebar.
 - **Sliding pills**: `Segmented`, the capture type switch and the header nav
   share `.g-seg[data-slide]` + `.g-seg-pill` and the `useSlidePill` hook.

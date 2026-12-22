@@ -9,6 +9,10 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Shelves: **Places** and **Restaurants** tabs, with a page for each entry, notes, a link and an
+  image. Mark somewhere as been, or skip it. Restaurants also keep cuisine, price and a rating.
+  Everything can be typed in by hand; servers with a `GOOGLE_PLACES_API_KEY` can also search
+  Google Maps while adding (only the place's ID and link are saved, as Google's terms require).
 - Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are
   kept as LaTeX, and
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
@@ -20,6 +24,8 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Shelves: "Add anyway" on something already on the shelf keeps the status you picked. It always
+  saved as not done, even after pressing Read, Got it or Been.
 - Hovering or focusing a library cover, or picking a book off the shelf, warms the reader again
   (route code and article body). The 2.1.0 warm-up was only wired into a list view that no longer
   rendered.

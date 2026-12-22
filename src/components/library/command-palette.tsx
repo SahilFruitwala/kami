@@ -12,9 +12,11 @@ import {
   LibraryBig,
   Link2,
   LoaderCircle,
+  MapPin,
   Plus,
   Settings,
   Tv,
+  Utensils,
   Vault,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -52,6 +54,8 @@ const ADD_PAGES: { id: ShelfTab; label: string; hint: string; icon: typeof Clapp
   { id: "tv", label: "TV series", hint: "Search TMDB by title", icon: Tv },
   { id: "book", label: "Book", hint: "Search Open Library", icon: BookOpen },
   { id: "wishlist", label: "Wishlist", hint: "Paste a product link", icon: Gift },
+  { id: "place", label: "Place", hint: "Type a name", icon: MapPin },
+  { id: "restaurant", label: "Restaurant", hint: "Type a name", icon: Utensils },
 ];
 
 function looksLikeUrl(raw: string): boolean {
@@ -139,7 +143,7 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
   const trimmedQuery = query.trim();
   const activeAddMeta = ADD_PAGES.find((p) => p.id === page);
 
-  const shelfSearchOpen = open && page !== "home" && page !== "wishlist";
+  const shelfSearchOpen = open && (page === "movie" || page === "tv" || page === "book");
   const tmdbKind = page === "tv" ? "tv" : "movie";
   const tmdbQuery = useTmdbSearch(tmdbKind, deferredQuery, shelfSearchOpen && page !== "book");
   const booksQuery = useBookSearch(deferredQuery, shelfSearchOpen && page === "book");
@@ -168,7 +172,9 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
       | "/shelves/movies"
       | "/shelves/series"
       | "/shelves/books"
-      | "/shelves/wishlist",
+      | "/shelves/wishlist"
+      | "/shelves/places"
+      | "/shelves/restaurants",
   ) {
     close();
     void navigate({ to });
@@ -321,7 +327,9 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
       ? "Paste a link to save, or search your library…"
       : page === "wishlist"
         ? "Paste a product link, or type a wishlist title…"
-        : `${activeAddMeta?.hint ?? "Search"} — type to search, Enter adds`;
+        : page === "place" || page === "restaurant"
+          ? `Type the ${page}'s name, Enter adds it`
+          : `${activeAddMeta?.hint ?? "Search"} — type to search, Enter adds`;
 
   return (
     <CommandDialog
@@ -336,7 +344,7 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
       }
       description={
         page === "home"
-          ? "Paste a link to save an article, or search movies, series, books and wishlist."
+          ? "Paste a link to save an article, or add to any of your shelves."
           : `Search and add ${activeAddMeta?.label ?? "items"} to your shelves.`
       }
       // taller so live results breathe
@@ -517,6 +525,19 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
                     Wishlist
                     <CommandShortcut>G W</CommandShortcut>
                   </CommandItem>
+                  <CommandItem value="go places shelf" onSelect={() => go("/shelves/places")}>
+                    <MapPin aria-hidden="true" />
+                    Places
+                    <CommandShortcut>G P</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    value="go restaurants shelf"
+                    onSelect={() => go("/shelves/restaurants")}
+                  >
+                    <Utensils aria-hidden="true" />
+                    Restaurants
+                    <CommandShortcut>G R</CommandShortcut>
+                  </CommandItem>
                   <CommandItem value="go vault highlights" onSelect={() => go("/vault")}>
                     <Vault aria-hidden="true" />
                     Vault
@@ -623,7 +644,7 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
                   ) : null}
                 </CommandGroup>
 
-                {page === "wishlist" ? null : (
+                {!shelfSearchOpen ? null : (
                   <CommandGroup
                     heading={
                       searching
@@ -683,7 +704,7 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
                         })}
                   </CommandGroup>
                 )}
-                {page !== "wishlist" ? (
+                {shelfSearchOpen ? (
                   <p className="px-3 py-2 text-center text-[11px] text-muted-foreground">
                     {page === "book"
                       ? "Powered by Open Library."

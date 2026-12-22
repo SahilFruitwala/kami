@@ -3,17 +3,18 @@ import type {
   addShelfItemFields,
   bookEditBody,
   bookProgressBody,
+  placeEditBody,
   shelfType,
 } from "./schemas/shelves";
 import type { BookCsvSource, GoodreadsBook } from "@/lib/goodreads";
 import type { ItemStatus } from "@/lib/schema";
-import type { ShelfCard, ShelfDetail, ShelfTab } from "@/lib/shelves";
+import type { PlaceTab, ShelfCard, ShelfDetail, ShelfTab } from "@/lib/shelves";
 import { http, orNull, seg } from "./client";
 import type { LinkOutcome } from "./reading-links";
 import type { ImportMovie } from "@/lib/import/types";
 import type { EpisodeRow, ImportMoviesResult, ShelfDuplicate, ShowSeasons } from "./types";
 
-/** Every shelf kind the API accepts (tabs plus the not-yet-surfaced ones). */
+/** Every shelf kind the API accepts. */
 export type ShelfType = z.output<typeof shelfType>;
 
 export type NewShelfItem = z.input<typeof addShelfItemFields>;
@@ -21,6 +22,8 @@ export type NewShelfItem = z.input<typeof addShelfItemFields>;
 export type BookProgress = z.input<typeof bookProgressBody>;
 
 export type BookEdit = z.input<typeof bookEditBody>;
+
+export type PlaceEdit = z.input<typeof placeEditBody>;
 
 const shelf = (type: ShelfType) => `/api/shelves/${seg(type)}`;
 const item = (type: ShelfType, id: string) => `${shelf(type)}/${seg(id)}`;
@@ -85,6 +88,12 @@ export const shelvesApi = {
         source,
         books,
       }),
+  },
+
+  places: {
+    /** Edit a place or restaurant: name, address, notes, link, image and so on. */
+    update: (type: PlaceTab, id: string, fields: PlaceEdit) =>
+      http.patch<{ id: string; type: PlaceTab }>(item(type, id), fields),
   },
 
   movies: {
