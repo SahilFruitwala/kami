@@ -39,6 +39,7 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".
 - Compass: the Undo for an automatically completed milestone no longer disappears when that was the

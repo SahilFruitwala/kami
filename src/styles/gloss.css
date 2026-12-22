@@ -1063,6 +1063,21 @@
   animation: g-bar-in 300ms var(--g-ease-out) 300ms both;
 }
 
+/* Mini player on phones: it rests on the tab bar, or on the sync pill when that
+   shows. `--mini-bar-top` is where it ends, for anything that floats above it;
+   0px while it isn't at the bottom of the screen. */
+:root {
+  --mini-bar-height: 3.375rem;
+  --mini-bar-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  --mini-bar-top: 0px;
+}
+:root:has([data-mini-bar="raised"]) {
+  --mini-bar-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+:root:has([data-mini-bar]) {
+  --mini-bar-top: calc(var(--mini-bar-bottom) + var(--mini-bar-height));
+}
+
 /* Generic page-content entrance: cards rise in with a short stagger. */
 @keyframes g-card-rise {
   from {

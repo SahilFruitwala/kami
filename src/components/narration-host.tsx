@@ -91,18 +91,18 @@ function MiniBar() {
   if (!articleId || (pathname === "/read" && readingId === articleId)) return null;
 
   // Another article's reader has its own dock and player at the bottom, so sit under its header.
-  const place =
-    pathname === "/read"
-      ? "top-[calc(4.25rem+env(safe-area-inset-top))]"
-      : pillVisible
-        ? "bottom-[calc(7rem+env(safe-area-inset-bottom))] lg:bottom-4"
-        : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-4";
+  const atTop = pathname === "/read";
+  const place = atTop
+    ? "top-[calc(4.25rem+env(safe-area-inset-top))]"
+    : "bottom-(--mini-bar-bottom) lg:bottom-4";
   const pct = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
   return (
     <div
       role="region"
       aria-label="Now playing"
-      className={`g-bar-in fixed inset-x-2 z-40 overflow-hidden rounded-2xl bg-surface/95 shadow-[var(--shadow-raised)] backdrop-blur-xl lg:inset-x-auto lg:left-1/2 lg:w-[28rem] lg:-translate-x-1/2 ${place}`}
+      // Sets the `--mini-bar-*` variables in gloss.css, which float notices clear of the bar.
+      data-mini-bar={atTop ? undefined : pillVisible ? "raised" : "resting"}
+      className={`g-bar-in fixed inset-x-2 z-40 h-(--mini-bar-height) overflow-hidden rounded-2xl bg-surface/95 shadow-[var(--shadow-raised)] backdrop-blur-xl lg:inset-x-auto lg:left-1/2 lg:w-[28rem] lg:-translate-x-1/2 ${place}`}
     >
       <div className="flex items-center gap-1 px-2 py-1.5">
         <button

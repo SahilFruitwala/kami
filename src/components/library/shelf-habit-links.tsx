@@ -174,7 +174,7 @@ export function ShelfHabitLinks({
         className={cn(
           "space-y-2",
           floatNotices
-            ? "fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:right-6 lg:bottom-20 lg:left-auto lg:w-[26rem] [&>li]:shadow-[var(--g-shadow-lifted)]"
+            ? "fixed inset-x-4 bottom-[max(5rem+env(safe-area-inset-bottom),var(--mini-bar-top)+0.5rem)] z-30 lg:right-6 lg:bottom-20 lg:left-auto lg:w-[26rem] [&>li]:shadow-[var(--g-shadow-lifted)]"
             : "mt-3",
         )}
       >
