@@ -233,6 +233,8 @@ export const books = pgTable("books", {
   currentPage: integer("current_page"),
   pageCount: integer("page_count"),
   progressPercent: integer("progress_percent").notNull().default(0),
+  /** When the book was paused (0033_media_links.sql). Null when it isn't, or the date is unknown. */
+  pausedAt: timestamp("paused_at", { withTimezone: true }),
 });
 
 export const places = pgTable("places", {
@@ -616,7 +618,7 @@ export const compassLogs = pgTable(
   ],
 );
 
-/** Reading → Compass links — `migrations/0031_entity_links.sql`. */
+/** Links into Compass — `migrations/0031_entity_links.sql`, `0033_media_links.sql`. */
 export const entityLinks = pgTable(
   "entity_links",
   {
@@ -624,7 +626,9 @@ export const entityLinks = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    sourceType: text("source_type").$type<"book" | "article" | "folder">().notNull(),
+    sourceType: text("source_type")
+      .$type<"book" | "article" | "folder" | "tv" | "movie">()
+      .notNull(),
     sourceId: text("source_id").notNull(),
     targetType: text("target_type").$type<"habit" | "milestone">().notNull(),
     targetId: text("target_id").notNull(),
@@ -658,9 +662,13 @@ export const compassLogContributions = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     day: date("day", { mode: "string" }).notNull(),
     amount: real("amount").notNull(),
-    unit: text("unit").$type<"pages" | "percent" | "minutes" | "articles">().notNull(),
+    unit: text("unit")
+      .$type<"pages" | "percent" | "minutes" | "articles" | "episodes" | "movies">()
+      .notNull(),
     label: text("label"),
     counted: boolean("counted").notNull().default(true),
+    /** The episodes or movie behind `amount`, so one can be taken back exactly. Empty for reading. */
+    items: jsonb("items").$type<string[]>().notNull().default([]),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
