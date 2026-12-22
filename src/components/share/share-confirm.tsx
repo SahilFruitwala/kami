@@ -3,10 +3,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button.tsx";
 import { useLibraryBoot } from "@/hooks/use-library-boot";
-import { useOfflineUser, useOnReconnect } from "@/hooks/use-offline-user";
+import { useLapsedSession, useOfflineAccess, useOnReconnect } from "@/hooks/use-offline-user";
 import { ApiError } from "@/lib/api/client";
 import { libraryApi } from "@/lib/api/library";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { readOfflineUser } from "@/lib/pwa/offline-library.ts";
 import { buildSharePath, parseSharedUrl } from "@/lib/share-target.ts";
 import { parkSharedSave, queueSharedSave } from "@/lib/share-save-queue.ts";
 import { useLibraryStore } from "@/lib/store.ts";
@@ -46,9 +47,12 @@ function hostOf(url: string): string {
  */
 export function ShareConfirm({ url, text, title }: Props) {
   const { user, isPending } = useCurrentUserState();
-  const offlineUser = useOfflineUser();
+  const { cutOff, userId: offlineUser } = useOfflineAccess();
+  const lapsed = useLapsedSession(user?.id);
+  // No session, and too long since the last one to keep anything for them.
+  const ended = lapsed || (cutOff && !offlineUser);
   // Boots the library for this user, which also starts the offline save queue.
-  useLibraryBoot(isPending ? undefined : user?.id);
+  useLibraryBoot(isPending || lapsed ? undefined : user?.id);
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [error, setError] = useState("");
@@ -57,6 +61,8 @@ export function ShareConfirm({ url, text, title }: Props) {
   // Parked for a user Clerk hasn't confirmed: start the app when it can be sent.
   const parked = phase.kind === "queued" && !user;
   useOnReconnect(() => window.location.assign("/app"), parked);
+  // The link is in the address, so it is still here after a reload.
+  useOnReconnect(() => window.location.reload(), ended && phase.kind === "idle");
 
   const goHome = () => void navigate({ to: "/app", replace: true });
 
@@ -77,72 +83,6 @@ export function ShareConfirm({ url, text, title }: Props) {
         </Button>
       </Shell>
     );
-  }
-
-  if (isPending && !offlineUser) {
-    return (
-      <Shell>
-        <p role="status" aria-live="polite" className="text-sm text-ink-muted">
-          Checking your session…
-        </p>
-      </Shell>
-    );
-  }
-
-  if (!user && !offlineUser) {
-    // Clerk's SignIn honors `redirect_url`, returning to the same share params.
-    const signIn = `/login?redirect_url=${encodeURIComponent(buildSharePath({ url, text, title }))}`;
-    return (
-      <Shell>
-        <h1 className="text-lg font-medium">Sign in to save</h1>
-        <p className="mt-2 text-sm break-all text-ink-muted">{hostOf(shared)}</p>
-        <Button size="lg" className="mt-5 w-full" render={<a href={signIn} />} nativeButton={false}>
-          Sign in
-        </Button>
-      </Shell>
-    );
-  }
-
-  async function save() {
-    if (!shared) return;
-    setError("");
-    if (!user) {
-      if (offlineUser && parkSharedSave(offlineUser, shared)) savedOffline();
-      else setError("This link couldn't be kept on this device. Try again when you're online.");
-      return;
-    }
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      queueSharedSave(user.id, shared);
-      savedOffline();
-      return;
-    }
-    setPhase({ kind: "saving" });
-    try {
-      const result = await libraryApi.saveUrl(shared);
-      if (!result.ok) {
-        setError(result.error);
-        setPhase({ kind: "idle" });
-        return;
-      }
-      useLibraryStore.getState().upsertItem(result.item, { sync: false });
-      toast.success(result.existed ? "Already in your list" : "Saved to your list");
-      setPhase({ kind: "saved", id: result.item.id, existed: result.existed });
-    } catch (err) {
-      console.error("[share] save failed:", err);
-      // The server answered and said no: say so, rather than promise a save that may never come.
-      if (err instanceof ApiError) {
-        setError(err.message);
-        setPhase({ kind: "idle" });
-        return;
-      }
-      queueSharedSave(user.id, shared);
-      savedOffline();
-    }
-  }
-
-  function savedOffline() {
-    toast.success("Saved offline — will sync when you're back online");
-    setPhase({ kind: "queued" });
   }
 
   if (phase.kind === "saved" || phase.kind === "queued") {
@@ -179,6 +119,98 @@ export function ShareConfirm({ url, text, title }: Props) {
         </div>
       </Shell>
     );
+  }
+
+  if (ended) {
+    return (
+      <Shell>
+        <h1 className="text-lg font-medium">Connect to save this link</h1>
+        <p className="mt-2 text-sm break-all text-ink-muted">{hostOf(shared)}</p>
+        <p role="status" className="mt-2 text-sm text-ink-muted">
+          It isn&apos;t saved yet. KAMI needs a connection to check your session first.
+        </p>
+        <Button size="lg" className="mt-5 w-full" onClick={() => window.location.reload()}>
+          Try again
+        </Button>
+      </Shell>
+    );
+  }
+
+  if (isPending && !offlineUser) {
+    return (
+      <Shell>
+        <p role="status" aria-live="polite" className="text-sm text-ink-muted">
+          Checking your session…
+        </p>
+      </Shell>
+    );
+  }
+
+  if (!user && !offlineUser) {
+    // Clerk's SignIn honors `redirect_url`, returning to the same share params.
+    const signIn = `/login?redirect_url=${encodeURIComponent(buildSharePath({ url, text, title }))}`;
+    return (
+      <Shell>
+        <h1 className="text-lg font-medium">Sign in to save</h1>
+        <p className="mt-2 text-sm break-all text-ink-muted">{hostOf(shared)}</p>
+        <Button size="lg" className="mt-5 w-full" render={<a href={signIn} />} nativeButton={false}>
+          Sign in
+        </Button>
+      </Shell>
+    );
+  }
+
+  async function save() {
+    if (!shared) return;
+    setError("");
+    if (!user) {
+      // Asked again at the tap: their time may have run out since this was drawn.
+      const keeper = readOfflineUser();
+      if (keeper && parkSharedSave(keeper, shared)) savedOffline();
+      else setError("This link couldn't be kept on this device. Try again when you're online.");
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      keepForLater(user.id, shared);
+      return;
+    }
+    setPhase({ kind: "saving" });
+    try {
+      const result = await libraryApi.saveUrl(shared);
+      if (!result.ok) {
+        setError(result.error);
+        setPhase({ kind: "idle" });
+        return;
+      }
+      useLibraryStore.getState().upsertItem(result.item, { sync: false });
+      toast.success(result.existed ? "Already in your list" : "Saved to your list");
+      setPhase({ kind: "saved", id: result.item.id, existed: result.existed });
+    } catch (err) {
+      console.error("[share] save failed:", err);
+      // The server answered and said no: say so, rather than promise a save that may never come.
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setPhase({ kind: "idle" });
+        return;
+      }
+      keepForLater(user.id, shared);
+    }
+  }
+
+  /** Without a connection, a link is only kept within the user's offline window. */
+  function keepForLater(userId: string, link: string) {
+    if (readOfflineUser() !== userId) {
+      setError("This link isn't saved. Connect to the internet and try again.");
+      setPhase({ kind: "idle" });
+      return;
+    }
+    queueSharedSave(userId, link);
+    savedOffline();
+  }
+
+  function savedOffline() {
+    toast.success("Saved offline — will sync when you're back online");
+    setPhase({ kind: "queued" });
   }
 
   const busy = phase.kind === "saving";

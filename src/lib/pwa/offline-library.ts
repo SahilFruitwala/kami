@@ -3,9 +3,10 @@
  *
  * Clerk needs its own servers to say who is signed in, so with no connection
  * the app can't start. What it can do is show the list this device already
- * holds, read-only, to the last user Clerk confirmed here, until the session
- * they had would have ended anyway. Nothing here signs anyone in: no token is
- * kept, nothing is asked of the server, and the full app waits for Clerk.
+ * holds, read-only, to the last user Clerk confirmed here, for up to 24 hours
+ * after that and never past the end of their session. Nothing here signs anyone
+ * in: no token is kept, nothing is asked of the server, and the full app waits
+ * for Clerk.
  */
 
 import type { LibraryPage } from "@/lib/api/types";
@@ -18,31 +19,86 @@ export const OWNER_HEADER = "x-kami-user";
 
 const OFFLINE_USER_KEY = "kami.offline.user";
 
-/** Remember who Clerk confirmed, until `until` (ms epoch), when their session ends. */
-export function rememberOfflineUser(id: string, until: number): void {
-  writeLocal(OFFLINE_USER_KEY, JSON.stringify({ id, until }));
-}
+/** How long after Clerk last confirmed the user their list may be shown without it. */
+export const OFFLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Small backwards clock corrections are normal; a bigger step back ends the window. */
+const CLOCK_SLACK_MS = 5 * 60 * 1000;
 
-export function forgetOfflineUser(): void {
-  writeLocal(OFFLINE_USER_KEY, null);
-}
+type OfflineRecord = { id: string; confirmedAt?: number; until?: number };
 
-/** The last confirmed user's id, or null once their session has run out. */
-export function readOfflineUser(now = Date.now()): string | null {
+/** The user Clerk has confirmed since this page loaded. */
+let confirmedHere: string | null = null;
+
+function readRecord(): OfflineRecord | null {
   try {
     const saved: unknown = JSON.parse(readLocal(OFFLINE_USER_KEY) ?? "null");
     if (!saved || typeof saved !== "object") return null;
-    const { id, until } = saved as { id?: unknown; until?: unknown };
-    if (typeof id !== "string" || !id || typeof until !== "number") return null;
-    return now < until ? id : null;
+    const { id, confirmedAt, until } = saved as Record<string, unknown>;
+    if (typeof id !== "string" || !id) return null;
+    // Entries from before the 24-hour limit have no `confirmedAt`, and so count as ended.
+    if (typeof confirmedAt !== "number" || typeof until !== "number") return { id };
+    return { id, confirmedAt, until };
   } catch {
     return null;
   }
 }
 
-/** The last user confirmed on this device, expired or not (to spot a user switch). */
+/**
+ * Remember who Clerk confirms right now, and when their session ends (`until`,
+ * ms epoch). Clerk can stay "ready" after the connection drops, so the browser
+ * must be online too: an offline device must never extend its own window.
+ * Returns false, changing nothing, when this is no confirmation.
+ */
+export function rememberOfflineUser(
+  id: string,
+  until: number,
+  clerkStatus: string | undefined,
+  online: boolean,
+  now = Date.now(),
+): boolean {
+  if (clerkStatus !== "ready" || !online) return false;
+  confirmedHere = id;
+  writeLocal(OFFLINE_USER_KEY, JSON.stringify({ id, confirmedAt: now, until }));
+  return true;
+}
+
+export function forgetOfflineUser(): void {
+  confirmedHere = null;
+  writeLocal(OFFLINE_USER_KEY, null);
+}
+
+/**
+ * The last confirmed user's id; null once `OFFLINE_WINDOW_MS` has passed since
+ * then, or their session has run out, whichever comes first.
+ */
+export function readOfflineUser(now = Date.now()): string | null {
+  const saved = readRecord();
+  if (saved?.confirmedAt === undefined || saved.until === undefined) return null;
+  if (now < saved.confirmedAt - CLOCK_SLACK_MS) return null;
+  return now < Math.min(saved.confirmedAt + OFFLINE_WINDOW_MS, saved.until) ? saved.id : null;
+}
+
+/**
+ * Make an ended window final, so setting the clock back can't reopen it. Only
+ * the user's id stays, to spot a user switch. False when the window is still
+ * open (another tab may just have renewed it).
+ */
+export function endOfflineUser(now = Date.now()): boolean {
+  if (readOfflineUser(now) !== null) return false;
+  confirmedHere = null;
+  const id = lastOfflineUser();
+  if (id) writeLocal(OFFLINE_USER_KEY, JSON.stringify({ id }));
+  return true;
+}
+
+/** The last user confirmed on this device, ended or not. */
 export function lastOfflineUser(): string | null {
-  return readOfflineUser(-Infinity);
+  return readRecord()?.id ?? null;
+}
+
+/** Whether Clerk has confirmed `id` since this page loaded. */
+export function confirmedOnThisPage(id: string): boolean {
+  return confirmedHere === id;
 }
 
 export type OfflineLibrary = { items: LibraryItem[]; savedAt: number | null };

@@ -2,9 +2,15 @@ import { useEffect } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { OfflineLibraryScreen } from "@/components/offline-library.tsx";
 import { useClearLibrarySession, useLibraryBoot } from "@/hooks/use-library-boot";
-import { useLapsedSession, useOfflineUser, useOnReconnect } from "@/hooks/use-offline-user";
+import {
+  useLapsedSession,
+  useOfflineAccess,
+  useOnline,
+  useOnReconnect,
+} from "@/hooks/use-offline-user";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { errorMessage } from "@/lib/errors";
+import { lastOfflineUser } from "@/lib/pwa/offline-library.ts";
 
 /**
  * Session gate shared by every app page. Auth-only: sends signed-out visitors
@@ -17,25 +23,28 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   const lapsed = useLapsedSession(user?.id);
   const userId = user?.id;
   const clearSession = useClearLibrarySession();
-  const offlineUser = useOfflineUser();
+  const { cutOff, userId: offlineUser } = useOfflineAccess();
 
   // Starts (or reuses) the per-user boot; never blocks this render.
   useLibraryBoot(isPending || lapsed ? undefined : userId);
 
   useEffect(() => {
-    if (!isPending && !userId && !offlineUser) clearSession();
+    if (!isPending && !userId && !cutOff) clearSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, isPending, offlineUser]);
+  }, [userId, isPending, cutOff]);
 
   // Clerk may have given up by the time the connection returns.
-  const waiting = isPending || lapsed;
-  useOnReconnect(() => window.location.reload(), waiting || offlineUser !== null);
+  useOnReconnect(() => window.location.reload(), isPending || lapsed || cutOff);
 
   if (offlineUser) {
     return <OfflineLibraryScreen userId={offlineUser} />;
   }
 
-  if (waiting) {
+  if (cutOff || lapsed) {
+    return <NeedsConnection />;
+  }
+
+  if (isPending) {
     return <GateLoading label="Checking your session…" />;
   }
 
@@ -44,6 +53,19 @@ export function AppGate({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+/** Clerk can't be reached, and this device has nothing it may show without it. */
+function NeedsConnection() {
+  const online = useOnline();
+  const label = online
+    ? "KAMI can't check your session right now. Check your connection and try again."
+    : lastOfflineUser()
+      ? "Your offline list has expired. Connect to the internet to open your library."
+      : "You're offline. Connect to the internet to open your library.";
+  return (
+    <GateLoading label={label} actionLabel="Try again" onAction={() => window.location.reload()} />
+  );
 }
 
 /**

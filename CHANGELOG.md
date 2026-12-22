@@ -11,7 +11,8 @@ separately in `extension/manifest.json`.
 
 - KAMI installs as an app. Sharing a link to it (Android) opens a confirm screen, and nothing is
   saved until you tap Save. With no connection you can look through the titles in your library and
-  queue shared links, which are saved when you are back online.
+  queue shared links, which are saved when you are back online. This works for up to 24 hours after
+  KAMI last checked your session online.
 - Listening continues when you leave the reader, with a mini player and a "Continue listening"
   shortcut on Home.
 - Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are

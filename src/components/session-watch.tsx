@@ -8,6 +8,7 @@ import {
   forgetOfflineUser,
   lastOfflineUser,
   readOfflineLibrary,
+  readOfflineUser,
   rememberOfflineUser,
 } from "@/lib/pwa/offline-library.ts";
 import { cacheLoadedAssets, clearServiceWorkerUserCache } from "@/lib/pwa/service-worker.ts";
@@ -25,9 +26,18 @@ export function SessionWatch() {
 /** Page code worth having offline: where the app opens, and the share confirm. */
 const OFFLINE_ROUTES = ["/app", "/library", "/read", "/share"] as const;
 
+/** How often an open page renews the offline window (see `OFFLINE_WINDOW_MS`). */
+const RENEW_EVERY_MS = 15 * 60 * 1000;
+
+/** Fetch the list for the worker to keep, when it holds none for this user. */
+async function keepList(userId: string): Promise<void> {
+  if (!(await readOfflineLibrary(userId))) await libraryApi.page({ userId });
+}
+
 function Watch() {
+  const clerk = useClerk();
   // Only a "ready" Clerk has heard from its servers; offline it may guess from a cookie.
-  const confirmed = useClerk().status === "ready";
+  const confirmed = clerk.status === "ready";
   const { isLoaded, session } = useSession();
   const router = useRouter();
   const userId = session?.user?.id ?? null;
@@ -47,8 +57,29 @@ function Watch() {
       forgetOfflineUser();
       writeLastArticleId(null);
     }
-    if (userId && confirmed) rememberOfflineUser(userId, until);
-  }, [confirmed, isLoaded, userId, until]);
+  }, [confirmed, isLoaded, userId]);
+
+  useEffect(() => {
+    if (!confirmed || !userId) return;
+    const renew = () => {
+      const ended = lastOfflineUser() === userId && readOfflineUser() === null;
+      const renewed = rememberOfflineUser(userId, until, clerk.status, navigator.onLine);
+      // Another tab may have deleted the list when the window ended.
+      if (renewed && ended) void keepList(userId).catch(() => {});
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") renew();
+    };
+    renew();
+    const timer = setInterval(renew, RENEW_EVERY_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", renew);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", renew);
+    };
+  }, [clerk, confirmed, userId, until]);
 
   useEffect(() => {
     if (!confirmed || !userId) return;
@@ -56,10 +87,8 @@ function Watch() {
     const timer = setTimeout(() => {
       void Promise.all(OFFLINE_ROUTES.map((to) => router.preloadRoute({ to })))
         .then(cacheLoadedAssets)
-        .then(async () => {
-          // On a first visit the list was read before the worker was in charge.
-          if (!(await readOfflineLibrary(userId))) await libraryApi.page({ userId });
-        })
+        // On a first visit the list was read before the worker was in charge.
+        .then(() => keepList(userId))
         .catch(() => {});
     }, 2_000);
     return () => clearTimeout(timer);
