@@ -98,4 +98,13 @@ describe("library boot", () => {
     await settle();
     assert.deepEqual(useLibraryStore.getState().library, []);
   });
+
+  it("wiping the account also drops queued shares", async () => {
+    await remote.bootstrapLibraryFromServer("u1");
+    const share = await import("@/lib/share-save-queue");
+    share.parkSharedSave("u1", "https://a.test/x");
+    assert.ok(mem.get("kami-outbox:share-save:u1"));
+    await remote.wipeLibraryAccount();
+    assert.equal(mem.get("kami-outbox:share-save:u1"), undefined);
+  });
 });

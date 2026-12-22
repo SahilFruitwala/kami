@@ -49,6 +49,11 @@ export function HelpCard() {
               Bot wall or login? Use the bookmarklet or Save to KAMI extension on desktop, Share →
               KAMI on Android, or Paste article anywhere.
             </li>
+            <li>
+              On a phone, install KAMI to your home screen (Settings → Capture). On Android, Share →
+              KAMI opens a confirm screen and nothing is saved until you tap Save; offline, the link
+              saves once you reconnect. On iPhone, copy the link and paste it on Home.
+            </li>
             <li>Truncated import? Try a smaller article section.</li>
           </ul>
         </div>

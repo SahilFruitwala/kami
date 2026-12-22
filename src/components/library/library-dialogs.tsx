@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { articlesApi } from "@/lib/api/articles";
 import { useLibraryStore } from "@/lib/store.ts";
 import { articleToItem, type LibraryItem } from "@/lib/library-item.ts";
+import { InstallAppNudge } from "@/components/install-app-card.tsx";
 import { MAX_BULK_URLS } from "@/hooks/use-bulk-save.ts";
 
 type PasteDialogProps = {
@@ -172,6 +173,7 @@ export function ToolsDialog({ open, onOpenChange, bookmarklet }: ToolsDialogProp
             Alt+Shift+K. On Android, install KAMI to your home screen and use{" "}
             <strong>Share → KAMI</strong>. Elsewhere on mobile, Paste article is the fallback.
           </p>
+          <InstallAppNudge variant="compact" />
           <p className="text-xs text-ink-muted">
             The bookmarklet opens KAMI as a pop-up; if nothing arrives, allow pop-ups for that site.
             Bookmarks made before this update still work but can truncate long articles — copy a

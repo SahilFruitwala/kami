@@ -1,5 +1,15 @@
-import { Link } from "@tanstack/react-router";
-import { useMemo, type CSSProperties } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Headphones } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { narrationApi } from "@/lib/api/narration";
+import {
+  consumeAutoplayBlocked,
+  load as loadAudio,
+  readLastArticleId,
+  trackOf,
+  useNarrationPlayer,
+  writeLastArticleId,
+} from "@/lib/narration-player.ts";
 import { useLibraryBoot } from "@/hooks/use-library-boot.ts";
 import { useCurrentUser } from "@/lib/auth/use-current-user.ts";
 import { useDeskStats } from "@/hooks/use-desk-stats.ts";
@@ -92,6 +102,63 @@ export function TodayDate({ waiting }: { waiting: number }) {
   );
 }
 
+/**
+ * "Continue listening · Title": resumes the article last listened to (from
+ * `kami.narration.lastArticleId`) when it still has ready audio. Falls back to
+ * opening the reader if the browser refuses to autoplay.
+ */
+function ContinueListening() {
+  const playerId = useNarrationPlayer((s) => s.articleId);
+  const blocked = useNarrationPlayer((s) => s.autoplayBlocked);
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  // Re-read each render; subscribing to playerId re-renders when the player changes.
+  const lastId = readLastArticleId();
+  const item = useLibraryStore((s) =>
+    lastId ? s.library.find((i) => i.id === lastId) : undefined,
+  );
+
+  useEffect(() => {
+    if (!blocked || !playerId) return;
+    consumeAutoplayBlocked();
+    void navigate({ to: "/read", search: { id: playerId } });
+  }, [blocked, playerId, navigate]);
+
+  if (!item || playerId === item.id) return null;
+
+  const resume = async () => {
+    setBusy(true);
+    try {
+      const view = await narrationApi.get(item.id);
+      if (!view || view.state !== "ready") {
+        writeLastArticleId(null);
+        void navigate({ to: "/read", search: { id: item.id } });
+        return;
+      }
+      await loadAudio(trackOf(item), view, { autoplay: true });
+    } catch {
+      void navigate({ to: "/read", search: { id: item.id } });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void resume()}
+      disabled={busy}
+      className="rd-enter mb-4 flex max-w-full items-center gap-2 rounded-full bg-surface px-4 py-2 font-sans text-sm text-ink shadow-[var(--shadow-raised)] transition-colors hover:bg-paper-warm disabled:opacity-60"
+      style={enter(120)}
+    >
+      <Headphones className="size-4 shrink-0 text-hanko" aria-hidden="true" />
+      <span className="min-w-0 truncate">
+        Continue listening · <b className="font-medium">{item.title}</b>
+      </span>
+    </button>
+  );
+}
+
 /** Everything below the capture bar on Today: lead piece, queue, stats, recent covers. */
 export function TodayDesk() {
   const library = useLibraryStore((s) => s.library);
@@ -135,6 +202,7 @@ export function TodayDesk() {
 
   return (
     <>
+      <ContinueListening />
       <div className="rd-grid-home">
         <article className="rd-card rd-continue rd-enter" style={enter(140)}>
           <Link {...read(lead)} className="rd-cover-link" tabIndex={-1} aria-hidden="true">

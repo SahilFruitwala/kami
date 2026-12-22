@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import {
   createRootRoute,
   HeadContent,
@@ -14,7 +14,10 @@ import { Toaster } from "sonner";
 import { useTheme } from "@/hooks/use-theme.ts";
 import appCss from "../styles.css?url";
 import { PageLoading } from "@/components/page-loading.tsx";
+import { registerServiceWorker } from "@/lib/pwa/service-worker.ts";
 import { ConfirmHost } from "@/components/confirm-dialog.tsx";
+import { SessionWatch } from "@/components/session-watch.tsx";
+import { NarrationHost } from "@/components/narration-host.tsx";
 
 const APP_NAME = "KAMI";
 
@@ -61,6 +64,10 @@ export const Route = createRootRoute({
         content:
           "KAMI is a quiet read-later app for blogs and X articles — save a link, read a clean distraction-free page, highlight, tag, and find it in seconds.",
       },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "KAMI" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "theme-color", media: "(prefers-color-scheme: light)", content: "#faf8f4" },
       { name: "theme-color", media: "(prefers-color-scheme: dark)", content: "#16130f" },
       { property: "og:type", content: "website" },
@@ -116,6 +123,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => registerServiceWorker(), []);
   const needsAuth = !PUBLIC_PATHS.has(pathname);
   // Once mounted, Clerk stays mounted: leaving and re-entering the provider
   // would remount the whole page tree on every visit back to a public page.
@@ -126,6 +134,7 @@ function RootComponent() {
       {authMounted ? (
         <Suspense fallback={<PageLoading />}>
           <AuthProvider>
+            <SessionWatch />
             <ThemeShell />
           </AuthProvider>
         </Suspense>
@@ -141,6 +150,7 @@ function ThemeShell() {
   return (
     <>
       <Outlet />
+      <NarrationHost />
       <ConfirmHost />
       <Toaster
         position="bottom-center"

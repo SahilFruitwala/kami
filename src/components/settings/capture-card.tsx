@@ -1,5 +1,6 @@
 import { ToolsDialog } from "@/components/library/library-dialogs.tsx";
 import { useCaptureTools } from "@/hooks/use-capture-tools.ts";
+import { InstallAppNudge } from "@/components/install-app-card.tsx";
 import { Card } from "@/components/settings/settings-ui.tsx";
 
 export function CaptureCard() {
@@ -25,6 +26,7 @@ export function CaptureCard() {
           How capturing works →
         </a>
       </div>
+      <InstallAppNudge variant="settings" />
       <ToolsDialog
         open={tools.toolsOpen}
         onOpenChange={tools.setToolsOpen}

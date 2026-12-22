@@ -9,6 +9,12 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- KAMI installs as an app. Sharing a link to it (Android) opens a confirm screen, and nothing is
+  saved until you tap Save. With no connection you can look through the titles in your library and
+  queue shared links, which are saved when you are back online. This works for up to 24 hours after
+  KAMI last checked your session online.
+- Listening continues when you leave the reader, with a mini player and a "Continue listening"
+  shortcut on Home.
 - Compass: link a **series** or a **movie** to a habit or a milestone, as you could a book, from its
   page or from the habit. Ticking episodes, or marking a movie watched, counts toward the habit
   (Ask me, or Automatic with Undo); finishing completes the milestone. A whole season at once is one
