@@ -10,19 +10,10 @@ import { authPath } from "@/lib/auth/return-path";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { errorMessage } from "@/lib/errors";
 import { dropInvite, keepInvite, takeInvite } from "@/lib/invite-code.ts";
-import { codeFromInput } from "@/lib/shelf-sharing.ts";
+import { SHELF_THINGS, codeFromInput } from "@/lib/shelf-sharing.ts";
 import { shelfPath, type ShelfTab } from "@/lib/shelves.ts";
 
 const JOIN_PATH = "/shelves/join";
-
-const THINGS: Record<ShelfTab, string> = {
-  movie: "movies",
-  tv: "series",
-  book: "books",
-  wishlist: "wishes",
-  place: "places",
-  restaurant: "restaurants",
-};
 
 /**
  * Answer an invite to a shared shelf. Opening the link joins nothing: you see
@@ -213,8 +204,8 @@ function Invite({ code, onAnother }: { code: string; onAnother: () => void }) {
       <p className="text-sm text-ink-muted">{ownerName} invited you to a shared shelf</p>
       <h1 className="mt-1 font-display text-3xl leading-tight [overflow-wrap:anywhere]">{name}</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        A shelf of {THINGS[type]}, with {memberCount} {memberCount === 1 ? "person" : "people"} on
-        it.
+        A shelf of {SHELF_THINGS[type]}, with {memberCount}{" "}
+        {memberCount === 1 ? "person" : "people"} on it.
       </p>
       <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm text-ink-soft">
         <li>

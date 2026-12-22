@@ -354,7 +354,6 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
       <NewSharedShelfDialog
         open={creating}
         type={tab}
-        unit={copy.unit[1]}
         onClose={() => setCreating(false)}
         onCreated={(id) => {
           setCreating(false);
@@ -452,12 +451,18 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
           {shared ? (
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-paper-warm px-4 py-3">
               <p className="min-w-0 flex-1 basis-60 font-sans text-sm text-ink-soft [overflow-wrap:anywhere]">
-                <strong className="font-semibold text-ink">{sharedWithText(shared.members)}</strong>{" "}
-                {shared.sharingOn
-                  ? shared.memberCount > 1
-                    ? "see and change everything here: the same notes, the same progress."
-                    : "can see this shelf. Invite people to share it."
-                  : "can see this shelf, because sharing is switched off for your account."}
+                {shared.memberCount > 1 && shared.sharingOn ? (
+                  <>
+                    <strong className="font-semibold text-ink">
+                      {sharedWithText(shared.members)}
+                    </strong>{" "}
+                    see and change everything here: the same notes, the same progress.
+                  </>
+                ) : shared.sharingOn ? (
+                  "Only you can see this shelf so far. Invite people to share it."
+                ) : (
+                  "Only you can see this shelf, because sharing is switched off for your account."
+                )}
               </p>
               <button
                 type="button"

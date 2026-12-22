@@ -105,7 +105,9 @@ export function inviteUrl(origin: string, code: string): string {
 
 /** Who a shelf is shared with, from your side: "You and Bea", "You, Bea and 3 others". */
 export function sharedWithText(members: ShelfPerson[]): string {
-  const others = members.filter((m) => !m.isYou).map((m) => m.name);
+  const others = members
+    .filter((m) => !m.isYou)
+    .map((m) => (m.name === NO_NAME ? NO_NAME.toLowerCase() : m.name));
   if (others.length === 0) return "Only you so far";
   if (others.length === 1) return `You and ${others[0]}`;
   if (others.length === 2) return `You, ${others[0]} and ${others[1]}`;
@@ -127,3 +129,13 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (minutes < 7 * 24 * 60) return say.format(-Math.floor(minutes / (24 * 60)), "day");
   return then.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
+
+/** What a shelf of each type holds, in plain words. */
+export const SHELF_THINGS: Record<ShelfTab, string> = {
+  movie: "movies",
+  tv: "series",
+  book: "books",
+  wishlist: "wishes",
+  place: "places",
+  restaurant: "restaurants",
+};

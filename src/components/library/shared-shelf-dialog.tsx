@@ -254,6 +254,9 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
             >
               Copy code
             </Button>
+            <span className="basis-full text-xs text-ink-muted [overflow-wrap:anywhere]">
+              To use the code, open {window.location.host}/shelves/join.
+            </span>
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void onReplace()}>

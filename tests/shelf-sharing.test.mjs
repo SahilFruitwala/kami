@@ -61,6 +61,10 @@ describe("who a shelf is shared with", () => {
     assert.equal(sharedWithText([others[0], you]), "You and Bea");
     assert.equal(sharedWithText([you, ...others.slice(0, 2)]), "You, Bea and Cal");
     assert.equal(sharedWithText([you, ...others]), "You, Bea and 3 others");
+    assert.equal(
+      sharedWithText([you, { name: publicName(null), isYou: false }]),
+      "You and a member",
+    );
   });
 });
 

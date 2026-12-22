@@ -12,7 +12,12 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { useCreateSharedShelf } from "@/hooks/use-shared-shelves.ts";
 import { errorMessage } from "@/lib/errors";
-import { MAX_SHELF_NAME, type ItemShelf, type SharedShelfSummary } from "@/lib/shelf-sharing.ts";
+import {
+  MAX_SHELF_NAME,
+  SHELF_THINGS,
+  type ItemShelf,
+  type SharedShelfSummary,
+} from "@/lib/shelf-sharing.ts";
 import type { ShelfTab } from "@/lib/shelves.ts";
 
 /** Your own shelf, the ones shared with you, and (if you may) a new one. */
@@ -81,14 +86,11 @@ export function SharedItemNote({ shelf }: { shelf: ItemShelf }) {
 export function NewSharedShelfDialog({
   open,
   type,
-  unit,
   onClose,
   onCreated,
 }: {
   open: boolean;
   type: ShelfTab;
-  /** "movies", "books". */
-  unit: string;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
@@ -98,9 +100,9 @@ export function NewSharedShelfDialog({
         <DialogHeader>
           <DialogTitle>New shared shelf</DialogTitle>
           <DialogDescription>
-            A separate shelf of {unit} for you and the people you invite. Everyone on it can add,
-            change and remove things, and shares the same notes and progress. Your own shelf stays
-            private.
+            A separate shelf of {SHELF_THINGS[type]} for you and the people you invite. Everyone on
+            it can add, change and remove things, and shares the same notes and progress. Your own
+            shelf stays private.
           </DialogDescription>
         </DialogHeader>
         <NewShelfForm type={type} onCreated={onCreated} />
