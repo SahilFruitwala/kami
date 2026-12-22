@@ -1,9 +1,10 @@
 import "@tanstack/react-start/server-only";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import type {
   HabitLinkEvent,
   LinkOutcome,
+  LinkSourceType,
   LinkSuggestion,
   MilestoneLinkEvent,
   ReadingLink,
@@ -35,6 +36,9 @@ import {
   compassMilestones,
   entityLinks,
   folders,
+  movies,
+  tvShows,
+  watchedEpisodes,
   type CompassHabitRow,
 } from "@/lib/schema";
 import { findOwnedItem } from "@/lib/shelves-db.server";
@@ -52,12 +56,15 @@ export {
 };
 
 /**
- * Links from reading to Compass. Always opt-in: with no link, reading does
- * nothing here. A link's mode decides what happens: `auto` counts it and
- * offers Undo, `ask` offers it and waits, `off` is quiet.
+ * Links from reading and watching to Compass. Always opt-in: with no link,
+ * nothing happens here. A link's mode decides what happens: `auto` counts it
+ * and offers Undo, `ask` offers it and waits, `off` is quiet.
  *
  * - A book feeds a done / not-done habit as its progress moves, and a
  *   milestone when it is finished.
+ * - A series feeds a habit as its episodes are ticked, however many at once,
+ *   and a milestone when it is finished. A movie feeds either when it is
+ *   watched. Unticking takes back exactly what was added (see `syncItems`).
  * - A saved-post folder feeds a habit when an article in it is archived. The
  *   library saves offline-first, so there is nowhere to ask: folder links tick
  *   automatically or not at all.
@@ -73,7 +80,8 @@ const toLink = (
   source: { title: string; status: string | null } | null = null,
 ): ReadingLink => ({
   id: r.id,
-  sourceType: r.sourceType === "folder" ? "folder" : "book",
+  // The column also allows "article", which nothing has ever written.
+  sourceType: r.sourceType as LinkSourceType,
   sourceId: r.sourceId,
   sourceTitle: source?.title ?? null,
   sourceStatus: source?.status ?? null,
@@ -111,7 +119,7 @@ async function activeCheckHabit(
     .limit(1);
   if (!habit || habit.archivedAt) throw notFound("That habit no longer exists.");
   if (habit.kind !== "check") {
-    throw badRequest("Reading can only be linked to a done / not-done habit for now.");
+    throw badRequest("Only a done / not-done habit can be linked for now.");
   }
   return habit;
 }
@@ -145,16 +153,22 @@ export async function listLinks(
     .select()
     .from(entityLinks)
     .where(and(...where));
-  const ids = (type: string) => rows.filter((r) => r.sourceType === type).map((r) => r.sourceId);
-  const bookIds = ids("book");
+  const ids = (type: LinkSourceType) =>
+    rows.filter((r) => r.sourceType === type).map((r) => r.sourceId);
   const folderIds = ids("folder");
   // Titles come only from sources this user's own links point at.
-  const bookRows = bookIds.length
-    ? await db
-        .select({ id: books.id, title: books.title, status: books.status })
-        .from(books)
-        .where(inArray(books.id, bookIds))
-    : [];
+  const shelfRows = async (table: typeof books | typeof tvShows | typeof movies, of: string[]) =>
+    of.length
+      ? db
+          .select({ id: table.id, title: table.title, status: table.status })
+          .from(table)
+          .where(inArray(table.id, of))
+      : [];
+  const shelved = [
+    ...(await shelfRows(books, ids("book"))),
+    ...(await shelfRows(tvShows, ids("tv"))),
+    ...(await shelfRows(movies, ids("movie"))),
+  ];
   const folderRows = folderIds.length
     ? await db
         .select({ id: folders.id, name: folders.name })
@@ -162,7 +176,7 @@ export async function listLinks(
         .where(and(eq(folders.userId, userId), inArray(folders.id, folderIds)))
     : [];
   const sourceOf = new Map<string, { title: string; status: string | null }>([
-    ...bookRows.map((b) => [b.id, { title: b.title, status: b.status }] as const),
+    ...shelved.map((s) => [s.id, { title: s.title, status: s.status }] as const),
     ...folderRows.map((f) => [f.id, { title: f.name, status: null }] as const),
   ]);
   return rows.map((r) => toLink(r, sourceOf.get(r.sourceId) ?? null));
@@ -238,14 +252,17 @@ export async function suggestLinks(
   });
 }
 
+const SOURCE_NAMES = { book: "Book", tv: "Series", movie: "Movie" } as const;
+
 export async function createLink(
   userId: string,
   input: z.output<typeof linkInput>,
 ): Promise<ReadingLink> {
   const db = await getDb();
 
-  if (input.sourceType === "book") {
-    if (!(await findOwnedItem(userId, "book", input.sourceId))) throw notFound("Book not found.");
+  if (input.sourceType !== "folder") {
+    if (!(await findOwnedItem(userId, input.sourceType, input.sourceId)))
+      throw notFound(`${SOURCE_NAMES[input.sourceType]} not found.`);
   } else {
     const [folder] = await db
       .select({ id: folders.id })
@@ -376,7 +393,273 @@ async function addReading(
   return { before, after: { counted } };
 }
 
-/** "Log it" and "Undo": add or take back reading on a recent day. */
+// ---------- Series and movies ----------
+
+type MediaType = "tv" | "movie";
+const mediaUnit = (type: MediaType) => (type === "tv" ? "episodes" : "movies");
+
+/** How an episode is named in a contribution's `items`. */
+export const episodeKey = (season: number, number: number) => `${season}:${number}`;
+/** A movie is one thing: either watched or not. */
+const MOVIE_ITEM = "movie";
+
+/** Check-ins can change for today and this many days before; older days are history. */
+const DAYS_BACK = 6;
+
+type Tx = Parameters<Parameters<AppDb["transaction"]>[0]>[0];
+
+/** What is ticked on the shelf right now for a link's source. */
+async function tickedItems(tx: Tx, link: LinkRow): Promise<Set<string>> {
+  if (link.sourceType === "movie") {
+    const [movie] = await tx
+      .select({ status: movies.status })
+      .from(movies)
+      .where(eq(movies.id, link.sourceId))
+      .limit(1);
+    return new Set(movie?.status === "done" ? [MOVIE_ITEM] : []);
+  }
+  const rows = await tx
+    .select({ season: watchedEpisodes.season, number: watchedEpisodes.number })
+    .from(watchedEpisodes)
+    .where(eq(watchedEpisodes.itemId, link.sourceId));
+  return new Set(rows.map((r) => episodeKey(r.season, r.number)));
+}
+
+/**
+ * Bring a series or movie link's days in line with the shelf, then change one
+ * day: anything no longer ticked is taken off the last 7 days, `drop` leaves
+ * `day` and `add` joins it. A day with nothing left loses its automatic tick.
+ *
+ * Each day remembers what it is made of, so this is exact and safe to repeat:
+ * nothing counts twice, goes below zero, or takes back what this link never
+ * added. Days outside the window keep what they had, so clearing a series to
+ * watch it again doesn't rewrite old streaks. The link's row is locked, and the
+ * shelf read after that, so two ticks at once can't lose one another.
+ */
+async function syncItems(
+  db: AppDb,
+  link: LinkRow,
+  change: {
+    today: string;
+    day: string;
+    label: string;
+    add?: string[];
+    /** Only add when the day already counts through this link. */
+    joinOnly?: boolean;
+    drop?: string[];
+  },
+): Promise<{ added: string[]; changed: boolean }> {
+  return db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ id: entityLinks.id })
+      .from(entityLinks)
+      .where(eq(entityLinks.id, link.id))
+      .for("update");
+    if (!held) return { added: [], changed: false };
+
+    const ticked = await tickedItems(tx, link);
+    const rows = await tx
+      .select({ day: compassLogContributions.day, items: compassLogContributions.items })
+      .from(compassLogContributions)
+      .where(
+        and(
+          eq(compassLogContributions.linkId, link.id),
+          gte(compassLogContributions.day, addDays(change.today, -DAYS_BACK)),
+        ),
+      );
+    const before = new Map(rows.map((r) => [r.day, r.items]));
+    const dropped = new Set(change.drop);
+    const after = new Map(
+      rows.map((r) => [
+        r.day,
+        r.items.filter((k) => ticked.has(k) && !(r.day === change.day && dropped.has(k))),
+      ]),
+    );
+
+    const onDay = after.get(change.day) ?? [];
+    const taken = new Set([...after.values()].flat());
+    const added =
+      change.joinOnly && onDay.length === 0
+        ? []
+        : [...new Set(change.add)].filter((k) => ticked.has(k) && !taken.has(k));
+    if (added.length) after.set(change.day, [...onDay, ...added]);
+
+    let changed = false;
+    for (const [day, items] of after) {
+      // Items are only ever filtered out or appended, so the same length with nothing added is the same day.
+      const appended = day === change.day && added.length > 0;
+      if (!appended && items.length === before.get(day)?.length) continue;
+      changed = true;
+      if (items.length === 0) {
+        await tx
+          .delete(compassLogContributions)
+          .where(
+            and(eq(compassLogContributions.linkId, link.id), eq(compassLogContributions.day, day)),
+          );
+        continue;
+      }
+      const values = { amount: items.length, items, counted: true, label: change.label };
+      await tx
+        .insert(compassLogContributions)
+        .values({
+          linkId: link.id,
+          habitId: link.targetId,
+          userId: link.userId,
+          day,
+          unit: mediaUnit(link.sourceType as MediaType),
+          ...values,
+        })
+        .onConflictDoUpdate({
+          target: [compassLogContributions.linkId, compassLogContributions.day],
+          set: { ...values, updatedAt: new Date() },
+        });
+    }
+    return { added, changed };
+  });
+}
+
+/** Whether a habit already counts as done that day, by hand or through any link. */
+async function dayDone(db: AppDb, habitId: string, day: string): Promise<boolean> {
+  const [manual] = await db
+    .select({ day: compassLogs.day })
+    .from(compassLogs)
+    .where(and(eq(compassLogs.habitId, habitId), eq(compassLogs.day, day)))
+    .limit(1);
+  if (manual) return true;
+  const [auto] = await db
+    .select({ day: compassLogContributions.day })
+    .from(compassLogContributions)
+    .where(
+      and(
+        eq(compassLogContributions.habitId, habitId),
+        eq(compassLogContributions.day, day),
+        eq(compassLogContributions.counted, true),
+      ),
+    )
+    .limit(1);
+  return !!auto;
+}
+
+/**
+ * Called after a series' ticks or a movie's status change. `ticked` is what
+ * this change newly ticked (empty when it only unticked). However many
+ * episodes that is, it is one tick for today. Like `onBookProgress`, it never
+ * throws into the save that triggered it.
+ */
+async function onMediaChanged(
+  userId: string,
+  type: MediaType,
+  source: { id: string; title: string },
+  ticked: string[],
+): Promise<LinkOutcome> {
+  try {
+    const db = await getDb();
+    // Every mode: taking back what was counted applies even to a link since switched off.
+    const links = await db
+      .select()
+      .from(entityLinks)
+      .where(
+        and(
+          eq(entityLinks.userId, userId),
+          eq(entityLinks.sourceType, type),
+          eq(entityLinks.sourceId, source.id),
+          eq(entityLinks.targetType, "habit"),
+        ),
+      );
+    const out: LinkOutcome = { applied: [], suggestions: [] };
+    if (links.length === 0) return out;
+
+    const { today } = await clockFor(db, userId);
+    for (const link of links) {
+      const [habit] = await db
+        .select()
+        .from(compassHabits)
+        .where(and(eq(compassHabits.id, link.targetId), isNull(compassHabits.archivedAt)))
+        .limit(1);
+      const counts =
+        !!habit &&
+        habit.kind === "check" &&
+        today >= habit.createdOn &&
+        link.mode !== "off" &&
+        ticked.length > 0;
+      const wasDone = counts && (await dayDone(db, habit.id, today));
+      const r = await syncItems(db, link, {
+        today,
+        day: today,
+        label: source.title,
+        add: counts ? ticked : [],
+        // Once today was accepted, more episodes belong to it without asking again.
+        joinOnly: link.mode === "ask",
+      });
+      if (r.changed) out.changed = true;
+      if (!counts || wasDone) continue;
+      const items = link.mode === "auto" ? r.added : ticked;
+      if (items.length === 0) continue;
+      (link.mode === "auto" ? out.applied : out.suggestions).push({
+        kind: "habit",
+        linkId: link.id,
+        habitId: habit.id,
+        habitName: habit.name,
+        day: today,
+        delta: items.length,
+        unit: mediaUnit(type),
+        items,
+        label: source.title,
+      });
+    }
+    return out;
+  } catch (err) {
+    console.error("[reading-links] onMediaChanged failed", err);
+    return { applied: [], suggestions: [] };
+  }
+}
+
+/** After episodes were ticked or unticked; `finished` when that completed the series. */
+export async function onEpisodesChanged(
+  userId: string,
+  show: { id: string; title: string },
+  ticked: string[],
+  finished: boolean,
+): Promise<LinkOutcome> {
+  const out = await onMediaChanged(userId, "tv", show, ticked);
+  return finished ? merged(out, await onFinished(userId, "tv", show)) : out;
+}
+
+/** After a movie became watched, or stopped being. */
+export async function onMovieWatched(
+  userId: string,
+  movie: { id: string; title: string },
+  watched: boolean,
+): Promise<LinkOutcome> {
+  const out = await onMediaChanged(userId, "movie", movie, watched ? [MOVIE_ITEM] : []);
+  return watched ? merged(out, await onFinished(userId, "movie", movie)) : out;
+}
+
+const merged = (a: LinkOutcome, b: LinkOutcome): LinkOutcome => ({
+  ...a,
+  applied: [...a.applied, ...b.applied],
+  suggestions: [...a.suggestions, ...b.suggestions],
+});
+
+/** Forget links from something being deleted. Days it already counted stay. */
+export async function deleteLinksFrom(
+  tx: Tx,
+  userId: string,
+  sourceType: LinkSourceType,
+  sourceId: string,
+): Promise<void> {
+  await tx
+    .delete(entityLinks)
+    .where(
+      and(
+        eq(entityLinks.userId, userId),
+        eq(entityLinks.sourceType, sourceType),
+        eq(entityLinks.sourceId, sourceId),
+      ),
+    );
+}
+
+/** "Yes" and "Undo": add to a recent day, or take it back. */
 export async function applyContribution(
   userId: string,
   linkId: string,
@@ -384,13 +667,24 @@ export async function applyContribution(
 ): Promise<void> {
   const db = await getDb();
   const link = await ownedLink(db, userId, linkId);
-  if (link.targetType !== "habit" || link.sourceType !== "book") {
-    throw badRequest("That link doesn't count reading toward a habit.");
+  const media = link.sourceType === "tv" || link.sourceType === "movie";
+  if (link.targetType !== "habit" || (!media && link.sourceType !== "book")) {
+    throw badRequest("That link doesn't count toward a habit.");
+  }
+  if (media !== "items" in input) {
+    throw badRequest("That isn't something this link counts.");
   }
   const habit = await activeCheckHabit(db, userId, link.targetId);
   const { today } = await clockFor(db, userId);
-  if (input.day > today || input.day < addDays(today, -6) || input.day < habit.createdOn) {
-    throw badRequest("Reading can be changed for today and the 6 days before only.");
+  if (input.day > today || input.day < addDays(today, -DAYS_BACK) || input.day < habit.createdOn) {
+    throw badRequest("This can be changed for today and the 6 days before only.");
+  }
+  if ("items" in input) {
+    const source = await findOwnedItem(userId, link.sourceType as MediaType, link.sourceId);
+    if (!source) throw notFound("That isn't on your shelf any more.");
+    const change = input.counted ? { add: input.items } : { drop: input.items };
+    await syncItems(db, link, { today, day: input.day, label: source.title, ...change });
+    return;
   }
   const book = await findOwnedItem(userId, "book", link.sourceId);
   await addReading(db, link, habit.id, input.day, input.delta, input.unit, book?.title ?? "A book");
@@ -489,13 +783,17 @@ export async function onBookProgress(
 }
 
 /**
- * Called when a book becomes finished (its progress reaches the end, or it is
- * marked read). Completes the milestones it is linked to (`auto`) or offers to
- * (`ask`). Like `onBookProgress`, it never throws into the save that triggered it.
+ * Called when a book, series or movie becomes finished (a book's progress
+ * reaches the end, a series' last episode is ticked, or it is marked read or
+ * watched). Completes the milestones it is linked to (`auto`) or offers to
+ * (`ask`). A milestone is not reopened if the source is later unfinished: that
+ * could be a rewatch, or a milestone ticked by hand. Like `onBookProgress`, it
+ * never throws into the save that triggered it.
  */
-export async function onBookFinished(
+export async function onFinished(
   userId: string,
-  book: { id: string; title: string },
+  sourceType: Exclude<LinkSourceType, "folder">,
+  source: { id: string; title: string },
 ): Promise<LinkOutcome> {
   const out: LinkOutcome = { applied: [], suggestions: [] };
   try {
@@ -506,8 +804,8 @@ export async function onBookFinished(
       .where(
         and(
           eq(entityLinks.userId, userId),
-          eq(entityLinks.sourceType, "book"),
-          eq(entityLinks.sourceId, book.id),
+          eq(entityLinks.sourceType, sourceType),
+          eq(entityLinks.sourceId, source.id),
           eq(entityLinks.targetType, "milestone"),
           ne(entityLinks.mode, "off"),
         ),
@@ -518,10 +816,11 @@ export async function onBookFinished(
       if (!m || m.doneAt) continue;
       const event: MilestoneLinkEvent = {
         kind: "milestone",
+        sourceType,
         linkId: link.id,
         milestoneId: m.id,
         milestoneTitle: m.title,
-        label: book.title,
+        label: source.title,
       };
       if (link.mode === "auto") {
         await db
@@ -535,7 +834,7 @@ export async function onBookFinished(
     }
     return out;
   } catch (err) {
-    console.error("[reading-links] onBookFinished failed", err);
+    console.error("[reading-links] onFinished failed", err);
     return { applied: [], suggestions: [] };
   }
 }

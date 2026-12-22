@@ -1,12 +1,12 @@
 import { Link2Off } from "lucide-react";
 import {
   describeNotice,
-  useBookLinks,
   useCreateLink,
   useLinkNotices,
   useLinkSuggestions,
   useRemoveLink,
   useSetLinkMode,
+  useSourceLinks,
 } from "@/hooks/use-reading-links.ts";
 import { useCompass } from "@/hooks/use-compass.ts";
 import type { LinkMode, ReadingLink } from "@/lib/api/reading-links";
@@ -100,12 +100,12 @@ function TargetRow({
  */
 export function BookHabitLinks({ bookId }: { bookId: string }) {
   const compass = useCompass();
-  const links = useBookLinks(bookId);
+  const links = useSourceLinks("book", bookId);
   const create = useCreateLink();
   const setMode = useSetLinkMode();
   const remove = useRemoveLink();
   const { notices, accept, undo, dismiss } = useLinkNotices(bookId);
-  const offers = useLinkSuggestions(bookId);
+  const offers = useLinkSuggestions(bookId, true);
 
   // Only done / not-done habits can take a book for now, and only unfinished milestones.
   const habits = (compass.data?.habits ?? []).filter((h) => h.kind === "check");

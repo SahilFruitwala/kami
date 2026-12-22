@@ -32,7 +32,12 @@ import { hasInProgress } from "@/lib/shelf-status.ts";
 import { isPlaceTab } from "@/lib/shelves.ts";
 import { badRequest, conflict, notFound } from "@/server/http";
 import { resolveMovieImport, type ShelvedMovies } from "@/lib/import/plan.ts";
-import { onBookFinished, onBookProgress } from "@/server/services/reading-links";
+import {
+  deleteLinksFrom,
+  onBookProgress,
+  onFinished,
+  onMovieWatched,
+} from "@/server/services/reading-links";
 import {
   addShelfItemBody,
   bookEditBody,
@@ -328,13 +333,25 @@ export async function setShelfItemStatus(
   }
 
   await invalidateUserCache(userId, "shelves");
-  // Marking a book read completes any milestone it is linked to (habits count
-  // reading as it happens, so "Mark read" doesn't tick one).
-  const links =
-    data.type === "book" && data.status === "done" && item.status !== "done"
-      ? await onBookFinished(userId, { id: item.id, title: item.title })
-      : undefined;
+  const links = await linksAfterStatus(userId, data.type, item, data.status);
   return { id: data.id, type: data.type, status: data.status, links };
+}
+
+/** What a status change means for linked habits and milestones. Undefined when it means nothing. */
+async function linksAfterStatus(
+  userId: string,
+  type: ShelfType,
+  item: { id: string; title: string; status: string },
+  status: string,
+) {
+  const wasDone = item.status === "done";
+  const done = status === "done";
+  if (wasDone === done) return undefined;
+  if (type === "movie") return onMovieWatched(userId, item, done);
+  // Finishing a book or series completes any milestone it is linked to. Habits
+  // count pages and episodes as they happen, so this alone doesn't tick one.
+  if (done && (type === "book" || type === "tv")) return onFinished(userId, type, item);
+  return undefined;
 }
 
 /**
@@ -431,6 +448,9 @@ export async function deleteShelfItem(userId: string, data: { type: ShelfType; i
   const table = tableForType(data.type);
   await db.transaction(async (tx) => {
     await tx.delete(table).where(eq(table.id, data.id));
+    // Links point at the item without a foreign key, so remove them with it.
+    if (data.type === "book" || data.type === "tv" || data.type === "movie")
+      await deleteLinksFrom(tx, userId, data.type, data.id);
     await tx.insert(activity).values({
       id: crypto.randomUUID(),
       listId: item.listId,
@@ -516,7 +536,7 @@ export async function setBookProgress(
   );
   // Finishing the book also completes any milestone it is linked to.
   if (status === "done" && item.status !== "done") {
-    const finished = await onBookFinished(userId, book);
+    const finished = await onFinished(userId, "book", book);
     links.applied.push(...finished.applied);
     links.suggestions.push(...finished.suggestions);
   }
