@@ -169,6 +169,7 @@ Quarterly goals, habits and check-ins. `GET` returns raw rows; weekly totals, st
 | `PATCH`  | `/api/compass/habits/:id`        | `src/routes/api/compass/habits/$id.ts`        |
 | `DELETE` | `/api/compass/habits/:id`        | `src/routes/api/compass/habits/$id.ts`        |
 | `GET`    | `/api/compass/quarters/:quarter` | `src/routes/api/compass/quarters/$quarter.ts` |
+| `GET`    | `/api/compass/review-pack`       | `src/routes/api/compass/review-pack.ts`       |
 | `PUT`    | `/api/compass/reviews`           | `src/routes/api/compass/reviews.ts`           |
 | `POST`   | `/api/compass/retro`             | `src/routes/api/compass/retro.ts`             |
 | `GET`    | `/api/compass/year/:year`        | `src/routes/api/compass/year/$year.ts`        |

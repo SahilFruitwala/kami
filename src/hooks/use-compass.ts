@@ -168,6 +168,15 @@ export function useSaveReview() {
   });
 }
 
+/** What the weekly review suggests looking at. Quiet if it fails: the review works without it. */
+export function useReviewPack() {
+  return useQuery({
+    queryKey: queryKeys.compass.reviewPack,
+    queryFn: () => compassApi.reviewPack(),
+    retry: false,
+  });
+}
+
 export function useCloseQuarter() {
   const client = useQueryClient();
   return useMutation({
