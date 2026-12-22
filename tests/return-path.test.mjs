@@ -11,6 +11,12 @@ test("refuses absolute, protocol-relative and odd targets", () => {
     "https://evil.com",
     "//evil.com/x",
     "/\\evil.com",
+    // Tabs and newlines are dropped, and dot segments resolved, when a URL is read.
+    "/\t/evil.com",
+    "\n//evil.com",
+    "/.//evil.com",
+    "/%2e//evil.com",
+    "/share/..//evil.com",
     "javascript:alert(1)",
     "",
     null,

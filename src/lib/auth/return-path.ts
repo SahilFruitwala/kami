@@ -11,6 +11,8 @@ export function safeReturnPath(raw: unknown, fallback = "/app"): string {
   try {
     const parsed = new URL(value, "https://kami.invalid");
     if (parsed.origin !== "https://kami.invalid") return fallback;
+    // `/.//host` and `/a/..//host` resolve to `//host`, which a browser reads as another site.
+    if (parsed.pathname.startsWith("//")) return fallback;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return fallback;
