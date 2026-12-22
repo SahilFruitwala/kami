@@ -9,6 +9,10 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Shelves: **Places** and **Restaurants** tabs, with a page for each entry, notes, a link and an
+  image. Mark somewhere as been, or skip it. Restaurants also keep cuisine, price and a rating.
+  Everything can be typed in by hand; servers with a `GOOGLE_PLACES_API_KEY` can also search
+  Google Maps while adding (only the place's ID and link are saved, as Google's terms require).
 - Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are
   kept as LaTeX, and
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.

@@ -53,6 +53,7 @@ embedded fallback.
 | `VITE_CLERK_PUBLISHABLE_KEY`                          | when auth on        | Clerk publishable key                                                                                                                  |
 | `CLERK_SECRET_KEY`                                    | when auth on        | Clerk secret (server only)                                                                                                             |
 | `TMDB_API_TOKEN`                                      | for movie/TV search | TMDB Bearer token; without it search returns empty                                                                                     |
+| `GOOGLE_PLACES_API_KEY`                               | optional            | Search when adding places and restaurants (Google Places API (New), billed per search); without it they are typed in by hand           |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_URL`              | optional            | Redis REST URL for read-through cache                                                                                                  |
 | `UPSTASH_REDIS_REST_TOKEN` / `UPSTASH_TOKEN`          | optional            | Redis REST token                                                                                                                       |
 | `DATABASE_POOL_MAX`                                   | optional            | pg pool size per instance (default `5`)                                                                                                |

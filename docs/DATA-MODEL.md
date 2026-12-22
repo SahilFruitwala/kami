@@ -106,18 +106,24 @@ Important constraints:
 
 ### Shelves — lists + typed items
 
-| Table                                           | Role                                                   |
-| ----------------------------------------------- | ------------------------------------------------------ |
-| `lists`                                         | Shelf container (`type`: movie, tv, book, wishlist, …) |
-| `list_members`                                  | Shared list membership (`owner` / `editor`)            |
-| `movies`, `tv_shows`, `books`, `wishlist_items` | Typed items (UI tabs)                                  |
-| `restaurants`, `places`                         | In schema; not currently exposed as primary UI tabs    |
-| `genres` + join tables                          | Genre tags for movie/TV/book                           |
-| `activity`                                      | List activity feed                                     |
-| `item_reactions`                                | Per-user reactions on items                            |
-| `watched_episodes`                              | Episode-level TV progress                              |
+| Table                                                                    | Role                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `lists`                                                                  | Shelf container (`type`: movie, tv, book, wishlist, …) |
+| `list_members`                                                           | Shared list membership (`owner` / `editor`)            |
+| `movies`, `tv_shows`, `books`, `wishlist_items`, `places`, `restaurants` | Typed items (UI tabs)                                  |
+| `genres` + join tables                                                   | Genre tags for movie/TV/book                           |
+| `activity`                                                               | List activity feed                                     |
+| `item_reactions`                                                         | Per-user reactions on items                            |
+| `watched_episodes`                                                       | Episode-level TV progress                              |
 
 Shared item fields (via `shelfBase()` in schema): `title`, `notes`, `link`, `image_url`, `status` (`to_try` \| `done` \| `abandoned`), `group_name`, `extra_metadata`, `added_by`, timestamps.
+
+Only `tv_shows` and `books` also allow `in_progress`.
+
+`places` and `restaurants` keep `address`, `price` and `rating` (text, out of 5); `restaurants` adds
+`cuisine`. The UI shows price and rating for restaurants only. `kind`, `latitude` and `longitude` are
+unused. An item picked from Google Places stores `extra_metadata.googlePlaceId` and a Maps link, never
+Google's own name or address (its terms allow only the ID to be kept).
 
 Movie/TV uniqueness (partial indexes):
 

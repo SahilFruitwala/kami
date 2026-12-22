@@ -412,8 +412,8 @@ bucket of their own. Without them, `/api/img` fetches from the source as before.
 - **Access:** the bucket is never public and images are never presigned —
   bytes only leave through the authenticated proxy, with `private` browser
   caching and `nosniff`. Stored bytes are re-sniffed and SVG is refused.
-- **Not covered:** shelf covers (posters, book covers) load straight from
-  their source. Saving an article copies its images. Images are never deleted, since other readers may share
+- **Not covered:** shelf covers on detail pages (posters, book covers) load straight from
+  their source; images for places and restaurants always go through the proxy. Saving an article copies its images. Images are never deleted, since other readers may share
   them; at R2's ~$0.015/GB-month this is cheap.
 
 ## Caching
@@ -423,7 +423,7 @@ bucket of their own. Without them, `/api/img` fetches from the source as before.
 - Key shape: `quarto:v1:u:<userId>:…`
 - Read-through via `cached()` on per-user keys built with `userFeatureKey(userId, feature, …)`; writes call `invalidateUserCache(userId, feature)`, which drops only that feature ("library" | "shelves" | "journal") for that user
 - Oversized library snapshots skip cache
-- Lookups (TMDB, books, previews) use longer TTLs
+- Lookups (TMDB, books, previews) use longer TTLs; Google Places results are never cached (its terms forbid it)
 
 Locally (no Redis): every query hits Postgres — expected.
 
@@ -441,6 +441,8 @@ flowchart TB
   Root --> Series["/shelves/series — AppShell"]
   Root --> Books["/shelves/books — AppShell"]
   Root --> Wishlist["/shelves/wishlist — AppShell"]
+  Root --> Places["/shelves/places — AppShell"]
+  Root --> Restaurants["/shelves/restaurants — AppShell"]
   Root --> Vault["/vault — AppShell"]
   Root --> Settings["/settings — AppShell"]
   Root --> Login["/login"]

@@ -103,10 +103,14 @@ row on its own `import` budget (a dry run costs a tenth).
 
 ### lookup
 
+`GET /api/lookup/status` says which optional providers have a server key (`{ places }`). `GET /api/lookup/places?q=` searches Google Places: `[]` without `GOOGLE_PLACES_API_KEY`, `502` when Google refuses or can't be reached. It is billed per call, so it has its own limit (60/hour/user, fails closed), and its results are never cached or stored because Google's terms allow keeping only the place ID.
+
 | Method | Path                                | Source                                           |
 | ------ | ----------------------------------- | ------------------------------------------------ |
 | `GET`  | `/api/lookup/books`                 | `src/routes/api/lookup/books.ts`                 |
 | `GET`  | `/api/lookup/link`                  | `src/routes/api/lookup/link.ts`                  |
+| `GET`  | `/api/lookup/places`                | `src/routes/api/lookup/places.ts`                |
+| `GET`  | `/api/lookup/status`                | `src/routes/api/lookup/status.ts`                |
 | `GET`  | `/api/lookup/tmdb`                  | `src/routes/api/lookup/tmdb.ts`                  |
 | `GET`  | `/api/lookup/watch-providers`       | `src/routes/api/lookup/watch-providers.ts`       |
 | `POST` | `/api/lookup/watch-providers-batch` | `src/routes/api/lookup/watch-providers-batch.ts` |
@@ -125,6 +129,8 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 | `POST`   | `/api/narrations/run`          | `src/routes/api/narrations/run.ts`          |
 
 ### shelves
+
+`:type` is `movie`, `tv`, `book`, `wishlist`, `place` or `restaurant`. `PATCH /api/shelves/:type/:id` takes `{ status }`, or a full record edit for books, places and restaurants (`placeEditBody`: `title`, `notes`, `link`, `imageUrl`, plus optional `address`, `cuisine`, `price`, `rating`). `POST` takes those last four in `metadata`. A place's `link` or `imageUrl` that isn't http(s) is a `400`.
 
 | Method   | Path                                  | Source                                             |
 | -------- | ------------------------------------- | -------------------------------------------------- |
