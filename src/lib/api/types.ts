@@ -44,7 +44,29 @@ export type BulkSaveLinksResult = {
   errors: { url: string; error: string }[];
 };
 
+export type ImportLinksResult = {
+  /** Rows added (with `dryRun`: rows that would be). */
+  imported: number;
+  /** Already in the library, or repeated within the request. Left untouched. */
+  skipped: number;
+  /** Rows that can't be saved (invalid, private or non-http addresses). */
+  errors: { url: string; error: string }[];
+  /** Soft problems that didn't stop a row (e.g. folder cap reached). */
+  warnings: string[];
+};
+
 /* ---------- Shelves ---------- */
+
+export type ImportMoviesResult = {
+  /** Films added (with `dryRun`: films that would be). */
+  imported: number;
+  /** Already on the shelf, or repeated within the request. Left untouched. */
+  skipped: number;
+  /** Films TMDB couldn't place; not imported. */
+  unmatched: number;
+  /** Up to 25 of the unmatched titles, for display. */
+  unmatchedTitles: string[];
+};
 
 export type ShelfDuplicate = { id: string; title: string; status: string };
 

@@ -12,6 +12,7 @@ import {
 import { and, eq, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db.server";
 import { books } from "@/lib/schema";
+import { pickTmdbMovie } from "@/lib/import/plan.ts";
 import { findOwnedItem } from "@/lib/shelves-db.server.ts";
 import { notFound } from "@/server/http";
 
@@ -167,6 +168,16 @@ export async function searchTmdb(data: z.output<typeof tmdbSearchQuery>): Promis
     },
     { skipCache: (rows) => rows.length === 0 },
   );
+}
+
+/** Search TMDB for one film by name and year (see `pickTmdbMovie`). `search` is injectable for tests. */
+export async function matchTmdbMovie(
+  title: string,
+  year?: number,
+  search: typeof searchTmdb = searchTmdb,
+): Promise<LookupResult | null> {
+  const results = await search({ q: title, kind: "movie" });
+  return pickTmdbMovie(results, title, year);
 }
 
 // ---------- Where to watch (TMDB / JustWatch) ----------

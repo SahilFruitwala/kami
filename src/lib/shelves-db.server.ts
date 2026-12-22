@@ -6,6 +6,7 @@ export {
   shelfType,
 } from "@/lib/api/schemas/shelves";
 import { getDb } from "@/lib/db.server";
+import { normalizeTitle } from "@/lib/normalize-title.ts";
 import type { ItemStatus } from "@/lib/schema";
 import {
   bookGenres,
@@ -25,14 +26,7 @@ import {
 
 /** Server-side shelf helpers shared by the read and write server functions. */
 
-/** Lowercase, punctuation-stripped title for duplicate checks (mirrors shelf). */
-export function normalizeTitle(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export { normalizeTitle };
 
 /** Keep only safe http(s) links; drop `javascript:`/`data:` etc. */
 export function safeHttpUrl(value: string | null | undefined): string | undefined {

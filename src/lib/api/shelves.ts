@@ -10,7 +10,8 @@ import type { ItemStatus } from "@/lib/schema";
 import type { ShelfCard, ShelfDetail, ShelfTab } from "@/lib/shelves";
 import { http, orNull, seg } from "./client";
 import type { LinkOutcome } from "./reading-links";
-import type { EpisodeRow, ShelfDuplicate, ShowSeasons } from "./types";
+import type { ImportMovie } from "@/lib/import/types";
+import type { EpisodeRow, ImportMoviesResult, ShelfDuplicate, ShowSeasons } from "./types";
 
 /** Every shelf kind the API accepts (tabs plus the not-yet-surfaced ones). */
 export type ShelfType = z.output<typeof shelfType>;
@@ -83,6 +84,15 @@ export const shelvesApi = {
       http.post<{ imported: number; skipped: number }>("/api/shelves/book/import", {
         source,
         books,
+      }),
+  },
+
+  movies: {
+    /** Bulk-add films from a Letterboxd export (matched on TMDB); `dryRun` matches without writing. */
+    importMovies: (movies: ImportMovie[], opts: { dryRun?: boolean } = {}) =>
+      http.post<ImportMoviesResult>("/api/shelves/movie/import", {
+        movies,
+        dryRun: opts.dryRun,
       }),
   },
 

@@ -128,6 +128,22 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
   if (page.nextCursor) void fillRemainingLibrary().catch(() => undefined);
 }
 
+/**
+ * Re-read the library from the server after a bulk import wrote rows the
+ * store has never seen. Like a boot, it replaces the loaded rows.
+ */
+export async function reloadLibraryFromServer(): Promise<void> {
+  const seq = ++bootSeq;
+  const page = await libraryApi.page({ limit: LIBRARY_BOOT_LIMIT });
+  if (seq !== bootSeq) return;
+  useLibraryStore
+    .getState()
+    .setLibrarySnapshot(page.library, page.folders, page.total, page.nextCursor == null);
+  nextPageCursor = page.nextCursor;
+  fillInflight = null;
+  if (page.nextCursor) void fillRemainingLibrary().catch(() => undefined);
+}
+
 /** Sequentially fetch every remaining page in the background. */
 async function fillRemainingLibrary(): Promise<void> {
   if (fillInflight) return fillInflight;
