@@ -50,6 +50,8 @@ separately in `extension/manifest.json`.
 - Signing in as someone else in the same browser no longer shows the last person's shelves or
   Compass for a moment.
 - Ticking an episode in two places at once no longer unticks it.
+- Editing a book, place or restaurant saves only what you changed, so an edit made elsewhere in the
+  meantime is kept. A page number you are typing no longer disappears when the page refreshes.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".
