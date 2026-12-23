@@ -9,6 +9,12 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Home: **This week**, a sentence below your shelf about the articles you archived, the highlights
+  you added and the books you read further in since your week began. It uses your timezone and the
+  first day of the week set in Compass, and links to the weekly review while that is open. Archive
+  dates and book progress are kept from now on; nothing is guessed for earlier ones, and in the
+  first week it says which day counting began. Listening time is left out, because KAMI doesn't
+  record it.
 - KAMI installs as an app. Sharing a link to it (Android) opens a confirm screen, and nothing is
   saved until you tap Save. With no connection you can look through the titles in your library and
   queue shared links, which are saved when you are back online. This works for up to 24 hours after
@@ -39,6 +45,7 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Home: the count of recent saves is labelled "saved in the last 7 days", which is what it counts.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".

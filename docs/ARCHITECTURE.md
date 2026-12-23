@@ -181,6 +181,8 @@ flowchart TB
 
 **Outbox** (`src/lib/sync-queue.ts`): library writes are plain-data ops (`{ kind: "patch", id, patch }`, …). They reach the server one at a time, in the order they were made, so a retried edit never lands on top of a newer one: an op runs at once only when nothing is queued or in flight, otherwise it waits its turn. A failed op is saved to localStorage under the signed-in user's id and retried on reconnect, on the next edit, on the next boot for that same user, or from the offline pill; the ops behind it wait. An op the server refuses for good (a 4xx other than 401, 403, 408, 425 or 429, such as 404 for a deleted item) is dropped instead. Ops older than 7 days are dropped instead of replayed, and wiping the library discards the queue. The `share-save` queue is `shared`: `/share` is often a short-lived page beside other tabs, so an op is saved before it is first sent, and tabs take turns sending (Web Locks) from what is saved, so a link is neither lost nor sent twice.
 
+**This week** (`src/server/services/reading-week.ts`): the counts on Home are made on the server, from the week's first local midnight (`dayStart` in `src/lib/compass/dates.ts`). They are cached in two halves, under "library" and "shelves", so the existing invalidation of each covers them. In the browser the query sits under the shelves keys, and the library outbox asks for it again once a write has reached the server. An archive op carries the time the reader acted, so one made offline counts in the right week.
+
 ---
 
 ## Article capture pipeline

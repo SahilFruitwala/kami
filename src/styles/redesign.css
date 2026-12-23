@@ -535,6 +535,37 @@
   align-items: baseline;
   justify-content: space-between;
 }
+/* This week: a sentence, not a scoreboard. The line keeps the same height while it
+   is being looked up, so the page doesn't move when it lands. */
+.rd-week-line,
+.rd-week-wait {
+  margin-top: 14px;
+  max-width: 68ch;
+  min-height: 1.5em;
+  font-family: var(--read);
+  font-size: 20px;
+  line-height: 1.5;
+}
+.rd-week-line {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.rd-week-wait {
+  display: block;
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+.rd-week-note {
+  margin-top: 6px;
+  max-width: 60ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.rd-week-retry {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .rd-covers-row {
   margin-top: 18px;
   display: grid;
@@ -603,6 +634,9 @@
   }
   .rd-covers-row {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .rd-week-wait {
+    min-height: 3em;
   }
 }
 @media (prefers-reduced-motion: reduce) {

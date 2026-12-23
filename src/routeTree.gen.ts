@@ -19,6 +19,7 @@ import { Route as ShareRouteImport } from './routes/share'
 import { Route as ShelvesRouteRouteImport } from './routes/shelves/route'
 import { Route as VaultRouteImport } from './routes/vault'
 import { Route as ApiImgRouteImport } from './routes/api/img'
+import { Route as ApiReadingWeekRouteImport } from './routes/api/reading-week'
 import { Route as CompassIndexRouteImport } from './routes/compass/index'
 import { Route as CompassYearRouteImport } from './routes/compass/year'
 import { Route as LoginSplatRouteImport } from './routes/login.$'
@@ -152,6 +153,11 @@ const VaultRoute = VaultRouteImport.update({
 const ApiImgRoute = ApiImgRouteImport.update({
   id: '/api/img',
   path: '/api/img',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReadingWeekRoute = ApiReadingWeekRouteImport.update({
+  id: '/api/reading-week',
+  path: '/api/reading-week',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompassIndexRoute = CompassIndexRouteImport.update({
@@ -599,6 +605,7 @@ export interface FileRoutesByFullPath {
   '/share': typeof ShareRoute
   '/vault': typeof VaultRoute
   '/api/img': typeof ApiImgRoute
+  '/api/reading-week': typeof ApiReadingWeekRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
@@ -694,6 +701,7 @@ export interface FileRoutesByTo {
   '/share': typeof ShareRoute
   '/vault': typeof VaultRoute
   '/api/img': typeof ApiImgRoute
+  '/api/reading-week': typeof ApiReadingWeekRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
@@ -791,6 +799,7 @@ export interface FileRoutesById {
   '/share': typeof ShareRoute
   '/vault': typeof VaultRoute
   '/api/img': typeof ApiImgRoute
+  '/api/reading-week': typeof ApiReadingWeekRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
@@ -889,6 +898,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/vault'
     | '/api/img'
+    | '/api/reading-week'
     | '/compass/year'
     | '/login/$'
     | '/shelves/wishlist'
@@ -984,6 +994,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/vault'
     | '/api/img'
+    | '/api/reading-week'
     | '/compass/year'
     | '/login/$'
     | '/shelves/wishlist'
@@ -1080,6 +1091,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/vault'
     | '/api/img'
+    | '/api/reading-week'
     | '/compass/year'
     | '/login/$'
     | '/shelves/wishlist'
@@ -1177,6 +1189,7 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   VaultRoute: typeof VaultRoute
   ApiImgRoute: typeof ApiImgRoute
+  ApiReadingWeekRoute: typeof ApiReadingWeekRoute
   CompassYearRoute: typeof CompassYearRoute
   LoginSplatRoute: typeof LoginSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
@@ -1319,6 +1332,13 @@ declare module '@tanstack/react-router' {
       path: '/api/img'
       fullPath: '/api/img'
       preLoaderRoute: typeof ApiImgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reading-week': {
+      id: '/api/reading-week'
+      path: '/api/reading-week'
+      fullPath: '/api/reading-week'
+      preLoaderRoute: typeof ApiReadingWeekRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/compass/': {
@@ -1971,6 +1991,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   VaultRoute: VaultRoute,
   ApiImgRoute: ApiImgRoute,
+  ApiReadingWeekRoute: ApiReadingWeekRoute,
   CompassYearRoute: CompassYearRoute,
   LoginSplatRoute: LoginSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,

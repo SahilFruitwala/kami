@@ -83,6 +83,10 @@ reached (reported in `warnings`); highlights are capped like the reader's. With
 Response `{ imported, skipped, errors: [{ url, error }], warnings }`. Rate limited per
 row on its own `import` budget (a dry run costs a tenth).
 
+`PATCH /api/library/items/:id` with `archived: true` dates the archiving. A change sent late can add
+`archivedAgoMs`, how long ago the reader made it (an age, so a wrong device clock doesn't matter). It
+is kept between 0 and 7 days and never before the article was saved; without it, the date is now.
+
 | Method   | Path                        | Source                                    |
 | -------- | --------------------------- | ----------------------------------------- |
 | `POST`   | `/api/library/bulk`         | `src/routes/api/library/bulk.ts`          |
@@ -177,6 +181,14 @@ Quarterly goals, habits and check-ins. `GET` returns raw rows; weekly totals, st
 Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to backdate a habit. For a habit's first week, `PUT /api/compass/logs` accepts any day since that start; after that only today and the 6 days before.
 
 `GET /api/compass/review-pack` returns what the weekly review suggests, at most three of each: `paused` books (`pausedOn` is null when the date isn't known), the oldest `inbox` articles and unfinished `seasons`. It only reads. Series come from TMDB and are left out when it is slow or down.
+
+### reading-week
+
+`GET /api/reading-week?timezone=` counts what the reader did since their week began, for "This week" on Home: `{ today, weekStart, archived, highlights, books, countedFrom }`. `timezone` is an IANA name; without a valid one, the zone saved in Compass is used. The week starts on the day set in Compass. `archived` counts articles archived this week and still archived, `highlights` those added and still kept, `books` different books further on than when the week began. `countedFrom` is a day only in the week KAMI began keeping these dates, for accounts older than that; otherwise null.
+
+| Method | Path                | Source                           |
+| ------ | ------------------- | -------------------------------- |
+| `GET`  | `/api/reading-week` | `src/routes/api/reading-week.ts` |
 
 ### reading-links
 
