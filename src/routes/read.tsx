@@ -48,16 +48,9 @@ function Read() {
   const fetchedFor = useRef<string | null>(null);
   const [fetchError, setFetchError] = useState("");
 
-  const openItem = useLibraryStore((s) => {
-    if (!search.id) return null;
-    // The server may have given an article saved offline another id since it was opened.
-    const now = s.renamedItems[search.id];
-    return (
-      s.library.find((row) => row.id === search.id) ??
-      (now ? s.library.find((row) => row.id === now) : undefined) ??
-      null
-    );
-  });
+  const openItem = useLibraryStore((s) =>
+    search.id ? (s.library.find((row) => row.id === search.id) ?? null) : null,
+  );
   const archiveItem = useLibraryStore((s) => s.archiveItem);
   const upsertItem = useLibraryStore((s) => s.upsertItem);
 

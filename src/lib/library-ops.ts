@@ -2,11 +2,11 @@ import type { LibraryItemPatch, LibraryTagOp } from "@/lib/api/library";
 import {
   applyCollectionOp,
   dropArticle,
+  type Anchors,
   type Collection,
   type CollectionOp,
 } from "@/lib/collections";
-import { applyHighlightOps, applyTagOps } from "@/lib/item-ops";
-import type { Folder, Highlight, LibraryItem } from "@/lib/library-item";
+import type { Folder, LibraryItem } from "@/lib/library-item";
 
 /** Library writes as data, so the outbox can be saved and replayed after a reload. */
 export type LibraryOp =
@@ -23,24 +23,19 @@ export function isCollectionOp(op: LibraryOp): op is CollectionOp {
   return op.kind.startsWith("collection");
 }
 
-/** The same op with its article ids passed through `rename`. An upsert keeps its own. */
-export function renameArticles(op: LibraryOp, rename: (id: string) => string): LibraryOp {
+/** The same op with its article ids passed through `rename`; the op itself when none changed. */
+export function renameArticles(op: CollectionOp, rename: (id: string) => string): CollectionOp {
+  if (articlesIn(op).every((id) => rename(id) === id)) return op;
+  const anchors = (after: Anchors) => after.map((id) => (id === null ? null : rename(id)));
   switch (op.kind) {
-    case "patch":
-    case "remove":
-      return { ...op, id: rename(op.id) };
     case "collectionAdd":
       return {
         ...op,
         articleIds: op.articleIds.map(rename),
-        ...(op.after ? { after: op.after.map((a) => (a === null ? null : rename(a))) } : {}),
+        ...(op.after ? { after: anchors(op.after) } : {}),
       };
     case "collectionMove":
-      return {
-        ...op,
-        articleId: rename(op.articleId),
-        after: op.after.map((a) => (a === null ? null : rename(a))),
-      };
+      return { ...op, articleId: rename(op.articleId), after: anchors(op.after) };
     case "collectionRemove":
       return { ...op, articleId: rename(op.articleId) };
     case "collectionReplace":
@@ -50,57 +45,27 @@ export function renameArticles(op: LibraryOp, rename: (id: string) => string): L
   }
 }
 
-/** Every article an op names, other than one it saves. */
-export function articlesIn(op: LibraryOp): string[] {
-  const ids: string[] = [];
-  renameArticles(op, (id) => {
-    ids.push(id);
-    return id;
-  });
-  return ids;
-}
-
-function patchItem(row: LibraryItem, patch: LibraryItemPatch): LibraryItem {
-  const { tagOps, highlightOps, tags, highlights, ...fields } = patch;
-  const next: LibraryItem = { ...row, ...fields };
-  if (tags) next.tags = tags;
-  if (tagOps) next.tags = applyTagOps(next.tags, tagOps);
-  if (highlights) next.highlights = highlights as Highlight[];
-  if (highlightOps) {
-    next.highlights = applyHighlightOps(
-      next.highlights,
-      highlightOps as Parameters<typeof applyHighlightOps>[1],
-    );
+/** Every article an op names. */
+export function articlesIn(op: CollectionOp): string[] {
+  const named = (after: Anchors = []) => after.filter((id) => id !== null);
+  switch (op.kind) {
+    case "collectionAdd":
+      return [...op.articleIds, ...named(op.after)];
+    case "collectionMove":
+      return [op.articleId, ...named(op.after)];
+    case "collectionRemove":
+      return [op.articleId];
+    case "collectionReplace":
+      return [op.from, op.to];
+    default:
+      return [];
   }
-  return next;
 }
 
 /**
- * Rows the server sent, with changes this device made that it may not have had
- * yet: still queued, or sent while the rows were on their way. Safe to apply
- * to rows that already have them. `additions: false` leaves out articles that
- * aren't among the rows (later pages of a list whose first page had them).
+ * The server's collections, with changes this device made that it may not have
+ * had yet. Safe to apply to collections that already have them.
  */
-export function replayOnArticles(
-  rows: LibraryItem[],
-  ops: readonly LibraryOp[],
-  { additions = true }: { additions?: boolean } = {},
-): LibraryItem[] {
-  let next = rows;
-  for (const op of ops) {
-    if (op.kind === "patch") {
-      next = next.map((row) => (row.id === op.id ? patchItem(row, op.patch) : row));
-    } else if (op.kind === "remove") {
-      next = next.filter((row) => row.id !== op.id);
-    } else if (op.kind === "upsert" && additions) {
-      const { item } = op;
-      if (!next.some((row) => row.id === item.id || row.url === item.url)) next = [item, ...next];
-    }
-  }
-  return next;
-}
-
-/** The same for collections. */
 export function replayOnCollections(
   collections: Collection[],
   ops: readonly LibraryOp[],

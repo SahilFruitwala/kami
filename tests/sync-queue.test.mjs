@@ -289,43 +289,48 @@ describe("shared queue (several tabs)", () => {
     assert.deepEqual(r.ran, [{ n: 1 }]);
   });
 
-  it("doesn't call an op waiting while it is sent for the first time", async () => {
+  it("names every op not answered yet, the one being sent first", async () => {
     const waits = [];
     const run = () => new Promise((resolve, reject) => waits.push({ resolve, reject }));
-    const q = createSyncQueue("t-first", run, { shared: true });
+    const q = createSyncQueue("t-waiting", run);
     q.start("u1");
     q.sync("a", { n: 1 });
+    q.sync("b", { n: 2 });
+    assert.deepEqual(q.waiting(), [{ n: 1 }, { n: 2 }]);
+    waits[0].resolve();
     await tick();
-    assert.equal(q.pending(), 0);
-    assert.deepEqual(q.ops(), [{ n: 1 }]);
-    await quiet(async () => {
-      waits[0].reject(new Error("offline"));
-      await tick();
-    })();
-    assert.equal(q.pending(), 1);
+    assert.deepEqual(q.waiting(), [{ n: 2 }]);
+    waits[1].resolve();
+    await tick();
+    assert.deepEqual(q.waiting(), []);
+    q.sync("c", { n: 3 });
+    q.stop();
+    assert.deepEqual(q.waiting(), [], "signed out: it isn't this user's any more");
   });
 
-  it("changes queued ops for good, and names the ones refused", async () => {
-    const refused = [];
-    let up = false;
-    const run = async () => {
-      throw Object.assign(new Error("no"), { gone: up });
-    };
-    const q = createSyncQueue("t-rewrite", run, {
-      shared: true,
-      isPermanent: (err) => err.gone,
-      onRefused: (op) => refused.push(op.n),
-    });
+  it("changes queued ops for good, and writes nothing when none change", async () => {
+    let rejectFirst;
+    const ran = [];
+    const run = (op) =>
+      rejectFirst
+        ? (ran.push(op.n), Promise.resolve())
+        : new Promise((_, reject) => (rejectFirst = reject));
+    const q = createSyncQueue("t-rewrite", run);
     q.start("u1");
-    await quiet(async () => {
-      q.sync("a", { n: 1 });
-      await tick();
-      q.rewrite((op) => ({ n: op.n + 10 }));
-      assert.deepEqual(saved("t-rewrite"), [11]);
-      up = true;
-      await q.flush();
-    })();
-    assert.deepEqual(refused, [11]);
+    q.sync("a", { n: 1 });
+    q.sync("b", { n: 2 });
+    q.rewrite((op) => ({ n: op.n + 10 }));
+    assert.deepEqual(saved("t-rewrite"), [12]);
+    // What another tab saved since stays put.
+    store.delete("kami-outbox:t-rewrite:u1");
+    q.rewrite((op) => op);
     assert.deepEqual(saved("t-rewrite"), []);
+    await quiet(async () => {
+      rejectFirst(new Error("offline"));
+      await tick();
+    })();
+    assert.deepEqual(saved("t-rewrite"), [11, 12]);
+    await q.flush();
+    assert.deepEqual(ran, [11, 12]);
   });
 });

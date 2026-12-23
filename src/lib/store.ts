@@ -20,46 +20,32 @@ import {
   type Place,
 } from "./collections.ts";
 
-type Remote = typeof import("./library-remote.ts");
-let remote: Remote | null = null;
-/** Writes made before the sync layer loaded, in order. */
-let early: ((m: Remote) => void)[] = [];
+let lastWrite: Promise<unknown> = Promise.resolve();
 
-function runRemote(m: Remote, run: (m: Remote) => void) {
-  try {
-    run(m);
-  } catch (err) {
-    console.error("[library]", err);
-  }
-}
-
-/** Send a write in the order it was made: one often depends on the one before it. */
-function remoteSync(run: (m: Remote) => void) {
-  if (remote) {
-    runRemote(remote, run);
-    return;
-  }
-  early.push(run);
-  if (early.length > 1) return;
-  import("./library-remote.ts").then(
-    (m) => {
-      remote = m;
-      const waiting = early;
-      early = [];
-      for (const fn of waiting) runRemote(m, fn);
-    },
-    (err) => {
-      early = [];
-      console.error("[library]", err);
-    },
-  );
+/**
+ * In the order they were made: imports started while the module is loading can
+ * resolve in any order, and a write often depends on the one before it.
+ */
+function remoteSync(run: (m: typeof import("./library-remote.ts")) => void) {
+  lastWrite = Promise.all([import("./library-remote.ts"), lastWrite])
+    .then(([m]) => run(m))
+    .catch((err) => console.error("[library]", err));
 }
 
 /**
  * Places in collections that articles had when they were deleted this session,
- * by id and by URL, so bringing one back (undo, saving it again) restores them.
+ * by id, so bringing one back (undo, or saving its URL again) restores them.
  */
-const deletedPlaces = new Map<string, Place[]>();
+const deletedPlaces = new Map<string, { url: string; places: Place[] }>();
+
+function takeDeletedPlaces(item: LibraryItem): Place[] {
+  for (const [id, { url, places }] of deletedPlaces) {
+    if (id !== item.id && url !== item.url) continue;
+    deletedPlaces.delete(id);
+    return places;
+  }
+  return [];
+}
 
 /**
  * Note fields are edited per keystroke; coalesce their server writes so a
@@ -110,8 +96,6 @@ type LibraryState = {
   libraryStalled: boolean;
   /** Reading lists, oldest first; each in the reader's own order. */
   collections: Collection[];
-  /** Ids the server replaced since the page loaded, old to new, for links already open. */
-  renamedItems: Record<string, string>;
   upsertItem: (item: LibraryItem, opts?: { sync?: boolean }) => void;
   archiveItem: (id: string, archived: boolean) => void;
   removeItem: (id: string) => void;
@@ -134,15 +118,11 @@ type LibraryState = {
   setItemNote: (itemId: string, note: string) => void;
   /** Mirror tags/folders the server already saved (auto-organise), without syncing back. */
   applyOrganized: (done: Array<{ id: string; tags: string[]; folderId: string | null }>) => void;
-  /** The server keeps this article under another id. */
-  renameItem: (from: string, to: string) => void;
   /** Change a collection here and on the server. */
   changeCollections: (op: CollectionOp) => void;
   /** Mirror the server's collections, without syncing back. */
   setCollections: (collections: Collection[]) => void;
   clearLibrary: () => void;
-  /** Forget everything loaded (sign-out, wipe). */
-  resetLibrary: (total: number | null, complete: boolean) => void;
   /** Replace the whole library (boot page 1 or a full snapshot). */
   setLibrarySnapshot: (
     library: LibraryItem[],
@@ -185,16 +165,6 @@ function applyTagEverywhere(
   return affected;
 }
 
-/** Follow an article to its new id everywhere but its own row. */
-function renamed(state: LibraryState, from: string, to: string) {
-  const renamedItems: Record<string, string> = { [from]: to };
-  for (const [old, now] of Object.entries(state.renamedItems)) {
-    // `to` is a live id again, and links to `from` move on with it.
-    if (old !== to && old !== from) renamedItems[old] = now === from ? to : now;
-  }
-  return { collections: replaceArticle(state.collections, from, to), renamedItems };
-}
-
 /** The server doesn't know about trails; keep one while the order it describes holds. */
 function keepTrails(next: Collection[], prev: Collection[]): Collection[] {
   const before = new Map(prev.map((c) => [c.id, c]));
@@ -215,7 +185,6 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
   libraryComplete: false,
   libraryStalled: false,
   collections: [],
-  renamedItems: {},
   upsertItem: (item, opts) => {
     let merged: LibraryItem = item;
     set((state) => {
@@ -232,13 +201,14 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
       const rest = state.library.filter((row) => row.id !== merged.id && row.url !== merged.url);
       const library = [merged, ...rest];
       if (!existing || existing.id === merged.id) return { library };
-      return { library, ...renamed(state, existing.id, merged.id) };
+      return {
+        library,
+        collections: replaceArticle(state.collections, existing.id, merged.id),
+      };
     });
     if (opts?.sync !== false) remoteSync((m) => m.syncUpsertItem(merged));
-    const places = deletedPlaces.get(merged.id) ?? deletedPlaces.get(merged.url);
-    if (!places) return;
-    deletedPlaces.delete(merged.id);
-    deletedPlaces.delete(merged.url);
+    const places = takeDeletedPlaces(merged);
+    if (places.length === 0) return;
     const known = new Set(get().collections.map((c) => c.id));
     for (const { collectionId, after } of places) {
       if (!known.has(collectionId)) continue;
@@ -256,11 +226,8 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
   },
   removeItem: (id) => {
     const places = placesOf(get().collections, id);
-    if (places.length > 0) {
-      deletedPlaces.set(id, places);
-      const url = get().library.find((row) => row.id === id)?.url;
-      if (url) deletedPlaces.set(url, places);
-    }
+    const row = get().library.find((r) => r.id === id);
+    if (row && places.length > 0) deletedPlaces.set(id, { url: row.url, places });
     set((state) => ({
       library: state.library.filter((row) => row.id !== id),
       collections: dropArticle(state.collections, id),
@@ -371,9 +338,10 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
       library: [merged, ...s.library.filter((row) => row.id !== keepId && row.id !== dropId)],
     }));
     remoteSync((m) => m.syncUpsertItem(merged));
-    // Before the copy goes, or its places would go with it. Always sent: it may
-    // be in a collection this tab hasn't heard of.
-    get().changeCollections({ kind: "collectionReplace", from: dropId, to: keepId });
+    // Before the copy goes, or its places would go with it.
+    if (get().collections.length > 0) {
+      get().changeCollections({ kind: "collectionReplace", from: dropId, to: keepId });
+    }
     remoteSync((m) => m.syncRemoveItem(dropId));
   },
   addHighlight: (itemId, text, color) => {
@@ -490,19 +458,6 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
       }),
     }));
   },
-  renameItem: (from, to) =>
-    set((state) => {
-      const row = state.library.find((r) => r.id === from);
-      return {
-        // The row being renamed is the newer of the two.
-        library: row
-          ? state.library.flatMap((r) =>
-              r.id === to ? [] : r.id === from ? [{ ...r, id: to }] : [r],
-            )
-          : state.library,
-        ...renamed(state, from, to),
-      };
-    }),
   changeCollections: (op) => {
     set((state) => ({ collections: applyCollectionOp(state.collections, op) }));
     remoteSync((m) => m.syncCollection(op));
@@ -510,18 +465,6 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
   setCollections: (collections) =>
     set((state) => ({ collections: keepTrails(collections, state.collections) })),
   clearLibrary: () => set({ library: [], collections: [] }),
-  resetLibrary: (total, complete) => {
-    deletedPlaces.clear();
-    set({
-      library: [],
-      folders: [],
-      collections: [],
-      renamedItems: {},
-      libraryTotal: total,
-      libraryComplete: complete,
-      libraryStalled: false,
-    });
-  },
   setLibrarySnapshot: (library, folders, total, complete, collections = []) =>
     set((state) => ({
       library,

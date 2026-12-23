@@ -40,11 +40,10 @@ type SyncQueue<Op> = {
   park: (userId: string, label: string, op: Op) => boolean;
   /** Drop the current user's queued ops (their data was just wiped). */
   discard: () => void;
-  /** Writes waiting, not counting one being sent for the first time. */
   pending: () => number;
-  /** Every op not yet confirmed, oldest first; the first may be on its way. */
-  ops: () => Op[];
-  /** Change the ops still waiting (say, an id the server replaced). */
+  /** Ops the server hasn't answered yet, oldest first; one being sent comes first. */
+  waiting: () => Op[];
+  /** Change queued ops in place, e.g. to name something by a new id. `fn` returns others as is. */
   rewrite: (fn: (op: Op) => Op) => void;
 };
 
@@ -79,12 +78,10 @@ export function createSyncQueue<Op>(
     shrink?: (op: Op) => Op;
     /** The server refused this op for good: drop it rather than retry. Default: never. */
     isPermanent?: (err: unknown) => boolean;
-    /** Told about an op the server refused for good, once it has been dropped. */
-    onRefused?: (op: Op, err: unknown) => void;
     /**
-     * Safe with several tabs, and with a page that closes mid-request: an op is
-     * saved before it is first sent, and one tab at a time sends, working from
-     * what is saved. Without it, each tab's save replaces the others'.
+     * For a queue filled from short-lived pages, often in more than one tab:
+     * an op is saved before it is first sent (the page may close mid-request),
+     * and one tab at a time sends, working from what is saved.
      */
     shared?: boolean;
   } = {},
@@ -93,13 +90,11 @@ export function createSyncQueue<Op>(
   let outbox: Entry<Op>[] = [];
   /** The op sent straight away while the queue was idle, until it settles. */
   let inflight: Promise<void> | null = null;
+  /** What `inflight` is sending, while it still belongs to this user's queue. */
+  let direct: Entry<Op> | null = null;
   let flushing: Promise<FlushResult> | null = null;
   /** The last save failed, so memory knows more than storage. */
   let unsaved = false;
-  /** What this tab last saved, so reading it back unchanged costs nothing. */
-  let savedRaw: string | null = null;
-  /** The op at the head is being sent for the first time: not "waiting" yet. */
-  let firstTry = false;
   const isPermanent = opts.isPermanent ?? (() => false);
 
   const storageKey = (id: string) => `kami-outbox:${name}:${id}`;
@@ -108,15 +103,12 @@ export function createSyncQueue<Op>(
     if (!userId) return;
     const key = storageKey(userId);
     unsaved = false;
-    savedRaw = null;
     if (outbox.length === 0) {
       writeLocal(key, null);
       return;
     }
     try {
-      const raw = JSON.stringify(outbox);
-      window.localStorage.setItem(key, raw);
-      savedRaw = raw;
+      window.localStorage.setItem(key, JSON.stringify(outbox));
     } catch {
       unsaved = true;
       // Quota: try a slimmer copy; failing that the ops stay in memory only.
@@ -141,10 +133,7 @@ export function createSyncQueue<Op>(
 
   /** Shared queue: other tabs add and send ops too, so storage has the last word. */
   function reload() {
-    if (!opts.shared || !userId || unsaved) return;
-    if (savedRaw !== null && readLocal(storageKey(userId)) === savedRaw) return;
-    outbox = load(userId);
-    savedRaw = null;
+    if (opts.shared && userId && !unsaved) outbox = load(userId);
   }
 
   async function drain(): Promise<FlushResult> {
@@ -163,19 +152,13 @@ export function createSyncQueue<Op>(
       if (userId === owner) reload();
       const entry = outbox[0];
       if (userId !== owner || !entry) break;
-      let refusal: { err: unknown } | null = null;
       try {
         await run(entry.op);
         done += 1;
       } catch (err) {
         console.error(`[${name}]`, err);
-        if (!isPermanent(err)) {
-          firstTry = false;
-          break;
-        }
-        refusal = { err };
+        if (!isPermanent(err)) break;
       }
-      firstTry = false;
       // Signed out, switched user or discarded mid-run: that outbox is no longer ours.
       if (userId !== owner) continue;
       reload();
@@ -183,7 +166,6 @@ export function createSyncQueue<Op>(
         outbox.shift();
         save();
         notify();
-        if (refusal) opts.onRefused?.(entry.op, refusal.err);
       }
     }
     return { done, failed: userId === owner ? outbox.length : 0 };
@@ -193,17 +175,14 @@ export function createSyncQueue<Op>(
     start: (id) => {
       if (userId === id) return;
       userId = id;
-      firstTry = false;
-      savedRaw = null;
       outbox = load(id);
       notify();
       if (outbox.length && isOnline()) void queue.flush();
     },
     stop: () => {
       userId = null;
-      firstTry = false;
-      savedRaw = null;
       outbox = [];
+      direct = null;
       notify();
     },
     sync: (label, op) => {
@@ -211,7 +190,6 @@ export function createSyncQueue<Op>(
       const entry: Entry<Op> = { label, op, at: Date.now() };
       if (opts.shared) {
         reload();
-        firstTry ||= outbox.length === 0 && isOnline();
         outbox.push(entry);
         save();
         notify();
@@ -232,18 +210,17 @@ export function createSyncQueue<Op>(
       }
       const owner = userId;
       let sent = false;
+      direct = entry;
       inflight = run(op)
         .then(
           () => {
             sent = true;
+            if (direct === entry) direct = null;
           },
           (err) => {
+            if (direct === entry) direct = null;
             console.error(`[${name}]`, err);
-            if (userId !== owner) return;
-            if (isPermanent(err)) {
-              opts.onRefused?.(op, err);
-              return;
-            }
+            if (userId !== owner || isPermanent(err)) return;
             // Ahead of anything queued while it was in flight.
             outbox.unshift(entry);
             save();
@@ -274,20 +251,22 @@ export function createSyncQueue<Op>(
       }
     },
     discard: () => {
-      firstTry = false;
       outbox = [];
+      direct = null;
       save();
       notify();
     },
-    pending: () => outbox.length - (firstTry && outbox.length > 0 ? 1 : 0),
-    ops: () => {
-      reload();
-      return outbox.map((entry) => entry.op);
-    },
+    pending: () => outbox.length,
+    waiting: () => [...(direct ? [direct] : []), ...outbox].map((entry) => entry.op),
     rewrite: (fn) => {
-      reload();
-      outbox = outbox.map((entry) => ({ ...entry, op: fn(entry.op) }));
-      save();
+      let changed = false;
+      for (const entry of direct ? [direct, ...outbox] : outbox) {
+        const next = fn(entry.op);
+        if (next === entry.op) continue;
+        entry.op = next;
+        changed = true;
+      }
+      if (changed) save();
     },
   };
   queues.add(queue);
