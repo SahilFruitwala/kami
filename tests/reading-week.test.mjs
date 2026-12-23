@@ -73,28 +73,33 @@ describe("knownArchiveDate", () => {
   });
 });
 
-describe("movedForward", () => {
-  /** Positions this week, oldest first; the last is where the book is now. A number is a percent, a pair is [page, of]. */
-  const place = (p) =>
-    Array.isArray(p)
-      ? { page: p[0], percent: p[0] >= p[1] ? 100 : Math.min(99, Math.round((p[0] / p[1]) * 100)) }
-      : { page: null, percent: p };
-  const moved = (steps, { status, old = [] } = {}) => {
-    const now = place(steps.at(-1));
-    return movedForward(
-      {
-        status: status ?? (now.percent >= 100 ? "done" : "in_progress"),
-        currentPage: now.page,
-        progressPercent: now.percent,
-        progressLog: [
-          ...old.map((p, i) => ({ at: i, ...place(p) })),
-          ...steps.slice(0, -1).map((p, i) => ({ at: 100 + i, ...place(p) })),
-        ],
-      },
-      100,
-    );
-  };
+/** Positions this week, oldest first; the last is where the book is now. A number is a percent, a pair is [page, of]. */
+const place = (p) =>
+  Array.isArray(p)
+    ? {
+        page: p[0],
+        percent: p[0] >= p[1] ? 100 : Math.min(99, Math.round((p[0] / p[1]) * 100)),
+        total: p[1],
+      }
+    : { page: null, percent: p, total: null };
+const moved = (steps, { status, old = [] } = {}) => {
+  const now = place(steps.at(-1));
+  return movedForward(
+    {
+      status: status ?? (now.percent >= 100 ? "done" : "in_progress"),
+      currentPage: now.page,
+      pageCount: now.total,
+      progressPercent: now.percent,
+      progressLog: [
+        ...old.map((p, i) => ({ at: i, ...place(p) })),
+        ...steps.slice(0, -1).map((p, i) => ({ at: 100 + i, ...place(p) })),
+      ],
+    },
+    100,
+  );
+};
 
+describe("movedForward", () => {
   it("counts a book that is further on, a finished one included", () => {
     assert.equal(moved([0, 20]), true);
     assert.equal(moved([20, 40, 60]), true);
@@ -147,6 +152,145 @@ describe("movedForward", () => {
     assert.equal(moved([[121, 300], 40]), false);
     assert.equal(moved([40, [120, 300]]), false);
   });
+});
+
+describe("movedForward, reading a finished book again", () => {
+  it("still counts once it is finished again", () => {
+    for (const again of [
+      [0, 50],
+      [0, 50, 250 / 3],
+      [0, 50, 100, 0],
+    ])
+      assert.equal(moved([100, ...again, 100]), true, String(again));
+    assert.equal(moved([100, 0, [50, 300], [250, 300], [300, 300]]), true);
+  });
+
+  it("ignores a finish undone and redone, and a step taken back between", () => {
+    assert.equal(moved([100, 0, 100]), false);
+    assert.equal(moved([100, 0, 50, 0, 100]), false);
+    assert.equal(moved([100, 0, 50, 0], { status: "to_try" }), false);
+    assert.equal(moved([100, 100]), false);
+  });
+
+  it("counts from a place saved straight onto it, which may only be a correction", () => {
+    const [p20, p250, p300] = [20, 250, 300].map((p) => [p, 300]);
+    assert.equal(moved([p300, p20]), false);
+    assert.equal(moved([p300, p20, p250]), true);
+    assert.equal(moved([p300, p20, p250, p300]), true);
+    assert.equal(moved([p300, p250, p20]), false);
+    assert.equal(moved([p300, p20, p300]), false, "the finish put back");
+    assert.equal(moved([p300, p20, p250, p20]), false);
+  });
+});
+
+describe("movedForward, when the number of pages changes", () => {
+  it("ignores the same place in another edition, however it rounds", () => {
+    for (const from of [24, 90, 150, 300, 301, 640])
+      for (const to of [30, 150, 288, 300, 600, 911].filter((n) => n !== from))
+        for (let page = 1; page < from; page++)
+          for (const round of [Math.floor, Math.round, Math.ceil]) {
+            const same = Math.min(to - 1, Math.max(1, round((page / from) * to)));
+            assert.equal(
+              moved([
+                [page, from],
+                [same, to],
+              ]),
+              false,
+              `${page}/${from} ${same}/${to}`,
+            );
+          }
+  });
+
+  it("ignores a corrected page count", () => {
+    assert.equal(
+      moved([
+        [150, 3000],
+        [150, 300],
+      ]),
+      false,
+    );
+    assert.equal(
+      moved([
+        [150, 300],
+        [150, 200],
+      ]),
+      false,
+    );
+  });
+
+  it("counts reading, in either direction", () => {
+    assert.equal(
+      moved([
+        [300, 600],
+        [200, 300],
+      ]),
+      true,
+    );
+    assert.equal(
+      moved([
+        [150, 300],
+        [330, 600],
+      ]),
+      true,
+    );
+    assert.equal(
+      moved([
+        [150, 300],
+        [200, 600],
+      ]),
+      false,
+    );
+    assert.equal(
+      moved([
+        [0, 300],
+        [2, 600],
+      ]),
+      true,
+    );
+  });
+
+  it("compares pages for a mark that has no page count", () => {
+    const from = (extra) =>
+      movedForward(
+        {
+          status: "in_progress",
+          currentPage: 160,
+          pageCount: 600,
+          progressPercent: 27,
+          progressLog: [{ at: 1, page: 150, percent: 50, ...extra }],
+        },
+        0,
+      );
+    assert.equal(from({}), true);
+    assert.equal(from({ total: 300 }), false);
+  });
+
+  it("doesn't take a page cut short by a smaller count for progress", () => {
+    const cut = { status: "in_progress", currentPage: 30, pageCount: 30, progressPercent: 83 };
+    const progressLog = [{ at: 1, page: 250, percent: 83, total: 300 }];
+    assert.equal(movedForward({ ...cut, progressLog }, 0), false);
+  });
+});
+
+it("movedForward treats marks it can't read as absent", () => {
+  const book = { status: "in_progress", currentPage: 20, pageCount: 300, progressPercent: 7 };
+  const good = { at: 5, page: 10, percent: 3, total: 300 };
+  const bad = [
+    null,
+    "x",
+    3,
+    [],
+    {},
+    { at: "5", page: 1, percent: 1 },
+    { at: 5.5, page: 1, percent: 1 },
+    { at: 5, page: "1", percent: 1 },
+    { at: 5, page: 1 },
+    { at: 5, page: 1, percent: null },
+    { at: 5, page: 1, percent: 1, total: "9" },
+  ];
+  for (const progressLog of [null, undefined, {}, "x", 4, good, bad, ...bad.map((m) => [m])])
+    assert.equal(movedForward({ ...book, progressLog }, 0), false, JSON.stringify(progressLog));
+  assert.equal(movedForward({ ...book, progressLog: [...bad, good] }, 0), true);
 });
 
 describe("weekSentence", () => {

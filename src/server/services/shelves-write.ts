@@ -28,7 +28,7 @@ import {
   syncGenres,
   tableForType,
 } from "@/lib/shelves-db.server.ts";
-import { progressLogged } from "@/lib/book-progress.server.ts";
+import { progressLogged, progressLoggedForPageCount } from "@/lib/book-progress.server.ts";
 import { hasInProgress } from "@/lib/shelf-status.ts";
 import { isPlaceTab } from "@/lib/shelves.ts";
 import { badRequest, conflict, notFound } from "@/server/http";
@@ -394,6 +394,7 @@ export async function updateBook(
       author: fields.author || null,
       publishYear: fields.publishYear,
       overview: fields.overview || null,
+      progressLog: progressLoggedForPageCount(fields.pageCount),
       pageCount: fields.pageCount,
       // `least()` would turn a missing current page into the last page, so test explicitly.
       currentPage: fields.pageCount

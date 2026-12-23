@@ -127,8 +127,10 @@ Only `tv_shows` and `books` also allow `in_progress`.
 Null on a paused book means the date isn't known (paused before the column existed).
 
 `books.progress_log` (jsonb) keeps where the reader was before each progress change of the last 9
-days, oldest first: `[{ at, page, percent }]`. Only "This week" on Home reads it, to tell a book that
-moved forward from a corrected typo (`src/lib/book-progress.ts`). Null until the first change.
+days, oldest first: `[{ at, page, percent, total }]`, where `total` is the page count at the time.
+Editing the page count of a book with a saved page also adds one. Only "This week" on Home reads it,
+to tell a book that moved forward from a corrected typo or another edition (`src/lib/book-progress.ts`).
+Null until the first change. Marks that can't be read are ignored, and dropped on the next save.
 
 `places` and `restaurants` keep `address`, `price` and `rating` (text, out of 5); `restaurants` adds
 `cuisine`. The UI shows price and rating for restaurants only. `kind`, `latitude` and `longitude` are

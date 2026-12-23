@@ -184,7 +184,7 @@ Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to b
 
 ### reading-week
 
-`GET /api/reading-week?timezone=` counts what the reader did since their week began, for "This week" on Home: `{ today, weekStart, archived, highlights, books, countedFrom }`. `timezone` is an IANA name; without a valid one, the zone saved in Compass is used. The week starts on the day set in Compass. `archived` counts articles archived this week and still archived, `highlights` those added and still kept, `books` different books further on than when the week began. `countedFrom` is a day only in the week KAMI began keeping these dates, for accounts older than that; otherwise null.
+`GET /api/reading-week?timezone=` counts what the reader did since their week began, for "This week" on Home: `{ today, weekStart, archived, highlights, books, countedFrom }`. `timezone` is an IANA name; without a valid one, the zone saved in Compass is used. The week starts on the day set in Compass. `archived` counts articles archived this week and still archived, `highlights` those added and still kept, `books` different books further on than when the week began, or read again since. Two known limits: a progress typo from last week that is put right this week counts, and a highlight's date comes from the clock of the device it was made on. `countedFrom` is a day only in the week KAMI began keeping these dates, for accounts older than that; otherwise null.
 
 | Method | Path                | Source                           |
 | ------ | ------------------- | -------------------------------- |

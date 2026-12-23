@@ -297,6 +297,102 @@ describe("this week", { skip: skipWithoutDb }, () => {
       assert.equal((await getShelfItem(user.id, { type: "book", id })).item.progressLog, null);
     });
 
+    const edit = (id, pageCount) =>
+      fx.shelves.updateBook(
+        user.id,
+        { type: "book", id },
+        { title: "Edited", author: null, publishYear: null, overview: null, pageCount },
+      );
+    const log = async (id) => {
+      const { books } = fx.schema;
+      const [row] = await fx.db.select().from(books).where(eq(books.id, id));
+      return row.progressLog;
+    };
+
+    it("read again count from the restart to the second finish", async () => {
+      const id = await fx.item("book", "Again", { pages: "300" }, "done");
+      await set(id, "to_try");
+      await set(id, "done");
+      assert.equal(await moved(), 0, "undone and redone");
+      await set(id, "to_try");
+      await read(id, [50, 300]);
+      assert.equal(await moved(), 1);
+      await read(id, [250, 300]);
+      assert.equal(await moved(), 1);
+      await set(id, "done");
+      assert.equal(await moved(), 1);
+    });
+
+    it("aren't moved by a new number of pages alone", async () => {
+      const id = await fx.item("book", "Editions");
+      await read(id, [150, 300]);
+      await age(id, 8);
+      await read(id, [300, 600]);
+      assert.equal(await moved(), 0);
+      await read(id, [200, 300]);
+      assert.equal(await moved(), 1);
+    });
+
+    it("aren't moved by editing the page count, whichever way it goes", async () => {
+      const id = await fx.item("book", "Typo");
+      await read(id, [250, 300]);
+      await age(id, 8);
+      await edit(id, 300);
+      assert.equal((await log(id)).length, 1, "nothing changed, nothing kept");
+      await edit(id, 30);
+      assert.equal(await moved(), 0);
+      await edit(id, 300);
+      assert.equal(await moved(), 0);
+      await read(id, [250, 300]);
+      assert.equal(await moved(), 0);
+      // A bigger edition, entered in the form before the new page is saved.
+      await edit(id, 600);
+      await read(id, [500, 600]);
+      assert.equal(await moved(), 0);
+      await read(id, [520, 600]);
+      assert.equal(await moved(), 1);
+    });
+
+    it("with a damaged log still save, load and count", async () => {
+      const damaged = [
+        "null",
+        "{}",
+        '"text"',
+        "7",
+        '[null, "x", 3, {}, [], {"at": "soon"}, {"at": null}, {"at": {"a": 1}}]',
+        '[{"at": 1.5, "page": 1, "percent": 1}, {"at": 1e300, "page": 1, "percent": 1}]',
+        '{"at": 99999999999999, "page": 1, "percent": 1}',
+      ];
+      const { getShelfItem } = await import("@/server/services/shelves");
+      for (const json of damaged) {
+        const id = await fx.item("book", json, { pages: "300" });
+        const damage = () =>
+          fx.db.execute(sql`update books set progress_log = ${json}::jsonb where id = ${id}`);
+        await damage();
+        assert.equal(await moved(), 0, json);
+        await getShelfItem(user.id, { type: "book", id });
+        await read(id, [10, 300]);
+        assert.equal(await moved(), 1, json);
+        assert.deepEqual(
+          (await log(id)).map((m) => m.percent),
+          [0],
+          json,
+        );
+        await damage();
+        await edit(id, 400);
+        await damage();
+        await set(id, "done");
+        await fx.shelves.deleteShelfItem(user.id, { type: "book", id });
+      }
+      // A good mark isn't lost behind a bad one.
+      const id = await fx.item("book", "Mixed");
+      await read(id, 10);
+      await fx.db.execute(
+        sql`update books set progress_log = progress_log || '[null]'::jsonb where id = ${id}`,
+      );
+      assert.equal(await moved(), 1);
+    });
+
     it("from an import don't count", async () => {
       await fx.shelves.importBooks(user.id, {
         source: "goodreads",

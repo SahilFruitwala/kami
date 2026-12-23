@@ -16,6 +16,9 @@ export const readingWeekQuery = z.object({ timezone: z.string().optional() });
  * What this reader did since their week began, for "This week" on Home. The
  * week starts on the day Compass is set to. `timezone` is the browser's, which
  * Compass also saves as soon as it opens; without a usable one, the saved one.
+ *
+ * Known limits: a progress typo from last week put right this week counts as
+ * reading, and a highlight is dated by the clock of the device it was made on.
  */
 export async function getReadingWeek(
   userId: string,
@@ -80,6 +83,7 @@ async function booksMovedForward(db: AppDb, userId: string, from: Date): Promise
     .select({
       status: books.status,
       currentPage: books.currentPage,
+      pageCount: books.pageCount,
       progressPercent: books.progressPercent,
       progressLog: books.progressLog,
     })
@@ -88,8 +92,8 @@ async function booksMovedForward(db: AppDb, userId: string, from: Date): Promise
     .where(
       and(
         eq(lists.ownerId, userId),
-        // The newest mark is last; most books haven't been touched this week.
-        sql`(${books.progressLog}->-1->>'at')::bigint >= ${since}::bigint`,
+        // Most books haven't been touched this week. A path never fails on odd JSON; a cast would.
+        sql`jsonb_path_exists(${books.progressLog}, '$[*] ? (@.at >= $since)', jsonb_build_object('since', ${since}::bigint), true)`,
       ),
     );
   return rows.filter((book) => movedForward(book, since)).length;
