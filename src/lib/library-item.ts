@@ -49,6 +49,8 @@ export type Highlight = {
   note: string;
   createdAt: number;
   color: HighlightColorId;
+  /** Imported without a date: `createdAt` is when its article was saved, not when this was marked. */
+  undated?: true;
 };
 
 export type Folder = {
@@ -72,6 +74,8 @@ export type LibraryItem = {
   published: string | null;
   savedAt: number;
   archived: boolean;
+  /** When it was archived; null when it isn't, or the date is unknown. */
+  archivedAt?: number | null;
   tags: string[];
   folderId: string | null;
   highlights: Highlight[];

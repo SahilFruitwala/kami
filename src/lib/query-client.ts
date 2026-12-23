@@ -65,6 +65,12 @@ export const queryKeys = {
   shelves: {
     all: ["shelves"] as const,
     counts: () => [...queryKeys.shelves.all, "counts"] as const,
+    /**
+     * "This week" on Home. Under shelves so every shelf write refreshes its books;
+     * library writes refresh it from `library-remote.ts`.
+     */
+    week: (userId?: string) =>
+      [...queryKeys.shelves.all, "week", ...(userId ? [userId] : [])] as const,
     list: (args: { type: ShelfTab; status?: ItemStatus; query: string; limit: number }) =>
       [
         ...queryKeys.shelves.all,

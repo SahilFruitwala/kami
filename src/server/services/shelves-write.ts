@@ -28,6 +28,7 @@ import {
   syncGenres,
   tableForType,
 } from "@/lib/shelves-db.server.ts";
+import { progressLogged } from "@/lib/book-progress.server.ts";
 import { hasInProgress } from "@/lib/shelf-status.ts";
 import { isPlaceTab } from "@/lib/shelves.ts";
 import { badRequest, conflict, notFound } from "@/server/http";
@@ -320,6 +321,7 @@ export async function setShelfItemStatus(
       await db
         .update(books)
         .set({
+          progressLog: progressLogged(),
           progressPercent: finished ? 100 : 0,
           currentPage: finished ? sql`${books.pageCount}` : null,
         })
@@ -514,6 +516,7 @@ export async function setBookProgress(
   await db
     .update(books)
     .set({
+      progressLog: progressLogged(),
       progressPercent: finished ? 100 : Math.min(percent, 99),
       ...(data.mode === "pages"
         ? { currentPage: data.currentPage, pageCount: data.pageCount }

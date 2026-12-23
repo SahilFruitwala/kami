@@ -33,6 +33,7 @@ function importHighlights(link: ImportLinksInput, fallbackAt: number): Highlight
       text: h.text,
       note: (h.note ?? "").trim().slice(0, L.highlightNote),
       createdAt: h.createdAt ?? fallbackAt,
+      ...(h.createdAt === undefined ? { undated: true as const } : {}),
       color: "vermilion" as const,
     }));
 }
@@ -146,6 +147,7 @@ export async function importLinks(
       heroImage: null,
       published: null,
       savedAt: new Date(savedAt),
+      // These exports don't say when, so `archivedAt` stays unknown.
       archived: link.archived ?? false,
       favorited: link.favorited ?? false,
       note: "",

@@ -39,6 +39,7 @@ import {
   rowToItem,
   sanitizeStoredHtml,
 } from "@/lib/library-rows.server.ts";
+import { archivedAgo, knownArchiveDate } from "@/lib/archive-date.ts";
 import { applyHighlightOps, applyTagOps } from "@/lib/item-ops.ts";
 import { asTidyState, onSave } from "@/lib/tidy-state";
 import { conflict, notFound } from "@/server/http";
@@ -189,6 +190,7 @@ export async function upsertLibraryItem(
   const contentHtml = await sanitizeStoredHtml(clamped.contentHtml, data.canonicalUrl || data.url);
   const tags = clamped.tags.map(normalizeTag).filter(Boolean);
   const savedAt = new Date(data.savedAt);
+  const archivedAt = knownArchiveDate(data);
   const folderId = await ownedFolderId(db, userId, data.folderId);
 
   const findExisting = async () =>
@@ -249,6 +251,11 @@ export async function upsertLibraryItem(
         heroImage,
         published: data.published,
         archived: data.archived,
+        // Already archived keeps its date. An item that arrives archived was not
+        // necessarily archived just now (a restored backup), so none is made up.
+        archivedAt: data.archived
+          ? sql`case when ${articles.archived} and ${articles.archivedAt} is not null then ${articles.archivedAt} else ${archivedAt}::timestamptz end`
+          : null,
         favorited: data.favorited,
         note,
         folderId,
@@ -295,6 +302,7 @@ export async function upsertLibraryItem(
         published: data.published,
         savedAt,
         archived: data.archived,
+        archivedAt,
         favorited: data.favorited,
         note,
         folderId,
@@ -315,6 +323,7 @@ export async function upsertLibraryItem(
   keepArticleImages(contentHtml, heroImage);
   return {
     ...data,
+    archivedAt: archivedAt?.getTime() ?? null,
     id,
     title,
     author,
@@ -353,7 +362,12 @@ export async function patchLibraryItem(
 
     const item = rowToItem(current, { includeBody: true });
     wasArchived = current.archived;
-    if (data.archived !== undefined) item.archived = data.archived;
+    if (data.archived !== undefined && data.archived !== current.archived) {
+      item.archived = data.archived;
+      item.archivedAt = data.archived
+        ? archivedAgo(data.archivedAgoMs, current.savedAt).getTime()
+        : null;
+    }
     if (data.favorited !== undefined) item.favorited = data.favorited;
     if (data.note !== undefined) item.note = data.note;
     if (folderId !== undefined) item.folderId = folderId;
@@ -370,6 +384,7 @@ export async function patchLibraryItem(
       .update(articles)
       .set({
         archived: item.archived,
+        archivedAt: item.archivedAt == null ? null : new Date(item.archivedAt),
         favorited: item.favorited,
         note: item.note,
         folderId: item.folderId,

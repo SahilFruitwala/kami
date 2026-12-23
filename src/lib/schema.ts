@@ -14,6 +14,7 @@ import {
   uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { ProgressMark } from "./book-progress.ts";
 
 /**
  * Local user mirror for Clerk identities.
@@ -68,6 +69,8 @@ export const articles = pgTable(
     published: text("published"),
     savedAt: timestamp("saved_at", { withTimezone: true }).notNull().defaultNow(),
     archived: boolean("archived").notNull().default(false),
+    /** When it was archived (0035_reading_stats.sql). Null when it isn't, or the date is unknown. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     favorited: boolean("favorited").notNull().default(false),
     note: text("note").notNull().default(""),
     folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
@@ -235,6 +238,8 @@ export const books = pgTable("books", {
   progressPercent: integer("progress_percent").notNull().default(0),
   /** When the book was paused (0033_media_links.sql). Null when it isn't, or the date is unknown. */
   pausedAt: timestamp("paused_at", { withTimezone: true }),
+  /** Where the reader was before each recent change (0035_reading_stats.sql, `lib/book-progress.ts`). */
+  progressLog: jsonb("progress_log").$type<ProgressMark[]>(),
 });
 
 export const places = pgTable("places", {

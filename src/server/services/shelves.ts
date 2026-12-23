@@ -264,7 +264,9 @@ export async function getShelfItem(
           .from(bookGenres)
           .innerJoin(genres, eq(bookGenres.genreId, genres.id))
           .where(eq(bookGenres.bookId, data.id));
-        return { type: "book", item: jsonRow(rows[0].books), genres: g.map((r) => r.name) };
+        // The progress log only feeds "This week"; no page shows it.
+        const item = jsonRow({ ...rows[0].books, progressLog: null });
+        return { type: "book", item, genres: g.map((r) => r.name) };
       }
       if (data.type === "place") {
         const rows = await db
