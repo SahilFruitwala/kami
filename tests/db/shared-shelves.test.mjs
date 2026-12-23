@@ -124,7 +124,7 @@ describe("shared shelves", { skip: skipWithoutDb }, () => {
     });
 
     it("from the older app don't work", async () => {
-      const code = "ABCDEFGHJKMNPQRS";
+      const code = "STVWXYZABCDEFGHJ";
       await fx.db.execute(sql`
         insert into lists (id, name, type, owner_id, is_default, join_code)
         values (${`old_${owner}`}, 'Old', 'movie', ${owner}, false, ${code})`);
