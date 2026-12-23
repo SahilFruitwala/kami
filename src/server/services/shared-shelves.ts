@@ -31,7 +31,7 @@ import {
   type SharedShelfSummary,
 } from "@/lib/shelf-sharing.ts";
 import type { ShelfCard, ShelfTab } from "@/lib/shelves.ts";
-import { shelfStatus, tableForType } from "@/lib/shelves-db.server.ts";
+import { shelfStatus, tableForType, type DbOrTx } from "@/lib/shelves-db.server.ts";
 import { badRequest, conflict, forbidden, notFound } from "@/server/http";
 import { shelfCards, shelfListQuery } from "@/server/services/shelves";
 import { addItemToList, duplicatesOnList, duplicatesQuery } from "@/server/services/shelves-write";
@@ -285,6 +285,21 @@ export async function joinSharedShelf(
   return joined;
 }
 
+/**
+ * Hold a shelf's row. Every change to its members takes this first, so they
+ * happen one at a time and can't deadlock (an activity entry needs the row
+ * too). Returns the code as it is now, or null if the shelf has gone.
+ */
+async function lockShelf(tx: DbOrTx, shelfId: string) {
+  const [shelf] = await tx
+    .select({ joinCode: lists.joinCode })
+    .from(lists)
+    .where(eq(lists.id, shelfId))
+    .limit(1)
+    .for("no key update");
+  return shelf ?? null;
+}
+
 /** Leave a shelf. What you added stays, and the join code keeps working for others. */
 export async function leaveSharedShelf(userId: string, shelfId: string): Promise<void> {
   const shelf = await requireSharedShelf(userId, shelfId);
@@ -292,6 +307,7 @@ export async function leaveSharedShelf(userId: string, shelfId: string): Promise
     throw badRequest("You made this shelf, so you can't leave it. You can delete it instead.");
   const db = await getDb();
   await db.transaction(async (tx) => {
+    await lockShelf(tx, shelfId);
     const gone = await tx
       .delete(listMembers)
       .where(and(eq(listMembers.listId, shelfId), eq(listMembers.userId, userId)))
@@ -300,39 +316,43 @@ export async function leaveSharedShelf(userId: string, shelfId: string): Promise
   });
 }
 
-/** Remove someone. If a join code is working it is replaced, so they can't walk back in. */
+/**
+ * Remove someone. If a join code is working it is replaced, so they can't walk
+ * back in. That holds even when they left a moment ago: the owner is shutting
+ * them out. A membership that ended leaves no trace of its id, so an id nobody
+ * has counts as that; one on another shelf is a 404.
+ */
 export async function removeMember(
   userId: string,
   data: z.output<typeof sharedMemberParams>,
-): Promise<{ codeReplaced: boolean }> {
+): Promise<{ removed: boolean; codeReplaced: boolean }> {
   await requireSharedShelf(userId, data.id, { role: "owner" });
   const db = await getDb();
   return db.transaction(async (tx) => {
-    const [shelf] = await tx
-      .select({ joinCode: lists.joinCode })
-      .from(lists)
-      .where(eq(lists.id, data.id))
-      .for("update");
+    const shelf = await lockShelf(tx, data.id);
+    if (!shelf) throw notFound("Shelf not found");
     const [member] = await tx
-      .select({ userId: listMembers.userId, name: user.name })
+      .select({ listId: listMembers.listId, userId: listMembers.userId, name: user.name })
       .from(listMembers)
       .innerJoin(user, eq(user.id, listMembers.userId))
-      .where(and(eq(listMembers.id, data.memberId), eq(listMembers.listId, data.id)))
+      .where(eq(listMembers.id, data.memberId))
       .limit(1);
-    if (!shelf || !member) throw notFound("That person isn't on this shelf.");
-    if (member.userId === userId)
+    if (member && member.listId !== data.id) throw notFound("That person isn't on this shelf.");
+    if (member?.userId === userId)
       throw badRequest("You can't remove yourself from your own shelf.");
-    await tx.delete(listMembers).where(eq(listMembers.id, data.memberId));
     const codeReplaced = shelf.joinCode !== null;
     if (codeReplaced)
       await tx.update(lists).set({ joinCode: newJoinCode() }).where(eq(lists.id, data.id));
-    await logActivity(tx, {
-      listId: data.id,
-      userId,
-      action: "member_removed",
-      detail: publicName(member.name),
-    });
-    return { codeReplaced };
+    if (member) {
+      await tx.delete(listMembers).where(eq(listMembers.id, data.memberId));
+      await logActivity(tx, {
+        listId: data.id,
+        userId,
+        action: "member_removed",
+        detail: publicName(member.name),
+      });
+    }
+    return { removed: member !== undefined, codeReplaced };
   });
 }
 

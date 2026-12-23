@@ -153,7 +153,8 @@ export async function findExistingMovieOrTv(
   return byTitle[0] ?? null;
 }
 
-export function isUniqueViolation(err: unknown): boolean {
+/** Postgres error codes and messages along an error's `cause` chain. */
+function errorChain(err: unknown): { codes: Set<string>; messages: string[] } {
   const codes = new Set<string>();
   const messages: string[] = [];
   let cur: unknown = err;
@@ -162,9 +163,16 @@ export function isUniqueViolation(err: unknown): boolean {
     if ("message" in cur && cur.message != null) messages.push(String(cur.message));
     cur = "cause" in cur ? cur.cause : null;
   }
-  if (codes.has("23505")) return true;
-  return messages.some((m) => /unique|duplicate key/i.test(m));
+  return { codes, messages };
 }
+
+export function isUniqueViolation(err: unknown): boolean {
+  const { codes, messages } = errorChain(err);
+  return codes.has("23505") || messages.some((m) => /unique|duplicate key/i.test(m));
+}
+
+/** The row this one belongs to has gone: its shelf or item was deleted a moment ago. */
+export const isMissingParent = (err: unknown) => errorChain(err).codes.has("23503");
 
 type ShelfTable =
   | typeof movies

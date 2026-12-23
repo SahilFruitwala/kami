@@ -29,7 +29,9 @@ export const sharedShelvesApi = {
   remove: (id: string) => http.delete<void>(shelf(id)),
   leave: (id: string) => http.post<void>(`${shelf(id)}/leave`),
   removeMember: (id: string, memberId: string) =>
-    http.delete<{ codeReplaced: boolean }>(`${shelf(id)}/members/${seg(memberId)}`),
+    http.delete<{ removed: boolean; codeReplaced: boolean }>(
+      `${shelf(id)}/members/${seg(memberId)}`,
+    ),
 
   /** Make a join code, or replace the current one. */
   newCode: (id: string) => http.post<{ code: string }>(`${shelf(id)}/code`),
