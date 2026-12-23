@@ -12,6 +12,7 @@ import {
 } from "@/lib/narration-player.ts";
 import { useLibraryBoot } from "@/hooks/use-library-boot.ts";
 import { useCurrentUser } from "@/lib/auth/use-current-user.ts";
+import { useUpNext } from "@/hooks/use-collections.ts";
 import { useDeskStats } from "@/hooks/use-desk-stats.ts";
 import { hashString, topicOf } from "@/lib/gloss/palette.ts";
 import { previewImageSrc } from "@/lib/image-url.ts";
@@ -168,8 +169,10 @@ export function TodayDesk() {
     () => library.filter((i) => !i.archived).sort((a, b) => b.savedAt - a.savedAt),
     [library],
   );
-  const lead = inbox[0];
-  const queue = inbox.slice(1, 5);
+  // The reader's own plan comes first; without one (or once it is read), the newest saves do.
+  const plan = useUpNext();
+  const lead = plan ? plan.unread[0] : inbox[0];
+  const queue = (plan ? plan.unread : inbox).slice(1, 5);
   const queuedMinutes = useMemo(
     () => inbox.reduce((n, i) => n + (i.readingMinutes || 0), 0),
     [inbox],
@@ -190,7 +193,7 @@ export function TodayDesk() {
     return { savedWeek, days };
   }, [library]);
 
-  if (loading && !lead) return <DeskSkeleton />;
+  if ((loading && !lead) || plan?.next === "loading") return <DeskSkeleton />;
 
   if (!lead) {
     return (
@@ -204,12 +207,15 @@ export function TodayDesk() {
     <>
       <ContinueListening />
       <div className="rd-grid-home">
-        <article className="rd-card rd-continue rd-enter" style={enter(140)}>
+        <article className="rd-card rd-continue rd-enter min-w-0" style={enter(140)}>
           <Link {...read(lead)} className="rd-cover-link" tabIndex={-1} aria-hidden="true">
             <Cover item={lead} size="lg" />
           </Link>
           <div className="rd-continue-body">
-            <p className="rd-eyebrow">Newest on your desk · {mins(lead.readingMinutes)}</p>
+            <p className="rd-eyebrow break-words">
+              {plan ? `Up next from ${plan.collection.name}` : "Newest on your desk"} ·{" "}
+              {mins(lead.readingMinutes)}
+            </p>
             <h3>{lead.title}</h3>
             {lead.excerpt ? <p className="rd-excerpt">{lead.excerpt}</p> : null}
             <div className="rd-row rd-actions">
@@ -223,12 +229,22 @@ export function TodayDesk() {
           </div>
         </article>
 
-        <aside className="rd-card rd-queue rd-enter" style={enter(190)}>
+        <aside className="rd-card rd-queue rd-enter min-w-0" style={enter(190)}>
           <div className="rd-row rd-between">
             <h2 className="rd-h2 rd-h2--sm">Up next</h2>
-            <span className="rd-muted">~{mins(queuedMinutes)} on the desk</span>
+            {plan ? (
+              plan.loading === 0 ? (
+                <span className="rd-muted">~{mins(plan.minutes)} to go</span>
+              ) : null
+            ) : (
+              <span className="rd-muted">~{mins(queuedMinutes)} on the desk</span>
+            )}
           </div>
-          {queue.length === 0 ? <p className="rd-muted rd-pad">That's everything.</p> : null}
+          {queue.length === 0 ? (
+            <p className="rd-muted rd-pad">
+              {plan ? "Nothing after this one." : "That's everything."}
+            </p>
+          ) : null}
           {queue.map((item, i) => (
             <Link key={item.id} {...read(item)} className="rd-queue-item">
               <span className="rd-n">{i + 1}</span>
@@ -241,6 +257,16 @@ export function TodayDesk() {
               <span className="rd-pill">{cap(topicOf(item))}</span>
             </Link>
           ))}
+          {plan ? (
+            <Link
+              to="/collections/$id"
+              params={{ id: plan.collection.id }}
+              className="rd-link flex min-h-11 min-w-0 items-center gap-1 border-t border-line"
+            >
+              <span className="min-w-0 truncate">Open {plan.collection.name}</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          ) : null}
         </aside>
       </div>
 

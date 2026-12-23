@@ -22,6 +22,14 @@ _Avoid_: Clean, clean-up (in code), sanitize (that's the HTML safety pass)
 An article's body as captured, before Tidy, kept so the reader can restore it.
 _Avoid_: Raw HTML, backup
 
+**Collection**:
+A named list of articles in an order the reader chose; an article can be in several. Deleting one never deletes articles.
+_Avoid_: Playlist, folder (a folder files an article in one place and has no order), shelf, list
+
+**Up Next**:
+The one collection, if any, whose first unread article leads Home.
+_Avoid_: Queue (in the interface), reading plan
+
 ### Listening
 
 **Narration**:

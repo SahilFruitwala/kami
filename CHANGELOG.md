@@ -9,6 +9,12 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- **Collections**: named reading lists in an order you choose. Make one from Library → Collections,
+  add articles while reading or by picking several in the library, and reorder by dragging, with the
+  arrow buttons or from the keyboard. Mark one **Up Next** and its first unread article leads Home,
+  followed by the rest of the list. Archiving an article keeps its place and moves Home on to the
+  next one. Deleting a collection never deletes its articles. Collections work offline, and are
+  part of the library JSON export and import.
 - KAMI installs as an app. Sharing a link to it (Android) opens a confirm screen, and nothing is
   saved until you tap Save. With no connection you can look through the titles in your library and
   queue shared links, which are saved when you are back online. This works for up to 24 hours after
@@ -39,6 +45,11 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Two tabs making changes offline no longer overwrite each other's unsent changes, and a change is
+  no longer lost when the page closes while it is being sent.
+- A reload with unsent changes shows them straight away, instead of the server's older copy.
+- Editing an article while it was still being saved could be refused by the server and lost.
+- Cancelling a confirmation returns focus to the button that asked.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".
@@ -73,6 +84,8 @@ separately in `extension/manifest.json`.
 
 ### Migration
 
+- Run `pnpm db:migrate`: `0036_collections.sql` adds two tables and changes nothing else. Run it
+  before the new version goes live, which reads them on every library load.
 - Run `pnpm db:migrate`: `0033_media_links.sql` widens two checks and adds two columns; no existing
   data changes. The previous version keeps working against the migrated database.
 - The trip and research tables stay in the database untouched; see

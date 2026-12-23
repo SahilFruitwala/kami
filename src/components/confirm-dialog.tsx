@@ -19,7 +19,15 @@ export function ConfirmHost() {
   const destructive = req?.destructive !== false;
   return (
     <Dialog open={open !== null} onOpenChange={(open) => !open && settleConfirm(false)}>
-      <DialogContent showCloseButton={false} elevated>
+      <DialogContent
+        showCloseButton={false}
+        elevated
+        finalFocus={() => {
+          const from = last.current?.returnTo;
+          // Gone with what was confirmed: whoever removed it has moved focus.
+          return from instanceof HTMLElement && from.isConnected ? from : false;
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{req?.title}</DialogTitle>
           {req?.description ? <DialogDescription>{req.description}</DialogDescription> : null}

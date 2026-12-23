@@ -64,6 +64,7 @@ import {
   useActiveHeading,
   useArticleToc,
 } from "@/components/reader/reader-toc.tsx";
+import { indexById, nextInCollection, upNextOf } from "@/lib/collections.ts";
 import { nextInQueue } from "@/lib/filter-library.ts";
 
 export function ReaderView({
@@ -87,7 +88,12 @@ export function ReaderView({
   const hasLeadImage = /<img\b/i.test(article.contentHtml.slice(0, 1200));
 
   // Select only the next item, so unrelated library changes don't re-render the reader.
-  const nextItem = useLibraryStore((s) => nextInQueue(s.library, item.id));
+  // Reading something from Up Next: carry on in that order.
+  const nextItem = useLibraryStore((s) => {
+    const plan = upNextOf(s.collections);
+    const planned = plan && nextInCollection(plan, indexById(s.library), item.id);
+    return planned ?? nextInQueue(s.library, item.id);
+  });
   const readerFontSize = useReaderPrefs((s) => s.readerFontSize);
   const readerWidth = useReaderPrefs((s) => s.readerWidth);
   const readerFont = useReaderPrefs((s) => s.readerFont);
