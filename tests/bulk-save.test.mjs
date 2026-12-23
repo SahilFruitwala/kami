@@ -94,6 +94,27 @@ describe("one answered request", () => {
     assert.deepEqual(statuses(outcomesOf([link], result)), ["saved"]);
   });
 
+  it("never claims a link was saved when the answer doesn't show it", () => {
+    const [a, b, c] = links(3);
+    const result = { saved: [item(a.url)], skipped: [], errors: [{ url: c.url, error: "No." }] };
+    const outcomes = outcomesOf([a, b, c], result);
+    assert.deepEqual(statuses(outcomes), ["saved", "failed", "failed"]);
+    assert.match(outcomes[1].reason, /didn't say/);
+    assert.deepEqual(
+      retryable(outcomes).map((l) => l.url),
+      [b.url],
+    );
+  });
+
+  it("knows a saved article whose address changed on the way", () => {
+    const [a, b] = links(2);
+    const saved = [item("https://example.com/moved"), item(b.url)];
+    assert.deepEqual(statuses(outcomesOf([a, b], { saved, skipped: [], errors: [], unread: [] })), [
+      "saved",
+      "saved",
+    ]);
+  });
+
   it("keeps the title a link came with", () => {
     const [outcome] = outcomesOf([{ url: "https://example.com/0", title: "Mine" }], {
       saved: [],

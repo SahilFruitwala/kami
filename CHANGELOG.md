@@ -32,15 +32,17 @@ separately in `extension/manifest.json`.
   kept as LaTeX, and
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
 - Article capture reads forum threads (Discourse, XenForo, phpBB) post by post, with who wrote each
-  one and when, and without member statistics, like counts and lists of other threads.
+  one and when, and without member statistics, like counts and lists of other threads. Pictures
+  attached to a post are kept.
 - Bulk save: choose a folder and tags, and see what happened to each link. Links that failed are
   listed with the reason, and **Retry failed** sends only those. Links saved without their text, and
   ones already in your library, are listed too. Closing the window doesn't stop a save or lose the
   results.
 - Browser extension 1.2.0: right-click its button for **Save with folder or tags…** and **Save all
-  open tabs…** (this window, up to 50, with a list to untick before anything is saved). Listing tabs
-  needs one more permission, which is explained and asked for only then. When a save fails, a page
-  says why and offers Retry, or a way to sign in. Reload the extension by hand to get this version.
+  open tabs…** (this window, up to 50, with a list to untick before anything is saved, and a count of
+  the tabs left out and why). Listing tabs needs one more permission, which is explained and asked
+  for only then. When a save fails, a page says why and offers Retry, or a way to sign in. Reload
+  the extension by hand to get this version.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 - Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration

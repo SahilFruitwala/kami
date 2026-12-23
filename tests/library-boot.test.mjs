@@ -92,6 +92,30 @@ describe("library boot", () => {
     assert.equal(useLibraryStore.getState().libraryTotal, null);
   });
 
+  it("forgets bulk save results on sign-out, but not tabs waiting for a sign-in", async () => {
+    const { useBulkSaveStore } = await import("@/lib/bulk-save-store");
+    const { stashLinksPayload } = await import("@/lib/session-article");
+    const kept = new Map();
+    globalThis.sessionStorage = {
+      setItem: (key, value) => void kept.set(key, value),
+      removeItem: (key) => void kept.delete(key),
+    };
+    const link = { url: "https://example.test/private", title: "Private" };
+    useBulkSaveStore.setState({
+      draft: link.url,
+      tagText: "secret",
+      outcomes: [{ ...link, status: "failed" }],
+    });
+    stashLinksPayload({ links: [link], leftOut: 0, tooLong: 0, withLogin: 0 });
+    assert.equal(kept.size, 1);
+    remote.clearLibraryLocal();
+    delete globalThis.sessionStorage;
+    const { draft, tagText, outcomes } = useBulkSaveStore.getState();
+    assert.deepEqual({ draft, tagText, outcomes }, { draft: "", tagText: "", outcomes: null });
+    // Runs for anyone who arrives signed out, too: see `dropLinksOnSignOut`.
+    assert.equal(kept.size, 1);
+  });
+
   it("stops background paging after sign-out", async () => {
     await remote.bootstrapLibraryFromServer("u1");
     remote.clearLibraryLocal();

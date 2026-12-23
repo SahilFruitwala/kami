@@ -149,6 +149,23 @@ describe("bulkSaveLinks", { skip: skipWithoutDb }, () => {
     assert.deepEqual(read, [url]);
   });
 
+  it("counts each new page against the reader's limit, and stops past it", async () => {
+    const guest = await testUser();
+    try {
+      const urls = (from) =>
+        Array.from({ length: 50 }, (_, i) => `https://example.com/limit/${from + i}`);
+      await run({ urls: urls(0) }, guest);
+      await run({ urls: urls(0) }, guest); // already there: costs nothing
+      await run({ urls: urls(50) }, guest);
+      read.length = 0;
+      await assert.rejects(run({ urls: urls(100) }, guest), (err) => err.status === 429);
+      assert.deepEqual(read, []);
+      assert.equal((await rows(guest)).length, 100);
+    } finally {
+      await guest.cleanup();
+    }
+  });
+
   it("keeps the same link apart for two people", async () => {
     const urls = ["https://example.com/shared"];
     assert.equal((await run({ urls })).saved.length, 1);

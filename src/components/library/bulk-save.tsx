@@ -20,6 +20,7 @@ import {
 import { cleanTags } from "@/lib/library-item.ts";
 import { isHttpUrl } from "@/lib/safe-url.ts";
 import { useLibraryStore } from "@/lib/store.ts";
+import { cn } from "@/lib/utils.ts";
 
 type BulkSave = ReturnType<typeof useBulkSave>;
 
@@ -295,7 +296,14 @@ export function BulkResults({
               {title} ({rows.length})
             </h3>
             {hint ? <p className="font-sans text-xs text-ink-muted">{hint}</p> : null}
-            <ul className="min-w-0 divide-y divide-line rounded-md bg-bg/60 px-3">
+            <ul
+              className={cn(
+                "min-w-0 divide-y divide-line rounded-md bg-bg/60 px-3",
+                // Retry comes right below, and must not be fifty rows away.
+                status === "failed" &&
+                  "max-h-[20dvh] overflow-y-auto overscroll-contain sm:max-h-[38dvh]",
+              )}
+            >
               {rows.map((row) => (
                 <li key={row.url} className="min-w-0 py-2 font-sans text-sm">
                   <OutcomeLink row={row} />

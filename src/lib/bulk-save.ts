@@ -32,6 +32,7 @@ export type BulkOutcome = BulkLink & {
   retry?: boolean;
 };
 
+const UNSURE = "KAMI didn't say what became of this link. Retry to check.";
 const UNREAD = "KAMI couldn't read the page's text.";
 
 /** What one answered request says about each link it carried. */
@@ -43,6 +44,13 @@ export function outcomesOf(links: BulkLink[], result: BulkSaveLinksResult): Bulk
   const empty = new Set(
     result.unread ? [] : result.saved.filter((i) => i.wordCount === 0).map((i) => i.url),
   );
+  // Everything the answer names is accounted for. Of the rest, a saved article
+  // may carry another address (after a redirect), so they count as saved only if
+  // there is an article for each.
+  const named = (l: BulkLink) => errors.has(l.url) || skipped.has(l.url) || unread.has(l.url);
+  const silent = links.filter((l) => !named(l));
+  const items = new Set(result.saved.flatMap((i) => [i.url, i.canonicalUrl]));
+  const allThere = result.saved.length - unread.size >= silent.length;
   return links.map((link) => {
     const error = errors.get(link.url);
     if (error) {
@@ -51,7 +59,8 @@ export function outcomesOf(links: BulkLink[], result: BulkSaveLinksResult): Bulk
     if (skipped.has(link.url)) return { ...link, status: "already" };
     const reason = unread.get(link.url) ?? (empty.has(hrefOf(link.url)) ? UNREAD : undefined);
     if (reason) return { ...link, status: "unread", reason };
-    return { ...link, status: "saved" };
+    if (allThere || items.has(hrefOf(link.url))) return { ...link, status: "saved" };
+    return { ...link, status: "failed", reason: UNSURE, retry: true };
   });
 }
 
