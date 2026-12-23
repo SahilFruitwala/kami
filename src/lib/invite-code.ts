@@ -30,12 +30,18 @@ export function dropInvite(): void {
   }
 }
 
-/** Take the code out of the page's `#fragment` (clearing it from the address bar), or the one kept. */
-export function takeInvite(): string | null {
-  const code = window.location.hash.length > 1 ? codeFromInput(window.location.hash) : null;
-  if (window.location.hash) {
-    window.history.replaceState(window.history.state, "", window.location.pathname);
-  }
+/**
+ * Take the code out of the page's `#fragment` (clearing it from the address
+ * bar), or the one kept if the address has none. A fragment that isn't a code
+ * is `bad`, and forgets the one kept: a broken link must not open some other
+ * shelf's invite.
+ */
+export function takeInvite(): { code: string | null; bad: boolean } {
+  const { hash, pathname } = window.location;
+  if (hash.length <= 1) return { code: keptInvite(), bad: false };
+  window.history.replaceState(window.history.state, "", pathname);
+  const code = codeFromInput(hash);
   if (code) keepInvite(code);
-  return code ?? keptInvite();
+  else dropInvite();
+  return { code, bad: code === null };
 }
