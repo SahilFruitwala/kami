@@ -45,10 +45,6 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
-- Two tabs making changes offline no longer overwrite each other's unsent changes, and a change is
-  no longer lost when the page closes while it is being sent.
-- A reload with unsent changes shows them straight away, instead of the server's older copy.
-- Editing an article while it was still being saved could be refused by the server and lost.
 - Cancelling a confirmation returns focus to the button that asked.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.

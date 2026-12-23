@@ -58,7 +58,8 @@ Reading a cached summary or the Original copy is still allowed.
 
 Reading lists in the reader's order. Every write answers `{ collections }`, all of the user's
 collections as it left them: `{ id, name, isUpNext, articleIds }`, oldest first, `articleIds` in
-reading order. Somebody else's collection or article is a `404`. The first page of
+reading order. Somebody else's collection or article is a `404`. An id with a control character in it is
+a `400`; in a name they are left out. The first page of
 `GET /api/library` carries the same list as `collections`, plus `queued`: the first unread Up Next
 articles that aren't on that page.
 
