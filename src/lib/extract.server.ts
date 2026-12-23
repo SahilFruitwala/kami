@@ -106,6 +106,23 @@ function readabilityResult(
   pageUrl: string,
   source: Article["source"],
 ): { article: Article | null; readable: boolean } {
+  try {
+    return readPage(html, pageUrl, source, true);
+  } catch (err) {
+    // The rules are extras: one that trips over a strange page must not cost us
+    // the page.
+    console.error("[extract] rules failed:", err instanceof Error ? err.message : err);
+    return readPage(html, pageUrl, source, false);
+  }
+}
+
+/** `rules`: use the forum and RFC rules and the repairs, or only the general extractors. */
+function readPage(
+  html: string,
+  pageUrl: string,
+  source: Article["source"],
+  rules: boolean,
+): { article: Article | null; readable: boolean } {
   const { document } = parseHTML(html);
   const base = document.createElement("base");
   base.setAttribute("href", pageUrl);
@@ -159,8 +176,9 @@ function readabilityResult(
     if (article) return { article, readable: true };
   }
 
-  // A null article means the markup matched but held too little: read on below.
-  const known = extractForum(doc) ?? extractRfc(doc);
+  // Null when the page isn't one of these, or the rule would lose part of it:
+  // read on below, as for any other page.
+  const known = rules ? (extractForum(doc) ?? extractRfc(doc)) : null;
   if (known) {
     const article = buildArticle({
       url: pageUrl,
@@ -176,7 +194,8 @@ function readabilityResult(
     if (article) return { article, readable: true };
   }
 
-  const fromDefuddle = defuddleArticle(html, pageUrl, source, {
+  const started = performance.now();
+  const fromDefuddle = defuddleArticle(html, pageUrl, source, rules, {
     title: ld.title || ogTitle,
     author: ld.author || ogAuthor,
     siteName: ogSite,
@@ -184,17 +203,20 @@ function readabilityResult(
     heroImage,
   });
   // It can settle on one small section of a long page (specifications, mailing
-  // lists), so when most of the page is missing, see what Readability finds.
-  const partial = fromDefuddle !== null && keptLittle(fromDefuddle.wordCount, html);
+  // lists), so when most of the page is missing, see what Readability finds,
+  // unless the page has already taken very long to read once.
+  const slow = performance.now() - started > SECOND_LOOK_MS;
+  const partial =
+    rules && !slow && fromDefuddle !== null && keptLittle(fromDefuddle.wordCount, html);
   if (fromDefuddle && !partial) return { article: fromDefuddle, readable: true };
 
   // Defuddle found nothing usable: Readability gets a fresh copy of the page,
   // since both extractors strip the document they are given.
   const { document: freshDocument } = parseHTML(html);
+  if (rules) repairReferences(freshDocument as unknown as Document);
   const freshBase = freshDocument.createElement("base");
   freshBase.setAttribute("href", pageUrl);
   freshDocument.head?.appendChild(freshBase);
-  repairReferences(freshDocument as unknown as Document);
 
   let parsed: {
     title?: string | null;
@@ -233,11 +255,8 @@ function readabilityResult(
   return { article, readable: Boolean(contentHtml) && article !== null };
 }
 
-const plainTitle = (value: string | null | undefined) =>
-  (value || "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .toLowerCase();
+/** Past this, a second extractor isn't worth the wait: real pages take a second or two. */
+const SECOND_LOOK_MS = 10_000;
 
 /** How many times more text the page, and then Readability, must have to doubt Defuddle. */
 const PARTIAL_FACTOR = 4;
@@ -276,6 +295,7 @@ function defuddleArticle(
   html: string,
   pageUrl: string,
   source: Article["source"],
+  repair: boolean,
   meta: {
     title: string;
     author: string;
@@ -285,10 +305,7 @@ function defuddleArticle(
   },
 ): Article | null {
   const { document } = parseHTML(html);
-  repairReferences(document as unknown as Document);
-  const headings = Array.from(document.querySelectorAll("h1")).map((h) =>
-    plainTitle(h.textContent),
-  );
+  if (repair) repairReferences(document as unknown as Document);
   let result: ReturnType<InstanceType<typeof DefuddleClass>["parse"]>;
   try {
     result = new DefuddleClass(document as unknown as Document, {
@@ -302,13 +319,6 @@ function defuddleArticle(
     return null;
   }
   if (!result?.content?.trim()) return null;
-  // For "FlatList · React Native" it can take the site for the title. The page's
-  // own heading settles which is which.
-  if (!meta.siteName && result.site && !headings.includes(plainTitle(result.title))) {
-    if (headings.includes(plainTitle(result.site))) {
-      result = { ...result, title: result.site, site: result.title };
-    }
-  }
   const image = result.image ? absoluteUrl(result.image, pageUrl) : null;
   return buildArticle({
     url: pageUrl,

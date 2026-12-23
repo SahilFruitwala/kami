@@ -109,14 +109,112 @@ describe("forum rule limits", () => {
     }
   });
 
-  it("skips a post with nothing in it", () => {
+  const ghost =
+    '<article class="message message--post js-post" data-author="ghost"><div class="message-body"><div class="bbWrapper"> </div></div></article>';
+
+  it("skips a later post with nothing in it", () => {
     const html = fixture("xenforo").replace(
-      '<article class="message message--post',
-      '<article class="message message--post" data-author="ghost"><div class="message-body"><div class="bbWrapper"> </div></div></article>$&',
+      /<\/article>\s*<\/div>\s*<div class="block">/,
+      `</article>${ghost}</div><div class="block">`,
     );
+    assert.match(html, /ghost/);
     const article = capture(html);
     assert.equal(article.author, "ada");
     assert.doesNotMatch(article.contentHtml, /ghost/);
+  });
+
+  const long = "The opening placeholder speaks of copper kettles in ordinary sentences. ".repeat(
+    12,
+  );
+  const postTypes = {
+    "message--article": 'class="message message--article js-post js-inlineModContainer"',
+    "message--question": 'class="message message--question js-post"',
+    "an add-on's own": 'class="message js-post"',
+  };
+  for (const [type, attributes] of Object.entries(postTypes)) {
+    it(`keeps a XenForo opening post of type ${type}`, () => {
+      const html = fixture("xenforo").replace(
+        '<article class="message message--post',
+        `<article ${attributes} data-author="author"><div class="message-body"><div class="bbWrapper">${long}</div></div></article>$&`,
+      );
+      const { contentHtml, author } = capture(html);
+      assert.equal(author, "author");
+      assert.match(contentHtml, /opening placeholder/);
+      assert.match(contentHtml, /ada · 2024-05-01/);
+    });
+  }
+
+  it("gives the page back when it can't read the opening post", () => {
+    const openings = {
+      xenforo: [
+        '<article class="message message--post',
+        `<div class="message message--new" data-content="post-1"><div class="new-body"><p>${long}</p></div></div>`,
+      ],
+      discourse: [
+        /<div[^>]*crawler-post/,
+        `<div class="crawler-post"><div class="new-body"><p>${long}</p></div></div>`,
+      ],
+      phpbb: [
+        /<div[^>]*class="post /,
+        `<div class="post"><div class="new-body"><p>${long}</p></div></div>`,
+      ],
+    };
+    for (const [name, [at, opening]] of Object.entries(openings)) {
+      const html = fixture(name).replace(at, `${opening}$&`);
+      assert.notEqual(html, fixture(name), name);
+      assert.doesNotMatch(capture(html).contentHtml, /<strong>ada · /, name);
+    }
+  });
+
+  it("gives the page back when the opening post, or a long later one, can't be read", () => {
+    const post = (inner) =>
+      `<article class="message js-post" data-author="odd"><div class="message-body">${inner}</div></article>`;
+    const video = post('<div class="bbWrapper"><video src="/kettle.mp4"></video></div>');
+    const first = fixture("xenforo").replace('<article class="message message--post', `${video}$&`);
+    assert.doesNotMatch(capture(first).contentHtml, /<strong>ada · /);
+    const later = fixture("xenforo").replace(
+      '<article class="message message--post js-post" data-author="grace"',
+      `${post(`<div class="new-wrapper"><p>${long}</p></div>`)}$&`,
+    );
+    assert.notEqual(later, fixture("xenforo"));
+    assert.doesNotMatch(capture(later).contentHtml, /<strong>ada · /);
+  });
+
+  it("gives the page back when posts sit inside each other", () => {
+    const html = fixture("phpbb").replace('<div class="content">', '$&<div class="post">x</div>');
+    assert.doesNotMatch(capture(html).contentHtml, /<strong>ada · /);
+  });
+
+  it("gives the page back when most of its text is outside the posts", () => {
+    for (const name of Object.keys(ENGINES)) {
+      const html = fixture(name).replace(
+        /<body[^>]*>/,
+        `$&<article><h1>Kettles</h1>${`<p>${long.slice(0, 280)}</p>`.repeat(8)}</article>`,
+      );
+      const { contentHtml } = capture(html);
+      assert.match(contentHtml, /opening placeholder/, name);
+    }
+  });
+
+  it("keeps the images attached to a post, without their file names and sizes", () => {
+    const boxes = {
+      xenforo: [
+        /<aside class="message-signature">/,
+        '<section class="message-attachments"><h4>Attachments</h4><ul><li><a href="/full/1"><img src="/thumb/1.jpg" alt="lid.jpg"></a><div class="file-meta">KBSIZE</div></li></ul></section>',
+      ],
+      phpbb: [
+        /<div[^>]*class="signature"/,
+        '<dl class="attachbox"><dt>Attachments</dt><dd><dl class="file"><dt class="attach-image"><img src="./thumb/1.jpg" alt="lid.jpg"></dt><dd>KBSIZE</dd></dl></dd></dl>',
+      ],
+    };
+    for (const [name, [at, box]] of Object.entries(boxes)) {
+      const html = fixture(name).replace(at, `${box}$&`);
+      assert.match(html, /KBSIZE/, name);
+      const { contentHtml } = capture(html);
+      assert.match(contentHtml, /<img [^>]*thumb\/1\.jpg"/, name);
+      assert.doesNotMatch(contentHtml, /KBSIZE|Attachments/, name);
+      assert.ok(contentHtml.indexOf("1.jpg") < contentHtml.indexOf("grace · "), name);
+    }
   });
 
   it("falls back when the markup matches but the posts are empty", () => {
@@ -124,7 +222,7 @@ describe("forum rule limits", () => {
       12,
     );
     const article = capture(
-      `<html id="XF"><head><title>Odd board</title></head><body><article class="message message--post" data-author="ada"><div class="message-body"><div class="bbWrapper"> </div></div></article><main><h1>Odd board</h1><p>${prose}</p><p>${prose}</p></main></body></html>`,
+      `<html id="XF"><head><title>Odd board</title></head><body><article class="message message--post js-post" data-author="ada"><div class="message-body"><div class="bbWrapper"> </div></div></article><main><h1>Odd board</h1><p>${prose}</p><p>${prose}</p></main></body></html>`,
     );
     assert.match(article.contentHtml, /readable body of its own/);
   });
@@ -134,7 +232,7 @@ describe("forum rule limits", () => {
       12,
     );
     const article = capture(
-      `<html id="XF"><head><title>Odd board</title></head><body><article class="message message--post" data-author="ada"><div class="message-body"><div class="bbWrapper">ok</div></div></article><main><h1>Odd board</h1><p>${prose}</p><p>${prose}</p></main></body></html>`,
+      `<html id="XF"><head><title>Odd board</title></head><body><article class="message message--post js-post" data-author="ada"><div class="message-body"><div class="bbWrapper">ok</div></div></article><main><h1>Odd board</h1><p>${prose}</p><p>${prose}</p></main></body></html>`,
     );
     assert.match(article.contentHtml, /readable body of its own/);
   });
@@ -182,6 +280,15 @@ describe("RFCs and Internet-Drafts", () => {
     );
     assert.match(contentHtml, /Thanks to/);
     assert.doesNotMatch(contentHtml, /steal/);
+  });
+
+  it("reads the page the usual way when the rule would drop a section", () => {
+    const html = fixture("rfc").replace(
+      /<section id="section-2/,
+      '<div class="document-information"><section id="section-9"><p>A section in an odd place.</p></section></div>$&',
+    );
+    assert.notEqual(html, fixture("rfc"));
+    assert.equal(capture(html).author, "Ada Example");
   });
 
   it("reads the page the usual way when only part of the markup is there", () => {
@@ -243,14 +350,54 @@ describe("a long page of which little was found", () => {
   });
 });
 
-describe("title and site name", () => {
-  const prose = "The list component renders rows lazily, in ordinary sentences like this. ".repeat(
-    12,
-  );
-  const page = (h1) =>
-    `<html><head><title>FlatList · Kettle Native</title></head><body><article><h1>${h1}</h1><p>${prose}</p></article></body></html>`;
+describe("ordinary articles", () => {
+  const prose = (word, n = 10) =>
+    `<p>${word} speaks about copper kettles and the way they cool in a draughty kitchen, in plain words.</p>`.repeat(
+      n,
+    );
+  const page = (body, title = "How kettles cool") =>
+    capture(`<html><head><title>${title}</title></head><body>${body}</body></html>`);
 
-  it("believes the page's heading over the order in <title>", () => {
-    assert.equal(capture(page("FlatList")).title, "FlatList");
+  it("never takes the site's name for the title", () => {
+    for (const separator of [" · ", " - ", " — ", " | "]) {
+      const { title } = page(
+        `<header><h1><a href="/">Copper Notes</a></h1></header><article><h2>How kettles cool</h2>${prose("Body")}</article>`,
+        `How kettles cool${separator}Copper Notes`,
+      );
+      assert.match(title, /^How kettles cool/, separator);
+    }
+  });
+
+  it("leaves out comments and related posts whose heading links to itself", () => {
+    for (const [id, heading] of [
+      ["comments", "12 Comments"],
+      ["related", "Related posts"],
+    ]) {
+      const { contentHtml } = page(
+        `<article><h1>How kettles cool</h1>${prose("Body")}<div id="${id}"><h3><a href="#${id}">${heading}</a></h3>${prose("VISITOR")}</div></article>`,
+      );
+      assert.match(contentHtml, /Body speaks/);
+      assert.doesNotMatch(contentHtml, /VISITOR/, id);
+    }
+  });
+
+  it("keeps footnotes working, whatever the blog calls them", () => {
+    for (const [href, label, kept] of [
+      ["fn1", "1", '#fn:1">1<'],
+      ["note-1", "[1]", '#fn:1">1<'],
+      ["fn-a", "a", '#fn-a">a<'],
+    ]) {
+      const { contentHtml } = page(
+        `<article><h1>How kettles cool</h1>${prose("Body")}<p>A claim<sup id="r1"><a class="footnote-ref" href="#${href}">${label}</a></sup> goes on.</p><section class="footnotes"><ol><li id="${href}"><p>The note itself.</p></li></ol></section></article>`,
+      );
+      assert.match(contentHtml, /A claim<sup><a href="[^"]*">.<\/a><\/sup> goes on/, href);
+      assert.ok(contentHtml.includes(kept), kept);
+      assert.match(contentHtml, /The note itself/);
+    }
+  });
+
+  it("survives headings nested absurdly deep", () => {
+    const deep = `${"<h2>".repeat(2500)}<a class="headerlink" href="#x">t</a>${"</h2>".repeat(2500)}`;
+    assert.match(page(`${deep}${prose("Body", 20)}`).contentHtml, /Body speaks/);
   });
 });

@@ -21,9 +21,12 @@ export type RfcExtract = {
   published: string;
 };
 
+const words = (el: Element) => (el.textContent || "").split(/\s+/).filter(Boolean).length;
+
 const text = (el: Element | null | undefined) =>
   (el?.textContent || "").replace(/\s+/g, " ").trim();
 
+/** The whole document, or null when it isn't one or much of it would be lost. May change `document`. */
 export function extractRfc(document: Doc): RfcExtract | null {
   if (!document.querySelector("#identifiers") || !document.querySelector("h1#title")) return null;
   if (!document.querySelector('section[id^="section-"] a.pilcrow')) return null;
@@ -40,7 +43,15 @@ export function extractRfc(document: Doc): RfcExtract | null {
   const published =
     document.querySelector("#identifiers time.published")?.getAttribute("datetime") || "";
 
-  for (const el of Array.from(root.querySelectorAll(NOT_BODY))) el.remove();
+  // What is left out is small, and never a section. Otherwise this isn't the
+  // markup we know.
+  const removed = Array.from(root.querySelectorAll(NOT_BODY));
+  if (removed.some((el) => el.id !== "toc" && el.querySelector('section[id^="section-"]'))) {
+    return null;
+  }
+  const before = words(root);
+  for (const el of removed) el.remove();
+  if (words(root) * 2 < before) return null;
 
   // Section titles link to themselves.
   for (const a of Array.from(root.querySelectorAll("a.selfRef"))) {

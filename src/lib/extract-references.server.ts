@@ -16,36 +16,39 @@ const hasWords = (value: string) => /[\p{L}\p{N}]/u.test(value);
  */
 function keepCrossReferences(document: Doc) {
   for (const a of Array.from(document.querySelectorAll('a[href^="#"][class*="ref" i]'))) {
-    if (!hasWords(a.textContent || "")) continue;
-    // Real footnote markers, which Defuddle knows how to number.
-    if (/^#(fn|footnote|cite)/i.test(a.getAttribute("href") || "")) continue;
+    const label = (a.textContent || "").trim();
+    if (!hasWords(label)) continue;
+    // Footnote markers, "3" or "[3]", which Defuddle knows how to number. It
+    // would delete one with any other label, so those stay links.
+    if (/^\W*\d{1,3}\W*$/.test(label)) continue;
     a.removeAttribute("class");
   }
 }
 
+/** The links Sphinx (`headerlink`) and Python's PEPs (`toc-backref`) put in headings. */
+const DOC_HEADING_LINK = 'a.headerlink[href^="#"], a.toc-backref[href^="#"]';
+
 /**
  * Documentation gives each section an id made from its title, and a heading
  * that links to it. Defuddle drops anything named "comments" or "related", by id
- * or by title, so a chapter called Comments or Related Work vanished. The
- * heading linking to its own section is what tells it from a comments box. The
- * links become plain text too, since Defuddle drops them, title and all.
+ * or by title, so a chapter called Comments or Related Work vanished. Only the
+ * link classes documentation tools write count: blogs link the heading of their
+ * comments box to itself too. The links become plain text, since Defuddle drops
+ * them, title and all.
  */
 function keepNamedSections(document: Doc) {
-  for (const heading of Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6"))) {
-    const links = Array.from(heading.querySelectorAll('a[href^="#"]'));
-    if (links.length === 0) continue;
-    const targets = new Set(links.map((a) => (a.getAttribute("href") || "").slice(1)));
+  for (const a of Array.from(document.querySelectorAll(DOC_HEADING_LINK))) {
+    const heading = a.parentElement;
+    if (!heading || !/^H[1-6]$/i.test(heading.tagName)) continue;
     const section = heading.parentElement;
-    if (section?.id && targets.has(section.id)) {
+    if (section?.id && a.getAttribute("href") === `#${section.id}`) {
       section.removeAttribute("id");
       // Also a name both extractors trust, as the title alone can condemn it.
       // The sanitizer drops it with every other class.
       section.setAttribute("class", "content");
     }
-    for (const a of links) {
-      if (hasWords(a.textContent || "")) {
-        a.replaceWith(document.createTextNode(a.textContent || ""));
-      }
+    if (hasWords(a.textContent || "")) {
+      a.replaceWith(document.createTextNode(a.textContent || ""));
     }
   }
 }
