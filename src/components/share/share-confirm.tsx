@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { CardPage } from "@/components/card-page.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { useLibraryBoot } from "@/hooks/use-library-boot";
 import { useLapsedSession, useOfflineAccess, useOnReconnect } from "@/hooks/use-offline-user";
@@ -19,19 +20,6 @@ type Phase =
   | { kind: "saving" }
   | { kind: "saved"; id: string; existed: boolean }
   | { kind: "queued" };
-
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-ink">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 font-sans shadow-sm">
-        <p className="mb-4 font-display text-2xl tracking-tight" translate="no">
-          Kami
-        </p>
-        {children}
-      </div>
-    </main>
-  );
-}
 
 function hostOf(url: string): string {
   try {
@@ -68,7 +56,7 @@ export function ShareConfirm({ url, text, title }: Props) {
 
   if (!shared) {
     return (
-      <Shell>
+      <CardPage>
         <h1 className="text-lg font-medium">Nothing to save</h1>
         <p className="mt-2 text-sm text-ink-muted">
           We couldn&apos;t find a web link in what was shared.
@@ -81,13 +69,13 @@ export function ShareConfirm({ url, text, title }: Props) {
         <Button size="lg" className="mt-5 w-full" onClick={goHome}>
           Go to KAMI
         </Button>
-      </Shell>
+      </CardPage>
     );
   }
 
   if (phase.kind === "saved" || phase.kind === "queued") {
     return (
-      <Shell>
+      <CardPage>
         <h1 className="text-lg font-medium">
           {phase.kind === "queued"
             ? "Saved offline"
@@ -117,13 +105,13 @@ export function ShareConfirm({ url, text, title }: Props) {
             Done
           </Button>
         </div>
-      </Shell>
+      </CardPage>
     );
   }
 
   if (ended) {
     return (
-      <Shell>
+      <CardPage>
         <h1 className="text-lg font-medium">Connect to save this link</h1>
         <p className="mt-2 text-sm break-all text-ink-muted">{hostOf(shared)}</p>
         <p role="status" className="mt-2 text-sm text-ink-muted">
@@ -132,17 +120,17 @@ export function ShareConfirm({ url, text, title }: Props) {
         <Button size="lg" className="mt-5 w-full" onClick={() => window.location.reload()}>
           Try again
         </Button>
-      </Shell>
+      </CardPage>
     );
   }
 
   if (isPending && !offlineUser) {
     return (
-      <Shell>
+      <CardPage>
         <p role="status" aria-live="polite" className="text-sm text-ink-muted">
           Checking your session…
         </p>
-      </Shell>
+      </CardPage>
     );
   }
 
@@ -150,13 +138,13 @@ export function ShareConfirm({ url, text, title }: Props) {
     // Clerk's SignIn honors `redirect_url`, returning to the same share params.
     const signIn = `/login?redirect_url=${encodeURIComponent(buildSharePath({ url, text, title }))}`;
     return (
-      <Shell>
+      <CardPage>
         <h1 className="text-lg font-medium">Sign in to save</h1>
         <p className="mt-2 text-sm break-all text-ink-muted">{hostOf(shared)}</p>
         <Button size="lg" className="mt-5 w-full" render={<a href={signIn} />} nativeButton={false}>
           Sign in
         </Button>
-      </Shell>
+      </CardPage>
     );
   }
 
@@ -215,7 +203,7 @@ export function ShareConfirm({ url, text, title }: Props) {
 
   const busy = phase.kind === "saving";
   return (
-    <Shell>
+    <CardPage>
       <h1 className="text-lg font-medium">Save to KAMI?</h1>
       <div className="mt-3 rounded-lg bg-paper-warm px-3 py-2">
         <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">
@@ -239,6 +227,6 @@ export function ShareConfirm({ url, text, title }: Props) {
           Cancel
         </Button>
       </div>
-    </Shell>
+    </CardPage>
   );
 }

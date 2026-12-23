@@ -68,18 +68,19 @@ Env loading: `scripts/with-app-env.mjs` and `scripts/load-dotenv.mjs` load `.env
 
 ## Scripts
 
-| Command                              | Description                                                                                                                 |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                           | Dev server on **0.0.0.0:8080** (`strictPort`)                                                                               |
-| `pnpm build`                         | Vite production build + migrate (skipped on Vercel Preview builds unless `MIGRATE_ON_BUILD=1`)                              |
-| `pnpm preview`                       | Preview build (port **8081**)                                                                                               |
-| `pnpm db:up` / `db:down` / `db:logs` | Docker Compose Postgres lifecycle                                                                                           |
-| `pnpm db:migrate`                    | Apply pending `migrations/*.sql`                                                                                            |
-| `pnpm ai:grant <email> on` / `off`   | Turn library AI on or off for one user (starts off)                                                                         |
-| `pnpm typecheck`                     | TypeScript check                                                                                                            |
-| `pnpm test`                          | `node --test` on `tests/**/*.test.mjs` (`tests/support/register.mjs` resolves `@/` imports, so server modules are testable) |
-| `pnpm lint`                          | ESLint                                                                                                                      |
-| `pnpm format`                        | Prettier write                                                                                                              |
+| Command                                 | Description                                                                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                              | Dev server on **0.0.0.0:8080** (`strictPort`)                                                                               |
+| `pnpm build`                            | Vite production build + migrate (skipped on Vercel Preview builds unless `MIGRATE_ON_BUILD=1`)                              |
+| `pnpm preview`                          | Preview build (port **8081**)                                                                                               |
+| `pnpm db:up` / `db:down` / `db:logs`    | Docker Compose Postgres lifecycle                                                                                           |
+| `pnpm db:migrate`                       | Apply pending `migrations/*.sql`                                                                                            |
+| `pnpm ai:grant <email> on` / `off`      | Turn library AI on or off for one user (starts off)                                                                         |
+| `pnpm sharing:grant <email> on` / `off` | Let one user make shared shelves (everyone starts off); people they invite don't need it                                    |
+| `pnpm typecheck`                        | TypeScript check                                                                                                            |
+| `pnpm test`                             | `node --test` on `tests/**/*.test.mjs` (`tests/support/register.mjs` resolves `@/` imports, so server modules are testable) |
+| `pnpm lint`                             | ESLint                                                                                                                      |
+| `pnpm format`                           | Prettier write                                                                                                              |
 
 ---
 

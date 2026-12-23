@@ -11,6 +11,7 @@ import { confirmAction } from "@/lib/confirm.ts";
 import { toastError } from "@/lib/errors";
 import { previewImageSrc } from "@/lib/image-url.ts";
 import { statusLabels, statusToast } from "@/lib/shelf-labels.ts";
+import { sharedProgressNote } from "@/lib/shelf-sharing.ts";
 import { isPlaceTab, type ShelfCard, type ShelfTab } from "@/lib/shelves.ts";
 
 /** Front-loaded cascade, capped so a long shelf never waits on its tail. */
@@ -38,11 +39,14 @@ export function PosterGrid({
   items,
   tab,
   filtered,
+  sharedShelf,
   onOpen,
 }: {
   items: ShelfCard[];
   tab: ShelfTab;
   filtered: boolean;
+  /** Name of the shared shelf these are on, if they are. */
+  sharedShelf?: string;
   onOpen: (card: ShelfCard) => void;
 }) {
   const labels = statusLabels(tab);
@@ -65,7 +69,8 @@ export function PosterGrid({
     if (!done && tab === "tv" && (card.episodesWatched ?? 0) > 0) {
       const n = card.episodesWatched ?? 0;
       const ok = await confirmAction({
-        title: `Clear ${n} watched episode${n === 1 ? "" : "s"} of “${card.title}”?`,
+        title: `Clear ${n} watched episode${n === 1 ? "" : "s"} of “${card.title}”${sharedShelf ? " for everyone" : ""}?`,
+        description: sharedShelf ? sharedProgressNote(sharedShelf) : undefined,
         confirmLabel: "Clear",
       });
       if (!ok) return;
@@ -87,7 +92,12 @@ export function PosterGrid({
 
   async function del(card: ShelfCard) {
     const ok = await confirmAction({
-      title: `Remove “${card.title}” from your shelf?`,
+      title: sharedShelf
+        ? `Remove “${card.title}” from “${sharedShelf}”?`
+        : `Remove “${card.title}” from your shelf?`,
+      description: sharedShelf
+        ? "It goes for everyone on the shelf, with its notes and progress."
+        : undefined,
       confirmLabel: "Remove",
     });
     if (!ok) return;

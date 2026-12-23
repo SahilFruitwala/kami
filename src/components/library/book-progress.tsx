@@ -4,14 +4,19 @@ import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { useAnnounceLinks } from "@/hooks/use-reading-links.ts";
 import { useBookPageCountLookup, useSetBookProgress } from "@/hooks/use-shelf-queries.ts";
+import {
+  progressForm,
+  progressToSave,
+  settleDraft,
+  type ProgressDraft,
+} from "@/lib/book-progress-form.ts";
 import { cn } from "@/lib/utils.ts";
 import { toastError } from "@/lib/errors";
 
-type Mode = "pages" | "percent";
-
 /**
  * Reading progress for one book — by page ("120 of 340") or by percent.
- * The parent keys this by the saved values so the form resets after a save.
+ * What is typed stays while the saved values change underneath (someone else on
+ * a shared shelf, or a refetch); the rest follows them.
  */
 export function BookProgress({
   id,
@@ -29,11 +34,12 @@ export function BookProgress({
   const lookup = useBookPageCountLookup(id, pageCount == null);
   const lookingUp = pageCount == null && lookup.isFetching;
   const fieldId = useId();
-  const [mode, setMode] = useState<Mode>(pageCount ? "pages" : "percent");
-  const [page, setPage] = useState(currentPage != null ? String(currentPage) : "");
-  const [total, setTotal] = useState(pageCount != null ? String(pageCount) : "");
-  const [pct, setPct] = useState(String(percent));
+  const saved = { currentPage, pageCount, percent };
+  const [draft, setDraft] = useState<ProgressDraft>({});
   const [error, setError] = useState("");
+  const { mode, page, total, pct } = progressForm(saved, draft);
+  // Typing also settles which way is being tracked, so the field can't be swapped out.
+  const type = (typed: ProgressDraft) => setDraft((d) => ({ ...d, mode, ...typed }));
 
   const pageNum = Number.parseInt(page, 10);
   const totalNum = Number.parseInt(total, 10);
@@ -49,20 +55,12 @@ export function BookProgress({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setError("");
-    let data: Parameters<typeof save.mutateAsync>[0];
-    if (mode === "pages") {
-      if (!(totalNum > 0)) return setError("Enter how many pages the book has.");
-      if (!Number.isFinite(pageNum) || pageNum < 0) return setError("Enter the page you're on.");
-      if (pageNum > totalNum) return setError(`The book only has ${totalNum} pages.`);
-      data = { id, mode, currentPage: pageNum, pageCount: totalNum };
-    } else {
-      if (!Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100)
-        return setError("Enter a percent from 0 to 100.");
-      data = { id, mode, percent: pctNum };
-    }
+    const { data, error: problem } = progressToSave(saved, draft);
+    setError(problem ?? "");
+    if (!data) return;
     try {
-      const res = await save.mutateAsync(data);
+      const res = await save.mutateAsync({ id, ...data });
+      setDraft((now) => settleDraft(now, draft));
       announceLinks(res.links);
     } catch (err) {
       toastError(err, "Couldn't save progress.");
@@ -92,7 +90,7 @@ export function BookProgress({
               type="button"
               aria-pressed={mode === m}
               onClick={() => {
-                setMode(m);
+                type({ mode: m });
                 setError("");
               }}
               className={cn(
@@ -132,7 +130,7 @@ export function BookProgress({
                 min={0}
                 max={totalNum > 0 ? totalNum : undefined}
                 value={page}
-                onChange={(e) => setPage(e.target.value)}
+                onChange={(e) => type({ page: e.target.value })}
                 className="w-24 tabular-nums"
                 autoComplete="off"
               />
@@ -145,7 +143,7 @@ export function BookProgress({
                 inputMode="numeric"
                 min={1}
                 value={total}
-                onChange={(e) => setTotal(e.target.value)}
+                onChange={(e) => type({ total: e.target.value })}
                 placeholder={lookingUp ? "…" : undefined}
                 aria-busy={lookingUp}
                 className="w-24 tabular-nums"
@@ -163,7 +161,7 @@ export function BookProgress({
                 max={100}
                 step={1}
                 value={Number.isFinite(pctNum) ? pctNum : 0}
-                onChange={(e) => setPct(e.target.value)}
+                onChange={(e) => type({ pct: e.target.value })}
                 aria-label="Percent read"
                 className="w-40 accent-[var(--color-hanko)]"
               />
@@ -173,7 +171,7 @@ export function BookProgress({
                 min={0}
                 max={100}
                 value={pct}
-                onChange={(e) => setPct(e.target.value)}
+                onChange={(e) => type({ pct: e.target.value })}
                 className="w-20 tabular-nums"
                 aria-label="Percent read, number"
                 autoComplete="off"

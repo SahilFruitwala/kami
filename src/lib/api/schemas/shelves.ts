@@ -40,14 +40,17 @@ export const addShelfItemBody = z.preprocess(clampShelfItemInput, addShelfItemFi
 
 export const statusBody = z.object({ status: shelfStatus });
 
-/** `PATCH /api/shelves/book/:id` with these fields: edit a book's record. */
+/**
+ * `PATCH /api/shelves/book/:id`: edit a book's record. A field left out is
+ * left alone, so two people editing different things both keep their changes;
+ * null or blank clears it. The same goes for `placeEditBody`.
+ */
 export const bookEditBody = z.object({
-  title: z.string().trim().min(1).max(300),
-  author: z.string().trim().max(300).nullable(),
-  publishYear: z.number().int().min(1).max(3000).nullable(),
-  overview: z.string().trim().max(4000).nullable(),
-  pageCount: z.number().int().min(1).max(100_000).nullable(),
-  /** Cover image; left out keeps the current one, null removes it. */
+  title: z.string().trim().min(1).max(300).optional(),
+  author: z.string().trim().max(300).nullable().optional(),
+  publishYear: z.number().int().min(1).max(3000).nullable().optional(),
+  overview: z.string().trim().max(4000).nullable().optional(),
+  pageCount: z.number().int().min(1).max(100_000).nullable().optional(),
   imageUrl: z.string().trim().max(2000).nullable().optional(),
 });
 
@@ -72,30 +75,39 @@ export const placeDetails = z.object({
     .optional(),
 });
 
-/** `PATCH /api/shelves/{place,restaurant}/:id` with these fields: edit the record. */
+/** `PATCH /api/shelves/{place,restaurant}/:id`: edit the record. */
 export const placeEditBody = placeDetails.extend({
-  title: z.string().trim().min(1).max(300),
-  notes: z.string().trim().max(2000).nullable(),
-  link: z.string().trim().max(2000).nullable(),
-  imageUrl: z.string().trim().max(2000).nullable(),
+  title: z.string().trim().min(1).max(300).optional(),
+  notes: placeText(2000),
+  link: placeText(2000),
+  imageUrl: placeText(2000),
 });
 
-/** `PATCH /api/shelves/:type/:id`: a status change, or an edit (books, places, restaurants). */
-export const shelfPatchBody = z.union([statusBody, bookEditBody, placeEditBody]);
+/**
+ * `PATCH /api/shelves/:type/:id`: a status change, or an edit (books, places,
+ * restaurants). Which fields fit is up to the type, which is in the path.
+ */
+export const shelfPatchBody = z.union([
+  statusBody,
+  bookEditBody
+    .extend(placeEditBody.shape)
+    .refine((edit) => Object.keys(edit).length > 0, { message: "Nothing to change." }),
+]);
 
 export const bookProgressBody = z
   .union([
     z.object({
       mode: z.literal("pages"),
       currentPage: z.number().int().min(0).max(100_000),
-      pageCount: z.number().int().min(1).max(100_000),
+      /** Left out: the count the book has. */
+      pageCount: z.number().int().min(1).max(100_000).optional(),
     }),
     z.object({
       mode: z.literal("percent"),
       percent: z.number().int().min(0).max(100),
     }),
   ])
-  .refine((d) => d.mode !== "pages" || d.currentPage <= d.pageCount, {
+  .refine((d) => d.mode !== "pages" || d.pageCount === undefined || d.currentPage <= d.pageCount, {
     message: "Current page can't be past the last page.",
   });
 

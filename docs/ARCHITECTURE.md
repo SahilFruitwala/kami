@@ -145,7 +145,7 @@ flowchart LR
 Rules that must not be broken:
 
 1. **Never trust a client-supplied user id** — only the `userId` `apiHandler` resolves from Clerk.
-2. Scope every read/write with that id (or list ownership / membership for shelves).
+2. Scope every read/write with that id. For shelves that means `requireItem`, `requireSharedShelf` or `personalLists` from `src/lib/shelf-access.server.ts`; never compare owner or member ids anywhere else.
 3. `VITE_AUTH_ENABLED=false` is fail-closed — every request is rejected. Use Clerk for local dev.
 4. Global middleware in `src/start.ts`: CSRF for `/api/*` + `clerkMiddleware()`.
 5. Per-endpoint: every JSON route is wrapped in `apiHandler` (`src/server/http.ts`), which also requires an `application/json` body on writes.
@@ -247,6 +247,29 @@ A future phone app uses the same endpoints as the web app:
 - **Images:** `/api/img?u=` accepts the same Bearer token.
 
 ---
+
+## Shared shelves
+
+A shelf made to be shared (`lists.shared_at`) with up to 20 people, one item type each. Default
+shelves can't be shared, and everything about one person (counts, imports, the weekly review, Compass
+links) reads `personalLists(userId)` and never sees a shared one.
+
+| Concern   | How                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access    | `shelf-access.server.ts`: a membership row **and** the owner's `sharing` flag, checked in Postgres on every request. The owner always keeps access         |
+| Roles     | Editors do anything to items. Only the owner renames, deletes, makes or revokes the code and removes people, and they can't leave (no ownership transfer)  |
+| Joining   | An 80-bit code in the link's `#fragment`, which browsers don't send to servers. The shelf's row is locked while a join checks the code and the limit       |
+| Progress  | One per shelf: status, pages and ticks stay on the item. `episodes/toggle` takes the wanted state, so two people tapping at once agree                     |
+| Compass   | Items on a shared shelf can't be linked, and changes to them skip the link hooks, so nobody moves anybody's habits                                         |
+| Freshness | Shared reads are never put in Redis. The browser refetches on focus and every 30 seconds while the page is showing                                         |
+| Privacy   | People are `{ name, isYou }`, never an email, id or picture. Remote images go through `/api/img`, so a member's image link can't log the others' addresses |
+
+An operator turns it on per person with `pnpm sharing:grant <email> on`; people they invite don't
+need it. Turning it off hides their shelves from everyone else and stops the codes; nothing is
+deleted.
+
+Not built: handing a shelf to another owner, reactions (`item_reactions` is unused) and public pages
+without sign-in (`lists.view_code` is unused, #131).
 
 ## Links into Compass
 
@@ -450,6 +473,7 @@ bucket of their own. Without them, `/api/img` fetches from the source as before.
 
 - Key shape: `quarto:v1:u:<userId>:…`
 - Read-through via `cached()` on per-user keys built with `userFeatureKey(userId, feature, …)`; writes call `invalidateUserCache(userId, feature)`, which drops only that feature ("library" | "shelves" | "journal") for that user
+- Shared shelves skip the cache: others change them, and access is checked every time
 - Oversized library snapshots skip cache
 - Lookups (TMDB, books, previews) use longer TTLs; Google Places results are never cached (its terms forbid it)
 
