@@ -5,6 +5,7 @@
  * Keep this file free of runtime dependencies on server code — it ships to
  * the browser. Types only, plus a few plain constants both sides need.
  */
+import type { Collection } from "@/lib/collections";
 import type { Folder, LibraryItem } from "@/lib/library-item";
 
 /* ---------- Library ---------- */
@@ -12,6 +13,8 @@ import type { Folder, LibraryItem } from "@/lib/library-item";
 export type LibrarySnapshot = {
   library: LibraryItem[];
   folders: Folder[];
+  /** Missing from exports and copies made before collections existed. */
+  collections?: Collection[];
 };
 
 /** Keyset cursor into the `saved_at DESC, id DESC` library ordering. */
@@ -25,7 +28,17 @@ export type LibraryPage = {
   nextCursor: LibraryCursor | null;
   /** Total article count — computed on the first page only. */
   total: number | null;
+  /** Every collection on the first page; missing on follow-ups. */
+  collections?: Collection[];
+  /**
+   * First page only: the next few unread articles of Up Next that this page
+   * doesn't have, so Home can lead with an old article straight away.
+   */
+  queued?: LibraryItem[];
 };
+
+/** Unread Up Next articles Home shows: the lead and the list beside it. */
+export const HOME_QUEUE = 5;
 
 /** Rows per boot page: enough for an instant first paint, small to serialize. */
 export const LIBRARY_BOOT_LIMIT = 100;

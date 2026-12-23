@@ -88,6 +88,49 @@ export const articles = pgTable(
   ],
 );
 
+/** Named reading lists in an order the reader chose (0036_collections.sql). */
+export const collections = pgTable(
+  "collections",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Leads Home. At most one per user, by the partial unique index. */
+    isUpNext: boolean("is_up_next").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("collections_user_idx").on(t.userId, t.createdAt),
+    uniqueIndex("collections_up_next_uidx")
+      .on(t.userId)
+      .where(sql`${t.isUpNext}`),
+  ],
+);
+
+export const collectionItems = pgTable(
+  "collection_items",
+  {
+    collectionId: text("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+    articleId: text("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    /**
+     * Only orders the rows of one collection; renumbered on every write. Unique
+     * per collection, checked at commit (the SQL file has that constraint).
+     */
+    position: integer("position").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.collectionId, t.articleId] }),
+    index("collection_items_article_idx").on(t.articleId),
+  ],
+);
+
 export type User = typeof user.$inferSelect;
 
 // ---------- Shelves (TV / Movies / Books / Places / Restaurants / Wishlist) ----------

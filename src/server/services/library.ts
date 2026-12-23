@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
+  HOME_QUEUE,
   LIBRARY_BOOT_LIMIT,
   type LibraryCursor,
   type LibraryPage,
@@ -43,6 +44,12 @@ import { applyHighlightOps, applyTagOps } from "@/lib/item-ops.ts";
 import { asTidyState, onSave } from "@/lib/tidy-state";
 import { conflict, notFound } from "@/server/http";
 import { onArticleArchived } from "@/server/services/reading-links";
+import {
+  loadCollections,
+  lockCollections,
+  unreadInCollection,
+} from "@/server/services/collections";
+import { upNextOf } from "@/lib/collections";
 
 export const articleIdParams = z.object({ id: z.string().min(1).max(L.id) });
 
@@ -92,7 +99,7 @@ export async function loadLibraryPage(
           sql`(${articles.savedAt}, ${articles.id}) < (${new Date(cursor.savedAt)}, ${cursor.id})`,
         );
       }
-      const [folderRows, articleRows, totalRows] = await Promise.all([
+      const [folderRows, articleRows, totalRows, lists] = await Promise.all([
         firstPage
           ? db
               .select({ id: folders.id, name: folders.name })
@@ -109,9 +116,13 @@ export async function loadLibraryPage(
         firstPage
           ? db.select({ value: count() }).from(articles).where(eq(articles.userId, userId))
           : Promise.resolve([{ value: 0 }]),
+        firstPage ? loadCollections(userId) : null,
       ]);
       const pageRows = articleRows.slice(0, limit);
       const last = pageRows[pageRows.length - 1];
+      const upNext = lists ? upNextOf(lists) : null;
+      const onPage = new Set(pageRows.map((row) => row.id));
+      const queued = upNext ? await unreadInCollection(userId, upNext.id, HOME_QUEUE) : [];
       return {
         folders: folderRows.map((f) => ({ id: f.id, name: f.name })),
         library: pageRows.map((row) => rowToItem(row)),
@@ -123,6 +134,9 @@ export async function loadLibraryPage(
               }
             : null,
         total: firstPage ? Number(totalRows[0]?.value ?? 0) : null,
+        ...(lists
+          ? { collections: lists, queued: queued.filter((item) => !onPage.has(item.id)) }
+          : {}),
       };
     },
     { skipCache: (page) => approxJsonBytes(page) > MAX_CACHED_SNAPSHOT_BYTES },
@@ -145,6 +159,7 @@ export async function exportLibrary(userId: string): Promise<LibrarySnapshot> {
   return {
     folders: folderRows.map((f) => ({ id: f.id, name: f.name })),
     library: articleRows.map((row) => rowToItem(row, { includeBody: true })),
+    collections: await loadCollections(userId),
   };
 }
 
@@ -393,7 +408,11 @@ export async function removeLibraryItem(userId: string, id: string): Promise<voi
   // Narrations cascade in Postgres; their R2 audio and reservations don't.
   const { prepareArticleDelete } = await import("@/server/services/narration");
   const afterDelete = await prepareArticleDelete(userId, [id]);
-  await db.delete(articles).where(and(eq(articles.id, id), eq(articles.userId, userId)));
+  await db.transaction(async (tx) => {
+    // The article's places go with it; see the lock order in services/collections.ts.
+    await lockCollections(tx, userId);
+    await tx.delete(articles).where(and(eq(articles.id, id), eq(articles.userId, userId)));
+  });
   await invalidateUserCache(userId, "library");
   await afterDelete();
 }

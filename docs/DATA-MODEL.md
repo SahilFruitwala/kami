@@ -18,6 +18,9 @@ erDiagram
   user ||--o| user_feature_flags : has
   user ||--o{ lists : owns
   folders ||--o{ articles : contains
+  user ||--o{ collections : owns
+  collections ||--o{ collection_items : orders
+  articles ||--o{ collection_items : "appears in"
   lists ||--o{ list_members : has
   lists ||--o{ movies : contains
   lists ||--o{ tv_shows : contains
@@ -103,6 +106,19 @@ Important constraints:
 - `folder_id` → `folders` with `ON DELETE SET NULL`
 - `tags` and `highlights` are **jsonb**
 - `tidy_state` (`pending` | `tidied` | `skipped` | `failed` | `restored`) and `original_html` (the body before Tidy changed it, null otherwise) — see `src/lib/tidy-state.ts` (0019_article_tidy.sql)
+
+### Collections — `collections`, `collection_items`
+
+| Table              | Purpose                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `collections`      | A reader's named list; `is_up_next` marks the one that leads Home                                                         |
+| `collection_items` | An article's place in a collection: `position` is 1..n, renumbered in one statement on every write (0036_collections.sql) |
+
+- One Up Next per user: partial unique index on `(user_id) WHERE is_up_next`
+- An article is in a collection once: primary key `(collection_id, article_id)`. No two share a place: unique `(collection_id, position)`, checked at commit
+- Both foreign keys cascade, so deleting an article takes it out of every collection and deleting a collection leaves its articles
+- "Unread" is not stored here: it is `articles.archived = false`. An archived article keeps its place
+- Writers lock in one order, so none can deadlock: user row → collections by id → articles by id → items (`src/server/services/collections.ts`). Anything that deletes articles calls `lockCollections` first
 
 ### Shelves — lists + typed items
 
@@ -211,6 +227,7 @@ Rules:
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Table definitions    | `src/lib/schema.ts`                                                                                                                                       |
 | Library CRUD         | `src/server/services/library.ts`, `library-folders.ts`, `library-bulk.ts`                                                                                 |
+| Collections          | `src/server/services/collections.ts`, `src/lib/collections.ts` (ordering, shared with the client)                                                         |
 | Article extract/save | `src/server/services/articles.ts`                                                                                                                         |
 | Shelves CRUD         | `src/server/services/shelves.ts` (reads), `shelves-write.ts` (writes), `src/lib/shelves-db.server.ts` (helpers), `src/lib/shelves.ts` (client-safe types) |
 | Lookups / episodes   | `src/server/services/lookup.ts`, `episodes.ts`                                                                                                            |
