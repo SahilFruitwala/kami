@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { libraryItemPatch, libraryTagOpBody } from "./schemas/library";
+import type { bulkSaveBody, libraryItemPatch, libraryTagOpBody } from "./schemas/library";
 import type { Folder, LibraryItem } from "@/lib/library-item";
 import type { ImportLink } from "@/lib/import/types";
 import { OWNER_HEADER } from "@/lib/pwa/offline-library";
@@ -15,6 +15,7 @@ import {
 } from "./types";
 
 export type LibraryItemPatch = z.input<typeof libraryItemPatch>;
+export type BulkSaveBody = z.input<typeof bulkSaveBody>;
 export type LibraryTagOp = z.input<typeof libraryTagOpBody>;
 
 export const libraryApi = {
@@ -50,7 +51,7 @@ export const libraryApi = {
     http.post<SaveUrlResult>("/api/library/save", { url, linkOnly: opts.linkOnly }),
 
   /** Extract + save up to 50 links in one go. */
-  bulkSave: (urls: string[]) => http.post<BulkSaveLinksResult>("/api/library/bulk", { urls }),
+  bulkSave: (body: BulkSaveBody) => http.post<BulkSaveLinksResult>("/api/library/bulk", body),
 
   /**
    * Add links from a Pocket / Instapaper / Matter / Omnivore export as stubs (up to 2000 a

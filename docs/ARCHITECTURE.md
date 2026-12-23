@@ -220,6 +220,12 @@ Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned i
 
 Before either of them reads a page, `src/lib/extract-references.server.ts` rewrites markup they misread: in-page cross references (deleted by Defuddle as footnote markers), Sphinx and PEP footnotes, and chapters named "Comments" or "Related work". It changes markup, never words.
 
+### Bulk save
+
+Links pasted into Add or the library's bulk dialog, and the open tabs sent by the extension, share one path. `src/lib/bulk-save.ts` splits them into requests of ten to `POST /api/library/bulk` and works out what became of each link: saved, saved without text, already in the library, or failed with a reason. A failed request marks only its own links; when the cause would stop the next one too (offline, signed out, rate limited, folder gone) the rest are listed as failed without being sent. **Retry failed** sends only failed links that could still work.
+
+The state lives in `src/lib/bulk-save-store.ts`, outside React: one save runs at a time, and closing the palette or changing page neither stops it nor loses the results. Signing out clears it. Reasons shown to the reader come from a fixed list (`src/lib/bulk-reasons.ts`), so network details from the server never reach the page.
+
 ### Browser capture handoff
 
 The bookmarklet and the `extension/` browser extension capture the page in the user's browser and hand it to `/capture` with `postMessage` — never in a URL, so long articles aren't truncated:

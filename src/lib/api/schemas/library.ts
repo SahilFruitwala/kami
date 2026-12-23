@@ -105,6 +105,21 @@ export const libraryTagOpBody = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove"), tag: tagSchema }),
 ]);
 
+/** Most links one `POST /api/library/bulk` request carries. */
+export const BULK_SAVE_MAX = 50;
+
+/**
+ * `POST /api/library/bulk`. An address that can't be saved (too long, not a web
+ * link) comes back in `errors`, so one bad line never fails the others.
+ */
+export const bulkSaveBody = z.object({
+  urls: z.array(z.string().max(20_000)).min(1).max(BULK_SAVE_MAX),
+  /** File every new article here. Must be one of the caller's own folders. */
+  folderId: z.string().max(200).nullable().optional(),
+  /** Tags for every new article; ones already saved are left alone. */
+  tags: z.array(z.string().max(200)).max(50).optional(),
+});
+
 /** Most links one `POST /api/library/import-links` request carries; clients chunk larger files. */
 export const IMPORT_LINKS_MAX = 2000;
 

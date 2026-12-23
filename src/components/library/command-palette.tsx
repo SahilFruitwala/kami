@@ -43,8 +43,9 @@ import { libraryApi } from "@/lib/api/library";
 import { shelfPath, type ShelfTab } from "@/lib/shelves.ts";
 import type { LookupResult, SaveUrlResult } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
-import { BulkSaveForm } from "@/components/library/library-dialogs.tsx";
+import { BulkSaveForm } from "@/components/library/bulk-save.tsx";
 import { useBulkSave, MAX_BULK_URLS } from "@/hooks/use-bulk-save.ts";
+import { OPEN_BULK_EVENT } from "@/lib/bulk-save-store.ts";
 import { parseBulkUrls } from "@/lib/session-article.ts";
 
 type AddPage = "home" | ShelfTab;
@@ -110,12 +111,19 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
       if (seed) setQuery(seed);
       setOpen(true);
     }
+    const onOpenBulk = () => {
+      setOpen(true);
+      bulk.setOpen(true);
+    };
     document.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_PALETTE_EVENT, onOpen);
+    window.addEventListener(OPEN_BULK_EVENT, onOpenBulk);
     return () => {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN_PALETTE_EVENT, onOpen);
+      window.removeEventListener(OPEN_BULK_EVENT, onOpenBulk);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Reset to home when the palette opens; clear the query when it closes
@@ -124,7 +132,8 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
   useEffect(() => {
     if (open && !wasOpen.current) {
       setPage("home");
-      bulk.setOpen(false);
+      // A save still running, or with something to report, comes back first.
+      bulk.setOpen(bulk.busy || bulk.outcomes !== null);
     }
     if (!open && wasOpen.current && !savingUrl && !addingKey) {
       setQuery("");
@@ -352,7 +361,13 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
       shouldFilter={page === "home"}
     >
       {bulk.open ? (
-        <div className="space-y-3 p-4">
+        <div
+          className="max-h-[calc(100dvh-4rem)] space-y-3 overflow-y-auto overscroll-contain p-4 sm:max-h-[min(40rem,calc(100dvh-6rem))]"
+          // cmdk takes Enter and the arrow keys for its list, which this isn't.
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" && !e.metaKey && !e.ctrlKey) e.stopPropagation();
+          }}
+        >
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -370,16 +385,7 @@ export function CommandPalette({ onOpenItem }: { onOpenItem: (item: LibraryItem)
               </p>
             </div>
           </div>
-          <BulkSaveForm
-            autoFocus
-            draft={bulk.draft}
-            urls={bulk.urls}
-            overflow={bulk.overflow}
-            busy={bulk.busy}
-            progress={bulk.progress}
-            onDraft={bulk.setDraft}
-            onSave={() => void bulk.saveAll()}
-          />
+          <BulkSaveForm autoFocus bulk={bulk} />
         </div>
       ) : (
         <>

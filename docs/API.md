@@ -68,6 +68,15 @@ downloading the EPUB always works.
 
 ### library
 
+`POST /api/library/bulk` fetches and saves up to 50 links. Body `{ urls, folderId?, tags? }`:
+the folder must be one of the caller's own (`404` otherwise, before anything is fetched), and
+folder and tags go on new articles only. Response `{ saved, skipped, errors: [{ url, error,
+retry? }], unread: [{ url, reason }] }`, with every `url` as it was sent. `skipped` links were
+already in the library and are left untouched, so repeating a request whose answer was lost is
+safe. `errors` were not saved; `retry` is true when trying again could help. `unread` links were
+saved (they are in `saved` too) but only as a link, because the page's text couldn't be read; the
+reader tries again when they are opened. Rate limited per link on the `extract` budget.
+
 `POST /api/library/import-links` adds links parsed client-side from a Pocket,
 Instapaper, Matter or Omnivore export. Body `{ links: [{ url, title?, author?, tags?,
 archived?, favorited?, savedAt?, contentHtml?, folderName?, highlights? }], dryRun? }`,

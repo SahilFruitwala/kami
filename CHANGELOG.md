@@ -33,6 +33,10 @@ separately in `extension/manifest.json`.
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
 - Article capture reads forum threads (Discourse, XenForo, phpBB) post by post, with who wrote each
   one and when, and without member statistics, like counts and lists of other threads.
+- Bulk save: choose a folder and tags, and see what happened to each link. Links that failed are
+  listed with the reason, and **Retry failed** sends only those. Links saved without their text, and
+  ones already in your library, are listed too. Closing the window doesn't stop a save or lose the
+  results.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 - Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
@@ -41,6 +45,8 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Bulk save: links that differ only in upper and lower case (as YouTube's do) are no longer dropped
+  without a word, and one link that is too long no longer fails the nine sent with it.
 - Article capture: RFCs, Internet-Drafts and CSS specifications come through whole (RFC 9110 was
   saved as 1% of its text), Python documentation and PEPs keep their footnotes, cross references and
   chapters called "Comments" or "Related work", and mailing-list threads are no longer cut to a line.

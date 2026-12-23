@@ -91,6 +91,15 @@ export function normalizeTag(value: string): string {
   return value.trim().replace(/\s+/g, " ").slice(0, LIBRARY_LIMITS.tagLength);
 }
 
+/** Tags as stored: tidied, without repeats (ignoring case), and within the limit. */
+export function cleanTags(tags: string[]): string[] {
+  const out = new Map<string, string>();
+  for (const tag of tags.map(normalizeTag)) {
+    if (tag && !out.has(tag.toLowerCase())) out.set(tag.toLowerCase(), tag);
+  }
+  return [...out.values()].slice(0, LIBRARY_LIMITS.tags);
+}
+
 export function itemToArticle(item: LibraryItem): Article {
   return {
     url: item.url,

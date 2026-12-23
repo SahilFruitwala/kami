@@ -69,7 +69,8 @@ export function parseBulkUrls(raw: string): string[] {
     const normalized = normalizeSourceUrl(token);
     if (!normalized) continue;
     if (!/^https?:\/\/[\w.-]+\.[a-z]{2,}/i.test(normalized)) continue;
-    const key = normalized.toLowerCase();
+    // Case counts in a path (YouTube's ids), but not in the host.
+    const key = URL.canParse(normalized) ? new URL(normalized).href : normalized;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(normalized);
