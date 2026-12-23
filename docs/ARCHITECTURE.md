@@ -192,7 +192,7 @@ flowchart TD
   B -->|HTML| D[POST /api/articles/import]
   B -->|link only| E[POST /api/articles/link]
   C --> F{Classify}
-  F -->|web| G[SSRF-safe fetch → site rules e.g. Substack → Defuddle → Readability]
+  F -->|web| G[SSRF-safe fetch → site rules e.g. Substack, forums → Defuddle → Readability]
   F -->|X| H[fxtwitter / helpers]
   G -->|fail| I[Jina Reader fallback]
   H --> J[Normalized article]
@@ -209,7 +209,16 @@ Extraction lives in `src/lib/extract.server.ts`. Public URL checks and redirect 
 
 Site rules run before Readability when a site's markup is known: `src/lib/extract-substack.server.ts` takes Substack's `.body.markup` directly (custom domains included) and strips subscribe widgets / share buttons, unwraps image links, renders footnotes and embeds, and notes paywalled tails. Add new site rules alongside it.
 
-Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags too. Our own metadata reading (`extractJsonLd`, og/meta tags) still wins for site name and date, and fills gaps: Defuddle misses plain-string JSON-LD authors and images inside `@graph`, and can report the author as the site. The Substack rule stays because Defuddle's Substack handling drops footnotes, the paywall note and custom-domain detection. It runs with `useAsync: false`, so it never calls third-party APIs from the server, and with `removeContentPatterns: false`, because that step removed real short lists at the end of posts. The sanitizer still drops `<math>`, so formulas are kept as their LaTeX source in `<code>`. If it finds fewer than 40 words, Readability gets a fresh copy of the page.
+Two more rules go by the markup of the software behind a page, never its hostname:
+
+- `src/lib/extract-forum.server.ts`: Discourse (server-rendered page), XenForo and phpBB threads. Each post is labelled with its author and date, and member statistics, notices, like counts and lists of other threads are left out. Only the page that was read is kept, with a link to the next one.
+- `src/lib/extract-rfc.server.ts`: RFCs and Internet-Drafts made by xml2rfc, kept whole with their section titles and cross references.
+
+A rule returns null when the markup isn't there, and one that yields under 40 words is ignored: the page then takes the usual path. A rule only picks elements. Its output goes through `buildArticle`, so the sanitizer always runs last, and none of them makes a request. Tests run on small saved page shapes with our own placeholder text in `tests/fixtures/extract/`; never commit a site's article text.
+
+Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags too. Our own metadata reading (`extractJsonLd`, og/meta tags) still wins for site name and date, and fills gaps: Defuddle misses plain-string JSON-LD authors and images inside `@graph`, and can report the author as the site. The Substack rule stays because Defuddle's Substack handling drops footnotes, the paywall note and custom-domain detection. It runs with `useAsync: false`, so it never calls third-party APIs from the server, and with `removeContentPatterns: false`, because that step removed real short lists at the end of posts. The sanitizer still drops `<math>`, so formulas are kept as their LaTeX source in `<code>`. If it finds fewer than 40 words, Readability gets a fresh copy of the page. It also gets one when Defuddle kept less than a quarter of the page's text, which happens on long specifications and mailing lists; its version is used only if it is more than four times longer.
+
+Before either of them reads a page, `src/lib/extract-references.server.ts` rewrites markup they misread: in-page cross references (deleted by Defuddle as footnote markers), Sphinx and PEP footnotes, and chapters named "Comments" or "Related work". It changes markup, never words.
 
 ### Browser capture handoff
 

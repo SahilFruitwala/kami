@@ -11,6 +11,9 @@ import { sanitizeHtml } from "./sanitize-html.server.ts";
 import { extractTweet, formatTweetDate } from "./extract-tweet.server.ts";
 import { markdownToHtml } from "./markdown.ts";
 import { extractSubstack, isSubstackDocument } from "./extract-substack.server.ts";
+import { extractForum } from "./extract-forum.server.ts";
+import { extractRfc } from "./extract-rfc.server.ts";
+import { repairReferences } from "./extract-references.server.ts";
 
 type UrlKind =
   | { kind: "x-status"; id: string; url: URL }
@@ -156,6 +159,23 @@ function readabilityResult(
     if (article) return { article, readable: true };
   }
 
+  // A null article means the markup matched but held too little: read on below.
+  const known = extractForum(doc) ?? extractRfc(doc);
+  if (known) {
+    const article = buildArticle({
+      url: pageUrl,
+      canonicalUrl: pageUrl,
+      title: known.title || ogTitle,
+      author: known.author,
+      siteName: ogSite,
+      published: formatTweetDate(known.published) || published,
+      contentHtml: known.contentHtml,
+      source,
+      heroImage,
+    });
+    if (article) return { article, readable: true };
+  }
+
   const fromDefuddle = defuddleArticle(html, pageUrl, source, {
     title: ld.title || ogTitle,
     author: ld.author || ogAuthor,
@@ -163,7 +183,10 @@ function readabilityResult(
     published,
     heroImage,
   });
-  if (fromDefuddle) return { article: fromDefuddle, readable: true };
+  // It can settle on one small section of a long page (specifications, mailing
+  // lists), so when most of the page is missing, see what Readability finds.
+  const partial = fromDefuddle !== null && keptLittle(fromDefuddle.wordCount, html);
+  if (fromDefuddle && !partial) return { article: fromDefuddle, readable: true };
 
   // Defuddle found nothing usable: Readability gets a fresh copy of the page,
   // since both extractors strip the document they are given.
@@ -171,6 +194,7 @@ function readabilityResult(
   const freshBase = freshDocument.createElement("base");
   freshBase.setAttribute("href", pageUrl);
   freshDocument.head?.appendChild(freshBase);
+  repairReferences(freshDocument as unknown as Document);
 
   let parsed: {
     title?: string | null;
@@ -187,6 +211,11 @@ function readabilityResult(
   }
 
   const contentHtml = parsed?.content || "";
+  if (fromDefuddle) {
+    const fuller = countWords(textFromHtml(contentHtml)) > fromDefuddle.wordCount * PARTIAL_FACTOR;
+    const article = fuller ? buildArticle({ ...fromDefuddle, contentHtml }) : null;
+    return { article: article ?? fromDefuddle, readable: true };
+  }
   const title = (parsed?.title || ld.title || ogTitle || "").trim();
   const author = (parsed?.byline || ld.author || ogAuthor || "").trim();
   const article = buildArticle({
@@ -202,6 +231,19 @@ function readabilityResult(
     heroImage,
   });
   return { article, readable: Boolean(contentHtml) && article !== null };
+}
+
+const plainTitle = (value: string | null | undefined) =>
+  (value || "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .toLowerCase();
+
+/** How many times more text the page, and then Readability, must have to doubt Defuddle. */
+const PARTIAL_FACTOR = 4;
+
+function keptLittle(words: number, html: string): boolean {
+  return countWords(textFromHtml(html)) > words * PARTIAL_FACTOR;
 }
 
 /**
@@ -243,6 +285,10 @@ function defuddleArticle(
   },
 ): Article | null {
   const { document } = parseHTML(html);
+  repairReferences(document as unknown as Document);
+  const headings = Array.from(document.querySelectorAll("h1")).map((h) =>
+    plainTitle(h.textContent),
+  );
   let result: ReturnType<InstanceType<typeof DefuddleClass>["parse"]>;
   try {
     result = new DefuddleClass(document as unknown as Document, {
@@ -256,6 +302,13 @@ function defuddleArticle(
     return null;
   }
   if (!result?.content?.trim()) return null;
+  // For "FlatList · React Native" it can take the site for the title. The page's
+  // own heading settles which is which.
+  if (!meta.siteName && result.site && !headings.includes(plainTitle(result.title))) {
+    if (headings.includes(plainTitle(result.site))) {
+      result = { ...result, title: result.site, site: result.title };
+    }
+  }
   const image = result.image ? absoluteUrl(result.image, pageUrl) : null;
   return buildArticle({
     url: pageUrl,

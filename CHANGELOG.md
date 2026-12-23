@@ -31,6 +31,8 @@ separately in `extension/manifest.json`.
 - Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are
   kept as LaTeX, and
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
+- Article capture reads forum threads (Discourse, XenForo, phpBB) post by post, with who wrote each
+  one and when, and without member statistics, like counts and lists of other threads.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 - Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
@@ -39,6 +41,9 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Article capture: RFCs, Internet-Drafts and CSS specifications come through whole (RFC 9110 was
+  saved as 1% of its text), Python documentation and PEPs keep their footnotes, cross references and
+  chapters called "Comments" or "Related work", and mailing-list threads are no longer cut to a line.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".
