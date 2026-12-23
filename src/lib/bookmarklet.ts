@@ -2,6 +2,8 @@ export type BookmarkletPayload = {
   url: string;
   title: string;
   html: string;
+  /** Let the reader choose a folder and tags before it is saved. */
+  ask?: boolean;
 };
 
 /**
@@ -14,7 +16,11 @@ export type BookmarkletPayload = {
  * - Bookmarklet: opens `/capture` as a popup and answers `kami:ready` from
  *   the article page via `postMessage` targeted at the KAMI origin.
  * - Extension: injects a script into the `/capture` tab that answers via
- *   same-window `postMessage`.
+ *   same-window `postMessage`. It can also send a list of open tabs; that
+ *   message, and who may send what, is in `capture-handoff.ts`.
+ *
+ * `/capture` answers an accepted message with `kami:received`, to the opener
+ * or to its own window. `extension/lib.js` keeps a copy of these names.
  */
 export const CAPTURE_READY = "kami:ready";
 export const CAPTURE_MESSAGE = "kami:capture";
@@ -32,12 +38,13 @@ export function parseCapturePayload(raw: unknown): BookmarkletPayload | null {
     url: typeof p.url === "string" ? p.url.slice(0, 2000) : "",
     title: p.title.slice(0, 300),
     html: p.html.slice(0, MAX_CAPTURE_HTML),
+    ...(p.ask === true ? { ask: true } : {}),
   };
 }
 
 /**
  * Serialize the current page without scripts/styles/embeds. Shared with the
- * browser extension (extension/background.js keeps a copy — it can't import
+ * browser extension (extension/actions.js keeps a copy — it can't import
  * app code), so keep both in step.
  */
 const SNAPSHOT_SRC = `const d=document.documentElement.cloneNode(true);d.querySelectorAll("script,style,noscript,iframe,link,template,object,embed").forEach(e=>e.remove());let h=d.outerHTML;if(h.length>${MAX_CAPTURE_HTML})h=h.slice(0,${MAX_CAPTURE_HTML});const p={title:document.title||"Untitled",url:location.href,html:h};`;

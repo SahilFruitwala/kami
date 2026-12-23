@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { addTransitionType, startTransition, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell.tsx";
+import { SavePageDialog, TabsReviewDialog } from "@/components/library/capture-review.tsx";
 import { PasteDialog } from "@/components/library/library-dialogs.tsx";
 import { TodayHabits } from "@/components/compass/today-habits.tsx";
 import { TodayDate, TodayDesk, enter } from "@/components/home/today-desk.tsx";
@@ -10,7 +11,15 @@ import { useCurrentUser } from "@/lib/auth/use-current-user.ts";
 import { usePasteImport } from "@/hooks/use-paste-import.ts";
 import { articlesApi } from "@/lib/api/articles";
 import type { BookmarkletPayload } from "@/lib/bookmarklet.ts";
-import { readDraftUrl, takeStashedCapturePayload, writeDraftUrl } from "@/lib/session-article.ts";
+import type { BulkTarget } from "@/lib/bulk-save.ts";
+import type { LinksPayload } from "@/lib/capture-handoff.ts";
+import {
+  readDraftUrl,
+  takeStashedCapturePayload,
+  takeStashedLinksPayload,
+  writeDraftUrl,
+} from "@/lib/session-article.ts";
+import { useLibraryStore } from "@/lib/store.ts";
 import { persistArticleItem } from "@/lib/library-remote.ts";
 import { articleToItem, type LibraryItem } from "@/lib/library-item.ts";
 import { toastError } from "@/lib/errors";
@@ -58,16 +67,19 @@ function HomePage() {
 /**
  * Picks up work handed to Home from elsewhere — a page captured by the
  * bookmarklet/extension (stashed by `/capture`, which only accepts it from
- * the article's own origin or the extension), or a URL from the share sheet
+ * the article's own origin or the extension), a list of open tabs from the
+ * extension (shown for review), or a URL from the share sheet
  * or an interrupted save (pre-filled, never saved without a tap). Rendered inside <AppShell>, so it only mounts
  * once the session is confirmed: a signed-out visitor keeps the stash for
  * after sign-in instead of spending it on a request that can't succeed.
  */
 function PendingCapturePickup({
   onCapture,
+  onLinks,
   onUrl,
 }: {
   onCapture: (payload: BookmarkletPayload) => void;
+  onLinks: (payload: LinksPayload) => void;
   onUrl: (url: string) => void;
 }) {
   const search = Route.useSearch();
@@ -78,6 +90,11 @@ function PendingCapturePickup({
     const payload = takeStashedCapturePayload();
     if (payload) {
       onCapture(payload);
+      return;
+    }
+    const links = takeStashedLinksPayload();
+    if (links) {
+      onLinks(links);
       return;
     }
     const url = search.save ?? readDraftUrl();
@@ -107,12 +124,29 @@ function Home() {
   const user = useCurrentUser();
   const waiting = useDeskStats().inbox;
 
+  /** Chosen for the captured page; kept so the manual Paste fallback uses it too. */
+  const target = useRef<BulkTarget | null>(null);
   const openOnSave = (id: string | null) => {
-    if (id) goRead(navigate, id);
+    if (id) {
+      fileAway(id);
+      goRead(navigate, id);
+    }
   };
   const paste = usePasteImport(openOnSave);
 
   const [capturing, setCapturing] = useState(false);
+  const [asking, setAsking] = useState<BookmarkletPayload | null>(null);
+  const [tabs, setTabs] = useState<LinksPayload | null>(null);
+
+  /** Adds to what the article has: one saved before keeps its other tags. */
+  function fileAway(id: string) {
+    const chosen = target.current;
+    target.current = null;
+    if (!chosen) return;
+    const store = useLibraryStore.getState();
+    if (chosen.folderId) store.setItemFolder(id, chosen.folderId);
+    for (const tag of chosen.tags) store.addTag(id, tag);
+  }
 
   function openItem(item: LibraryItem) {
     goRead(navigate, item.id);
@@ -150,11 +184,13 @@ function Home() {
       try {
         const saved = await persistArticleItem(local);
         toast.success("Captured — saved to your list");
+        fileAway(saved.id);
         goRead(navigate, saved.id);
       } catch (err) {
         console.error("[capture] persist failed:", err);
         if (typeof navigator !== "undefined" && navigator.onLine === false) {
           toast.success("Saved here — will sync when back online");
+          fileAway(local.id);
           goRead(navigate, local.id);
         } else {
           paste.seedPaste(payload);
@@ -172,7 +208,11 @@ function Home() {
   return (
     <AppShell active="home" onOpenItem={openItem}>
       <PendingCapturePickup
-        onCapture={(payload) => void autoImportCapture(payload)}
+        onCapture={(payload) => {
+          if (payload.ask) setAsking(payload);
+          else void autoImportCapture(payload);
+        }}
+        onLinks={setTabs}
         onUrl={(url) => {
           // Hand the link to Add (the palette), pre-filled: saving still takes the
           // reader's own Enter, never an automatic save.
@@ -198,6 +238,18 @@ function Home() {
         <TodayDesk />
       </div>
 
+      {asking ? (
+        <SavePageDialog
+          page={asking}
+          onCancel={() => setAsking(null)}
+          onSave={(chosen) => {
+            target.current = chosen;
+            setAsking(null);
+            void autoImportCapture(asking);
+          }}
+        />
+      ) : null}
+      {tabs ? <TabsReviewDialog payload={tabs} onClose={() => setTabs(null)} /> : null}
       <PasteDialog
         open={paste.pasteOpen}
         onOpenChange={paste.setPasteOpen}

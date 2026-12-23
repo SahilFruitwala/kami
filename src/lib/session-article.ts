@@ -1,7 +1,9 @@
 import { parseCapturePayload, type BookmarkletPayload } from "./bookmarklet.ts";
+import { parseLinksPayload, type LinksPayload } from "./capture-handoff.ts";
 
 const DRAFT_KEY = "quarto-draft-url";
 const IMPORT_KEY = "quarto-capture-payload";
+const LINKS_KEY = "quarto-capture-links";
 
 /**
  * Stash a captured page so it survives the auth/loading gate on `/app`.
@@ -23,6 +25,27 @@ export function takeStashedCapturePayload(): BookmarkletPayload | null {
     if (!raw) return null;
     sessionStorage.removeItem(IMPORT_KEY);
     return parseCapturePayload(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Same as above, for a list of open tabs waiting to be reviewed. */
+export function stashLinksPayload(payload: LinksPayload): boolean {
+  try {
+    sessionStorage.setItem(LINKS_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function takeStashedLinksPayload(): LinksPayload | null {
+  try {
+    const raw = sessionStorage.getItem(LINKS_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(LINKS_KEY);
+    return parseLinksPayload(JSON.parse(raw), window.location.origin);
   } catch {
     return null;
   }
