@@ -238,7 +238,8 @@ export async function getShelfItem(
       if (!row) return null;
 
       let shelf: ItemShelf | null = null;
-      let item = row;
+      // The progress log only feeds "This week"; no page shows it.
+      let item = data.type === "book" ? ({ ...row, progressLog: null } as typeof row) : row;
       if (access.shared) {
         const [by] = row.addedBy
           ? await db.select({ name: user.name }).from(user).where(eq(user.id, row.addedBy)).limit(1)
@@ -250,7 +251,7 @@ export async function getShelfItem(
           addedBy: by ? { name: publicName(by.name), isYou: row.addedBy === userId } : null,
         };
         // Account ids stay on the server.
-        item = { ...row, addedBy: null };
+        item = { ...item, addedBy: null };
       }
 
       switch (data.type) {

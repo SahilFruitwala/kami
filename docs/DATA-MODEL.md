@@ -47,6 +47,7 @@ erDiagram
     text original_html
     text tidy_state
     boolean archived
+    timestamptz archived_at
     jsonb tags
     jsonb highlights
   }
@@ -103,6 +104,8 @@ Important constraints:
 - Unique `(user_id, canonical_url)` — one save per URL per user
 - Indexes on `(user_id)`, `(user_id, archived)`
 - `folder_id` → `folders` with `ON DELETE SET NULL`
+- `archived_at` is when the article was archived: set on archive, kept if it is archived again, cleared on unarchive. Null on an archived article means the date isn't known (archived before the column existed, or imported already archived). It is never filled in by guessing (0035_reading_stats.sql)
+- A highlight with `undated: true` came from an import that gave no date, so its `createdAt` is a stand-in
 - `tags` and `highlights` are **jsonb**
 - `tidy_state` (`pending` | `tidied` | `skipped` | `failed` | `restored`) and `original_html` (the body before Tidy changed it, null otherwise) — see `src/lib/tidy-state.ts` (0019_article_tidy.sql)
 
@@ -139,6 +142,12 @@ who may use a shelf.
 
 `books.paused_at` is set when a book is paused (`abandoned`) and cleared when it leaves that status.
 Null on a paused book means the date isn't known (paused before the column existed).
+
+`books.progress_log` (jsonb) keeps where the reader was before each progress change of the last 9
+days, oldest first: `[{ at, page, percent, total }]`, where `total` is the page count at the time.
+Editing the page count of a book with a saved page also adds one. Only "This week" on Home reads it,
+to tell a book that moved forward from a corrected typo or another edition (`src/lib/book-progress.ts`).
+Null until the first change. Marks that can't be read are ignored, and dropped on the next save.
 
 `places` and `restaurants` keep `address`, `price` and `rating` (text, out of 5); `restaurants` adds
 `cuisine`. The UI shows price and rating for restaurants only. `kind`, `latitude` and `longitude` are

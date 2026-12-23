@@ -9,6 +9,12 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- Home: **This week**, a sentence below your shelf about the articles you archived, the highlights
+  you added and the books you read further in since your week began. It uses your timezone and the
+  first day of the week set in Compass, and links to the weekly review while that is open. Archive
+  dates and book progress are kept from now on; nothing is guessed for earlier ones, and in the
+  first week it says which day counting began. Listening time is left out, because KAMI doesn't
+  record it.
 - Shelves: **shared shelves**, for accounts the operator turns on (`pnpm sharing:grant`). Make a named
   shelf of one type, send a link or a code, and everyone who joins adds to it, changes it and shares
   its notes and progress. Switch between it and your own shelf at the top of the page. An activity
@@ -46,6 +52,7 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Home: the count of recent saves is labelled "saved in the last 7 days", which is what it counts.
 - Creating an account keeps the page you were headed for, as signing in already did.
 - Signing in as someone else in the same browser no longer shows the last person's shelves or
   Compass for a moment.

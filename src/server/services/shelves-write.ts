@@ -30,6 +30,7 @@ import {
   tableForType,
   type DbOrTx,
 } from "@/lib/shelves-db.server.ts";
+import { progressLogged, progressLoggedForPageCount } from "@/lib/book-progress.server.ts";
 import { findItemAccess, requireItem, type ItemAccess } from "@/lib/shelf-access.server.ts";
 import { logActivity, logItemActivity } from "@/lib/shelf-activity.server.ts";
 import { hasInProgress } from "@/lib/shelf-status.ts";
@@ -386,6 +387,7 @@ async function writeStatus(
       await db
         .update(books)
         .set({
+          progressLog: progressLogged(),
           progressPercent: finished ? 100 : 0,
           currentPage: finished ? sql`${books.pageCount}` : null,
         })
@@ -433,6 +435,8 @@ export async function updateBook(
     author: blankToNull(fields.author),
     publishYear: fields.publishYear,
     overview: blankToNull(fields.overview),
+    progressLog:
+      fields.pageCount === undefined ? undefined : progressLoggedForPageCount(fields.pageCount),
     pageCount: fields.pageCount,
     // `least()` would turn a missing current page into the last page, so test explicitly.
     currentPage: fields.pageCount
@@ -575,6 +579,7 @@ export async function setBookProgress(
     await tx
       .update(books)
       .set({
+        progressLog: progressLogged(),
         ...pages,
         progressPercent: saved,
         status,

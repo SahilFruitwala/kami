@@ -3,6 +3,7 @@ import { libraryApi, type LibraryItemPatch, type LibraryTagOp } from "@/lib/api/
 import { LIBRARY_BOOT_LIMIT, type LibraryCursor, type LibrarySnapshot } from "@/lib/api/types";
 import { forgetOfflineUser } from "@/lib/pwa/offline-library";
 import { clearServiceWorkerUserCache } from "@/lib/pwa/service-worker";
+import { getAppQueryClient, queryKeys } from "@/lib/query-client";
 import { useLibraryStore } from "@/lib/store";
 import { clampLibraryItem, type Folder, type LibraryItem } from "@/lib/library-item";
 import { discardShareSaves, startShareSaveQueue, stopShareSaveQueue } from "@/lib/share-save-queue";
@@ -14,19 +15,41 @@ const MIGRATED_FLAG = "quarto-library-migrated-v1";
 /** Library writes as data, so the outbox can be saved and replayed after a reload. */
 type LibraryOp =
   | { kind: "upsert"; item: LibraryItem }
-  | { kind: "patch"; id: string; patch: LibraryItemPatch }
+  /** `at`: when the reader made the change, for one that is dated (archiving). */
+  | { kind: "patch"; id: string; patch: LibraryItemPatch; at?: number }
   | { kind: "remove"; id: string }
   | { kind: "tags"; op: LibraryTagOp }
   | { kind: "folderAdd"; folder: Folder }
   | { kind: "folderRename"; id: string; name: string }
   | { kind: "folderRemove"; id: string };
 
-function runLibraryOp(op: LibraryOp): Promise<unknown> {
+async function runLibraryOp(op: LibraryOp): Promise<void> {
+  await sendLibraryOp(op);
+  if (op.kind === "upsert" || op.kind === "remove" || op.kind === "patch") refreshThisWeek();
+}
+
+let weekTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** "This week" on Home counts on the server, so look again once a write has landed there. */
+function refreshThisWeek() {
+  clearTimeout(weekTimer);
+  // One look after a burst: an outbox can send many writes in a row.
+  weekTimer = setTimeout(() => {
+    void getAppQueryClient().invalidateQueries({ queryKey: queryKeys.shelves.week() });
+  }, 250);
+}
+
+function sendLibraryOp(op: LibraryOp): Promise<unknown> {
   switch (op.kind) {
     case "upsert":
       return libraryApi.items.upsert(op.item);
     case "patch":
-      return libraryApi.items.patch(op.id, op.patch);
+      return libraryApi.items.patch(
+        op.id,
+        op.at === undefined
+          ? op.patch
+          : { ...op.patch, archivedAgoMs: Math.max(0, Date.now() - op.at) },
+      );
     case "remove":
       return libraryApi.items.remove(op.id);
     case "tags":
@@ -233,8 +256,8 @@ export async function persistArticleItem(item: LibraryItem): Promise<LibraryItem
   return saved;
 }
 
-export function syncArchiveItem(id: string, archived: boolean) {
-  sync("archive", { kind: "patch", id, patch: { archived } });
+export function syncArchiveItem(id: string, archived: boolean, at = Date.now()) {
+  sync("archive", { kind: "patch", id, patch: { archived }, ...(archived ? { at } : {}) });
 }
 
 export function syncRemoveItem(id: string) {

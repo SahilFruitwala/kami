@@ -251,7 +251,7 @@ export function TodayDesk() {
         </div>
         <div className="rd-card rd-stat">
           <b>{savedWeek}</b>
-          <span>saved this week</span>
+          <span>saved in the last 7 days</span>
         </div>
         <div className="rd-card rd-stat">
           <b>{stats.vaultCount}</b>

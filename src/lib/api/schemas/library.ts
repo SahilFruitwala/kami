@@ -26,6 +26,7 @@ export const highlightSchema = z.object({
   note: z.string().max(L.highlightNote).default(""),
   createdAt: z.number(),
   color: z.enum(highlightColorIds).default("vermilion"),
+  undated: z.literal(true).optional(),
 });
 
 const tagSchema = z.string().max(L.tagLength).transform(normalizeTag);
@@ -77,6 +78,8 @@ export const libraryItemSchema = z.object({
   published: z.string().max(L.published).nullable().default(null),
   savedAt: z.number(),
   archived: z.boolean().default(false),
+  /** Epoch ms. A date that can't be read is unknown, never a reason to refuse the item. */
+  archivedAt: z.number().nullish().catch(null),
   tags: z.array(z.string().max(L.tagLength)).max(L.tags).default([]),
   folderId: z.string().max(200).nullable().default(null),
   highlights: z.array(highlightSchema).max(L.highlights).default([]),
@@ -88,6 +91,12 @@ export const libraryItemBody = z.preprocess(clampLibraryItem, libraryItemSchema)
 
 export const libraryItemPatch = z.object({
   archived: z.boolean().optional(),
+  /**
+   * How long before this request the reader archived it, in ms, for a change
+   * made offline. An age, not a time, so a device with a wrong clock can't put
+   * it on the wrong day. Without it the server uses the time it arrives.
+   */
+  archivedAgoMs: z.number().optional(),
   favorited: z.boolean().optional(),
   note: z.string().max(L.note).optional(),
   folderId: z.string().max(200).nullable().optional(),
