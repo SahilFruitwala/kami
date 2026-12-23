@@ -130,7 +130,7 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 
 ### shelves
 
-`:type` is `movie`, `tv`, `book`, `wishlist`, `place` or `restaurant`. `PATCH /api/shelves/:type/:id` takes `{ status }`, or a full record edit for books, places and restaurants (`placeEditBody`: `title`, `notes`, `link`, `imageUrl`, plus optional `address`, `cuisine`, `price`, `rating`). `POST` takes those last four in `metadata`. A place's `link` or `imageUrl` that isn't http(s) is a `400`.
+`:type` is `movie`, `tv`, `book`, `wishlist`, `place` or `restaurant`. `PATCH /api/shelves/:type/:id` takes `{ status }`, or an edit of a book (`bookEditBody`), place or restaurant (`placeEditBody`). In an edit, a field left out is left alone, and `null` or blank clears it, so send only what changed: two people editing different fields then both keep their changes. An edit with nothing for that type is a `400`. `POST` takes a place's `address`, `cuisine`, `price` and `rating` in `metadata`. A place's `link` or `imageUrl` that isn't http(s) is a `400`.
 
 | Method   | Path                                  | Source                                             |
 | -------- | ------------------------------------- | -------------------------------------------------- |
@@ -152,10 +152,11 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 | `GET`    | `/api/shelves/tv/:id/seasons`         | `src/routes/api/shelves/tv/$id/seasons/index.ts`   |
 | `PUT`    | `/api/shelves/tv/:id/watched`         | `src/routes/api/shelves/tv/$id/watched.ts`         |
 
-These serve one person's own shelves. Three details concern [shared shelves](#shared-shelves):
+These serve one person's own shelves. Some details concern [shared shelves](#shared-shelves):
 
 - The routes that take an item id (`/:type/:id` and everything below it) also work for an item on a shared shelf you belong to; the shelf is worked out from the item. The type-wide ones (list, add, duplicates, counts, imports) are for your own shelves only.
 - `GET /api/shelves/:type/:id` has `shelf`: `null` on your own shelf, else `{ id, name, role, addedBy: { name, isYou } | null }`.
+- `PUT /api/shelves/book/:id/progress` by page takes `currentPage` and, optionally, `pageCount`; without it the book's own count is used (`400` if it has none).
 - `episodes/toggle` takes an optional `watched`: the state the episode should end up in. Without it the tick is flipped, as before.
 
 ### shared-shelves
@@ -182,7 +183,7 @@ Shelves made to be shared with up to 20 people. `:id` is the shelf, `:memberId` 
 
 `GET /api/shared-shelves` returns `{ canCreate, shelves }`; `canCreate` is the caller's `user_feature_flags.sharing` (`pnpm sharing:grant <email> on`). While the **owner's** flag is off, a shelf is a `404` for everyone else and its code doesn't work. The person invited needs no flag.
 
-`POST …/code` makes a join code or replaces it (the old one stops at once); `DELETE …/code` leaves the shelf without one. Removing a member replaces a code that is active. Only the owner is sent the code. `preview` and `join` take `{ code }` (a code or a whole invite link) and share a limit of 20 calls per 10 minutes; unknown, replaced, revoked and switched-off codes give the same `404`. A full shelf is a `409`.
+`POST …/code` makes a join code or replaces it (the old one stops at once); `DELETE …/code` leaves the shelf without one. Removing a member replaces a code that is active. `DELETE …/members/:memberId` returns `{ removed, codeReplaced }`: someone who had already left is `removed: false`, and the code is still replaced. A member of a different shelf is a `404`. Only the owner is sent the code. `preview` and `join` take `{ code }` (a code or a whole invite link) and share a limit of 20 calls per 10 minutes; unknown, replaced, revoked and switched-off codes give the same `404`. A full shelf is a `409`.
 
 People appear as `{ name, isYou }`. Email addresses, account ids and profile pictures are never returned, and someone whose stored name is blank or contains an `@` is "A member".
 

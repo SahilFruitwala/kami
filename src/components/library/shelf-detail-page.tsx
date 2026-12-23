@@ -363,7 +363,7 @@ function DetailBody({
 
         {detail.type === "book" ? (
           <BookProgress
-            key={`${detail.item.id}:${detail.item.progressPercent}:${detail.item.currentPage}:${detail.item.pageCount}`}
+            key={detail.item.id}
             id={detail.item.id}
             currentPage={detail.item.currentPage}
             pageCount={detail.item.pageCount}
