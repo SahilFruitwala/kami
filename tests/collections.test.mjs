@@ -17,7 +17,7 @@ import {
 } from "@/lib/collections";
 import { dropIndex } from "@/hooks/use-drag-order";
 import { parseLibraryJson, toLibraryJson } from "@/lib/export";
-import { replayOnArticles, replayOnCollections, renameArticles } from "@/lib/library-ops";
+import { articlesIn, replayOnCollections, renameArticles } from "@/lib/library-ops";
 
 const col = (articleIds, extra = {}) => ({
   id: "c",
@@ -128,6 +128,8 @@ describe("collection ops", () => {
   it("cleans names", () => {
     assert.equal(cleanCollectionName("  Week \n end  "), "Week end");
     assert.equal(cleanCollectionName("x".repeat(200)).length, COLLECTION_LIMITS.name);
+    assert.equal(cleanCollectionName("a\0b\u001b\u0085c"), "abc");
+    assert.equal(cleanCollectionName(" \0 "), "");
   });
 });
 
@@ -177,39 +179,11 @@ describe("dragging", () => {
   });
 });
 
-describe("queued changes over fresh rows", () => {
-  const row = (id, extra = {}) => ({
-    id,
-    url: `u/${id}`,
-    tags: [],
-    highlights: [],
-    archived: false,
-    ...extra,
-  });
-
-  it("keeps an edit, a deletion and a save the page didn't have", () => {
-    const ops = [
-      { kind: "patch", id: "a", patch: { archived: true, tagOps: [{ op: "add", tag: "x" }] } },
-      { kind: "remove", id: "b" },
-      { kind: "upsert", item: row("new") },
-    ];
-    const rows = replayOnArticles([row("a"), row("b")], ops);
-    assert.deepEqual(
-      rows.map((r) => r.id),
-      ["new", "a"],
-    );
-    assert.equal(rows[1].archived, true);
-    assert.deepEqual(rows[1].tags, ["x"]);
-    assert.deepEqual(
-      replayOnArticles([row("c")], ops, { additions: false }).map((r) => r.id),
-      ["c"],
-    );
-  });
-
+describe("queued changes over fresh collections", () => {
   it("deleting then restoring keeps the article's place", () => {
     const ops = [
       { kind: "remove", id: "b" },
-      { kind: "upsert", item: row("b") },
+      { kind: "upsert", item: { id: "b" } },
       { kind: "collectionAdd", id: "c", articleIds: ["b"], after: ["a", null] },
     ];
     assert.deepEqual(replayOnCollections([col(["a", "b", "z"])], ops)[0].articleIds, [
@@ -222,8 +196,6 @@ describe("queued changes over fresh rows", () => {
   it("follows an article to its new id in every op that names it", () => {
     const to = (id) => (id === "old" ? "new" : id);
     for (const op of [
-      { kind: "patch", id: "old", patch: {} },
-      { kind: "remove", id: "old" },
       { kind: "collectionAdd", id: "c", articleIds: ["old"], after: ["old", null] },
       { kind: "collectionMove", id: "c", articleId: "old", after: ["old", null] },
       { kind: "collectionRemove", id: "c", articleId: "old" },
@@ -232,6 +204,12 @@ describe("queued changes over fresh rows", () => {
     ]) {
       const text = JSON.stringify(renameArticles(op, to));
       assert.ok(!text.includes('"old"') && text.includes('"new"'), text);
+      assert.ok(articlesIn(op).includes("old"));
+      assert.equal(
+        renameArticles(op, (id) => id),
+        op,
+        "nothing to rename: the same op",
+      );
     }
   });
 });

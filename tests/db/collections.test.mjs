@@ -333,6 +333,25 @@ describe("collections", { skip: skipWithoutDb }, () => {
       assert.equal(createCollectionBody.parse({ id: "x", name: "é".repeat(90) }).name.length, 60);
       assert.equal(createCollectionBody.safeParse({ id: "x", name: "  " }).success, false);
       assert.equal(patchCollectionBody.safeParse({}).success, false);
+      assert.equal(createCollectionBody.safeParse({ id: "x", name: "\0" }).success, false);
+      const { name } = createCollectionBody.parse({ id: "ctl", name: "a\0b\u0007" });
+      await col.createCollection(user.id, { id: randomUUID(), name });
+    });
+
+    it("refuses control characters in ids, which Postgres can't look up", () => {
+      const bad = "a\0b";
+      const ok = (schema, value) => schema.safeParse(value).success;
+      for (const id of [bad, "a\nb", "\u007f"]) {
+        assert.equal(ok(col.createCollectionBody, { id, name: "n" }), false);
+        assert.equal(ok(col.collectionParams, { id }), false);
+        assert.equal(ok(col.collectionItemParams, { id: "c", articleId: id }), false);
+        assert.equal(ok(col.addToCollectionBody, { articleIds: [id] }), false);
+        assert.equal(ok(col.addToCollectionBody, { articleIds: ["a"], after: [id] }), false);
+        assert.equal(ok(col.moveInCollectionBody, { after: [id] }), false);
+        assert.equal(ok(col.replaceArticleBody, { from: id, to: "a" }), false);
+        assert.equal(ok(col.replaceArticleBody, { from: "a", to: id }), false);
+      }
+      assert.equal(ok(col.addToCollectionBody, { articleIds: ["https://a.test/é ü"] }), true);
     });
   });
 
@@ -437,6 +456,30 @@ describe("collections", { skip: skipWithoutDb }, () => {
         );
         assert.equal(await get(id), undefined);
       }
+    });
+
+    it("a wipe waits for a collection being made, and takes it too", async () => {
+      const id = randomUUID();
+      let wiping;
+      await db.transaction(async (tx) => {
+        // What creating one does, not committed yet.
+        await tx.execute(sql`select 1 from "user" where id = ${user.id} for no key update`);
+        await tx.execute(
+          sql`insert into collections (id, user_id, name) values (${id}, ${user.id}, 'New')`,
+        );
+        const { rows } = await tx.execute(sql`select pg_backend_pid() as pid`);
+        let done = false;
+        wiping = folders.wipeLibrary(user.id).finally(() => (done = true));
+        // Waiting for this transaction, or already past it.
+        for (;;) {
+          const blocked = await tx.execute(sql`
+            select 1 from pg_stat_activity
+            where ${rows[0].pid}::int = any(pg_blocking_pids(pid))`);
+          if (done || blocked.rows.length > 0) break;
+        }
+      });
+      await wiping;
+      assert.equal(await get(id), undefined);
     });
 
     it("survives a wipe racing adds and moves across collections", async () => {

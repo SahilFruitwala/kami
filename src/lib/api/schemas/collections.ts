@@ -1,10 +1,18 @@
 import { z } from "zod";
-import { COLLECTION_LIMITS as C, cleanCollectionName } from "@/lib/collections";
+import { COLLECTION_LIMITS as C, CONTROL_CHARACTERS, cleanCollectionName } from "@/lib/collections";
 import { LIBRARY_LIMITS } from "@/lib/library-item";
 
 /** Collection request bodies (see `schemas/library.ts` for how these are shared). */
 
-const articleId = z.string().min(1).max(LIBRARY_LIMITS.id);
+const id = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => !CONTROL_CHARACTERS.test(value), "That id isn't valid.");
+
+export const collectionId = id(200);
+export const articleId = id(LIBRARY_LIMITS.id);
 
 const collectionName = z
   .string()
@@ -22,7 +30,7 @@ const anchors = z
   .max(C.anchors + 1);
 
 export const createCollectionBody = z.object({
-  id: z.string().min(1).max(200),
+  id: collectionId,
   name: collectionName,
 });
 

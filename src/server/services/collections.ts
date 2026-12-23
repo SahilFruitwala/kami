@@ -10,11 +10,13 @@ import {
   type Collection,
 } from "@/lib/collections";
 import { getDb, type AppDb } from "@/lib/db.server";
-import { LIBRARY_LIMITS, type LibraryItem } from "@/lib/library-item";
+import type { LibraryItem } from "@/lib/library-item";
 import { articleListColumns, rowToItem } from "@/lib/library-rows.server.ts";
 import { articles, collectionItems, collections, user } from "@/lib/schema";
 import {
   addToCollectionBody,
+  articleId,
+  collectionId,
   createCollectionBody,
   moveInCollectionBody,
   patchCollectionBody,
@@ -30,10 +32,8 @@ export {
   replaceArticleBody,
 };
 
-export const collectionParams = z.object({ id: z.string().min(1).max(200) });
-export const collectionItemParams = collectionParams.extend({
-  articleId: z.string().min(1).max(LIBRARY_LIMITS.id),
-});
+export const collectionParams = z.object({ id: collectionId });
+export const collectionItemParams = collectionParams.extend({ articleId });
 
 /**
  * Locks, always in this order so no two writers can wait on each other:

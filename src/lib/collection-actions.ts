@@ -86,17 +86,27 @@ export function moveInCollection(id: string, articleId: string, targets: (string
 }
 
 /**
- * Collections from an export, once its articles are in the library. One with a
- * name already here is added to, keeping the order it has. Up Next is only set
- * when the reader hasn't chosen one.
+ * Collections from an export, once its articles are in the library. One that is
+ * already here by name is added to, keeping the order it has; each stands in
+ * for only one from the file, so two with the same name, or names that differ
+ * only by case, stay two. Up Next is only set when the reader hasn't chosen one.
  */
 export function importCollections(imported: ImportedCollection[]): void {
-  for (const { name: rawName, isUpNext, articleIds } of imported) {
-    const name = cleanCollectionName(rawName).toLowerCase();
-    const same = state().collections.find((c) => c.name.toLowerCase() === name);
-    const id = same?.id ?? createCollection(rawName);
-    if (!id) continue;
+  const free = [...state().collections];
+  const take = (matches: (c: Collection) => boolean) => {
+    const at = free.findIndex(matches);
+    return at === -1 ? undefined : free.splice(at, 1)[0].id;
+  };
+  const named = imported.map((row) => ({ ...row, name: cleanCollectionName(row.name) }));
+  // Exact names first, or "weekend" could take the place "Weekend" had last time.
+  const exact = named.map(({ name }) => take((c) => c.name === name));
+  const ids = named.map(
+    ({ name }, i) => exact[i] ?? take((c) => c.name.toLowerCase() === name.toLowerCase()),
+  );
+  named.forEach(({ name, isUpNext, articleIds }, i) => {
+    const id = ids[i] ?? createCollection(name);
+    if (!id) return;
     addToCollection(id, articleIds);
     if (isUpNext && !state().collections.some((c) => c.isUpNext)) setUpNext(id, true);
-  }
+  });
 }

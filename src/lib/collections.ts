@@ -51,8 +51,12 @@ export type CollectionOp =
   /** Merging duplicates: `to` takes the places `from` had. */
   | { kind: "collectionReplace"; from: string; to: string };
 
+/** Postgres can't store NUL, and no control character belongs in a name or an id. */
+export const CONTROL_CHARACTERS = /\p{Cc}/u;
+
 export function cleanCollectionName(name: string): string {
-  return name.trim().replace(/\s+/g, " ").slice(0, COLLECTION_LIMITS.name).trim();
+  const oneLine = name.replace(/\s+/g, " ").replace(/\p{Cc}/gu, "");
+  return oneLine.trim().slice(0, COLLECTION_LIMITS.name).trim();
 }
 
 /** Index to insert at, or null when no anchor is left. */
