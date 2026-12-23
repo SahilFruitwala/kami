@@ -13,13 +13,15 @@ Right-click the **toolbar button** for two more:
   for a folder and tags first. Nothing is saved until you press Save.
 - **Save all open tabs…** lists the web pages open in this window in KAMI, up to
   50, so you can untick some, choose a folder and tags, and save the rest. Only
-  their addresses and titles are sent. KAMI then opens each link itself, without
+  their addresses and titles are sent. KAMI says how many tabs it left out, and
+  why: past the 50, an address over 2,000 characters, or one with a password in it. KAMI then opens each link itself, without
   your sign-ins, so a page behind a login may come out as its sign-in page or
   without text. For those, use the button on the page. Tabs in private windows
   are never listed.
 
 If something goes wrong, a page says what happened, with **Retry** where trying
 again can help. Retrying reads the page again: a captured page is never stored.
+Closing KAMI's tab while it loads cancels the save, without an error.
 
 ## Permissions
 

@@ -14,7 +14,13 @@ allow.addEventListener("click", async () => {
   }
   allow.disabled = true;
   status.textContent = "Opening KAMI…";
-  void api.runtime.sendMessage({ type: "tabs" });
+  const answer = await api.runtime.sendMessage({ type: "tabs" }).catch(() => "failed");
+  if (answer === "started") return;
+  allow.disabled = false;
+  status.textContent =
+    answer === "blocked"
+      ? "Your browser needs to allow your KAMI address first. Press Save in the options, then Continue."
+      : "That didn't work. Press Continue to try again.";
 });
 
 document.getElementById("cancel").addEventListener("click", async () => {

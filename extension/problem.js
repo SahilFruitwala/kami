@@ -23,11 +23,27 @@ function show(problem, job) {
   el("title").focus();
 }
 
-el("retry").addEventListener("click", () => {
+el("retry").addEventListener("click", async () => {
   el("retry").disabled = true;
   el("text").textContent = "Trying again…";
-  // The answer is this tab going to KAMI, or to a new problem.
-  void api.runtime.sendMessage({ type: "retry", id });
+  // When it works, or fails anew, this tab goes elsewhere. Still here? Say why.
+  const answer = await api.runtime.sendMessage({ type: "retry", id }).catch(() => "failed");
+  if (answer === "started") return;
+  if (answer === "gone") {
+    show(PROBLEMS.expired, job);
+    return;
+  }
+  el("retry").disabled = false;
+  el("text").textContent =
+    answer === "blocked"
+      ? "Your browser needs to allow this KAMI address first. Press Save in the options, then retry."
+      : "That didn't work. Try again.";
+  el("options").hidden = false;
+  el("retry").focus();
+});
+// Coming back with the Back button: the page is as it was left, mid-retry.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
 });
 el("sign-in").addEventListener("click", async () => {
   void api.tabs.create({ url: `${await kami.kamiOrigin()}/app` });

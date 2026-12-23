@@ -22,7 +22,17 @@ export type LinksPayload = {
   links: { url: string; title: string }[];
   /** Tabs beyond the limit, which were not sent or not kept. */
   leftOut: number;
+  /** Tabs left out because the address is too long to save. */
+  tooLong: number;
+  /** Tabs left out because the address carries a user name or password. */
+  withLogin: number;
 };
+
+/** A count from outside: a sensible number, or none. */
+const counted = (value: unknown): number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? Math.min(value, 10_000)
+    : 0;
 
 /** Titles are other sites' text: one line, no control characters, never HTML. */
 function plainTitle(value: unknown): string {
@@ -40,29 +50,36 @@ function plainTitle(value: unknown): string {
  */
 export function parseLinksPayload(raw: unknown, ownOrigin: string): LinksPayload | null {
   if (!raw || typeof raw !== "object") return null;
-  const { links, leftOut } = raw as { links?: unknown; leftOut?: unknown };
+  const { links, ...said } = raw as Record<string, unknown>;
   if (!Array.isArray(links) || links.length === 0 || links.length > MAX_LIST) return null;
 
   const kept = new Map<string, { url: string; title: string }>();
+  let tooLong = 0;
+  let withLogin = 0;
   for (const entry of links) {
     if (!entry || typeof entry !== "object") continue;
     const { url, title } = entry as { url?: unknown; title?: unknown };
-    if (typeof url !== "string" || url.length > MAX_URL || !isHttpUrl(url)) continue;
+    if (typeof url !== "string" || !isHttpUrl(url)) continue;
     const parsed = new URL(url);
     if (parsed.origin === ownOrigin) continue;
     // Never pass a password on to the server, or into the library.
-    if (parsed.username || parsed.password) continue;
-    if (parsed.href.length > MAX_URL || kept.has(parsed.href)) continue;
+    if (parsed.username || parsed.password) {
+      withLogin += 1;
+      continue;
+    }
+    if (parsed.href.length > MAX_URL) {
+      tooLong += 1;
+      continue;
+    }
+    if (kept.has(parsed.href)) continue;
     kept.set(parsed.href, { url: parsed.href, title: plainTitle(title) });
   }
   if (kept.size === 0) return null;
-  const said =
-    typeof leftOut === "number" && Number.isSafeInteger(leftOut) && leftOut > 0
-      ? Math.min(leftOut, 10_000)
-      : 0;
   return {
     links: [...kept.values()].slice(0, MAX_HANDOFF_LINKS),
-    leftOut: said + Math.max(0, kept.size - MAX_HANDOFF_LINKS),
+    leftOut: counted(said.leftOut) + Math.max(0, kept.size - MAX_HANDOFF_LINKS),
+    tooLong: counted(said.tooLong) + tooLong,
+    withLogin: counted(said.withLogin) + withLogin,
   };
 }
 

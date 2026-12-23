@@ -11,13 +11,18 @@ export const LINKS_MESSAGE = "kami:links";
 export const MAX_CAPTURE_HTML = 1_400_000;
 /** The most links KAMI saves at once. */
 export const MAX_TABS = 50;
+/** The longest address KAMI saves. */
+export const MAX_URL = 2000;
 
 /**
  * The tabs worth offering: web pages in one ordinary window, once each, and not
  * KAMI itself. Private tabs are never included, whatever window was asked for.
+ * Counts what it leaves out, by reason, so KAMI can say so.
  */
 export function pickTabs(tabs, { kamiOrigin, windowId }) {
   const seen = new Map();
+  const tooLong = new Set();
+  const withLogin = new Set();
   for (const tab of [...tabs].sort((a, b) => a.index - b.index)) {
     if (tab.windowId !== windowId || tab.incognito || tab.hidden) continue;
     let url;
@@ -27,12 +32,24 @@ export function pickTabs(tabs, { kamiOrigin, windowId }) {
       continue; // no address, or none we may read
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-    if (url.origin === kamiOrigin || url.username || url.password) continue;
-    if (seen.has(url.href)) continue;
+    if (url.origin === kamiOrigin || seen.has(url.href)) continue;
+    if (url.username || url.password) {
+      withLogin.add(url.href);
+      continue;
+    }
+    if (url.href.length > MAX_URL) {
+      tooLong.add(url.href);
+      continue;
+    }
     seen.set(url.href, { url: url.href, title: String(tab.title || "") });
   }
   const all = [...seen.values()];
-  return { links: all.slice(0, MAX_TABS), leftOut: Math.max(0, all.length - MAX_TABS) };
+  return {
+    links: all.slice(0, MAX_TABS),
+    leftOut: Math.max(0, all.length - MAX_TABS),
+    tooLong: tooLong.size,
+    withLogin: withLogin.size,
+  };
 }
 
 /** True only for KAMI's own `/capture`; anywhere else gets nothing. */
@@ -90,7 +107,7 @@ export const PROBLEMS = {
   },
   noTabs: {
     title: "No tabs to save",
-    text: "This window has no web pages open besides KAMI.",
+    text: "Besides KAMI itself, this window has no web pages with an address KAMI can save.",
     retry: true,
   },
   privateWindow: {

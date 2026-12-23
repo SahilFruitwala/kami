@@ -51,6 +51,20 @@ export function takeStashedLinksPayload(): LinksPayload | null {
   }
 }
 
+/**
+ * Tab titles are private: when a reader signs out, the next one in this browser
+ * tab must not see theirs. A list that arrived while signed out stays, waiting
+ * for its reader to sign in.
+ */
+export function dropLinksOnSignOut(before: string | null, now: string | null) {
+  if (before === null || before === now) return;
+  try {
+    sessionStorage.removeItem(LINKS_KEY);
+  } catch {
+    // private mode
+  }
+}
+
 export function normalizeSourceUrl(raw: string): string {
   let value = raw.trim().replace(/[<>"]/g, "");
   if (!value) return "";

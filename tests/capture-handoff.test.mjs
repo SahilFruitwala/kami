@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, beforeEach, describe, it } from "node:test";
 import { parseCapturePayload } from "../src/lib/bookmarklet.ts";
+import * as session from "../src/lib/session-article.ts";
 import {
   LINKS_MESSAGE,
   MAX_HANDOFF_LINKS,
@@ -20,7 +21,10 @@ const page = (extra) => ({
 describe("a list of open tabs", () => {
   it("is taken from KAMI's own window", () => {
     const got = acceptHandoff({ data: message(), origin: KAMI, source: own.window }, own);
-    assert.deepEqual(got, { kind: "links", payload: { links, leftOut: 0 } });
+    assert.deepEqual(got, {
+      kind: "links",
+      payload: { links, leftOut: 0, tooLong: 0, withLogin: 0 },
+    });
   });
 
   it("is refused from an opener, even one on KAMI's origin or the links' own", () => {
@@ -81,6 +85,7 @@ describe("a list of open tabs", () => {
       got.links.map((l) => l.url),
       ["https://a.example/1", "http://b.example/"],
     );
+    assert.deepEqual([got.tooLong, got.withLogin, got.leftOut], [1, 1, 0]);
   });
 
   it("keeps titles as one plain line, and ignores other fields", () => {
@@ -142,6 +147,57 @@ describe("one captured page", () => {
     assert.equal(parseCapturePayload(page({ ask: true }).payload).ask, true);
     for (const ask of [undefined, "true", 1, {}]) {
       assert.ok(!("ask" in parseCapturePayload(page({ ask }).payload)));
+    }
+  });
+});
+
+describe("a list waiting in the tab's storage", () => {
+  const store = new Map();
+  const before = { window: globalThis.window, sessionStorage: globalThis.sessionStorage };
+  beforeEach(() => {
+    store.clear();
+    globalThis.window = { location: { origin: KAMI } };
+    globalThis.sessionStorage = {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => void store.set(key, value),
+      removeItem: (key) => void store.delete(key),
+    };
+  });
+  after(() => Object.assign(globalThis, before));
+  const payload = { links, leftOut: 2, tooLong: 1, withLogin: 0 };
+
+  it("comes back once", () => {
+    session.stashLinksPayload(payload);
+    assert.deepEqual(session.takeStashedLinksPayload(), payload);
+    assert.equal(session.takeStashedLinksPayload(), null);
+  });
+
+  it("is checked again on the way out", () => {
+    session.stashLinksPayload({
+      links: [{ url: "javascript:alert(1)", title: "x" }, ...links],
+      leftOut: "9",
+    });
+    assert.deepEqual(session.takeStashedLinksPayload(), {
+      links,
+      leftOut: 0,
+      tooLong: 0,
+      withLogin: 0,
+    });
+    session.stashLinksPayload({ links: "nonsense" });
+    assert.equal(session.takeStashedLinksPayload(), null);
+  });
+
+  it("is forgotten when its reader signs out, and waits when nobody was signed in", () => {
+    for (const [before, now, kept] of [
+      ["ada", null, false],
+      ["ada", "grace", false],
+      ["ada", "ada", true],
+      [null, null, true],
+      [null, "ada", true],
+    ]) {
+      session.stashLinksPayload(payload);
+      session.dropLinksOnSignOut(before, now);
+      assert.equal(session.takeStashedLinksPayload() !== null, kept, `${before} to ${now}`);
     }
   });
 });

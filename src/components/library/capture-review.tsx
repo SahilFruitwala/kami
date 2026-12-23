@@ -75,6 +75,19 @@ export function SavePageDialog({
   );
 }
 
+/** Which tabs are not in the list, and why. */
+function leftOutNotes({ leftOut, tooLong, withLogin }: LinksPayload): string[] {
+  const tabs = (n: number, more = "") =>
+    `${n} ${more}${n === 1 ? "tab was" : "tabs were"} left out`;
+  return [
+    leftOut > 0
+      ? `${tabs(leftOut, "more ")}: ${MAX_HANDOFF_LINKS} is the most at once. Close some of these and try again for the rest.`
+      : "",
+    tooLong > 0 ? `${tabs(tooLong)}: the address is too long to save.` : "",
+    withLogin > 0 ? `${tabs(withLogin)}: the address contains a user name or password.` : "",
+  ].filter(Boolean);
+}
+
 /** "Save all open tabs…" in the extension: pick which ones, then save them together. */
 export function TabsReviewDialog({
   payload,
@@ -85,7 +98,8 @@ export function TabsReviewDialog({
 }) {
   const bulk = useBulkSave(onClose);
   useEffect(() => watchBulkSave(), []);
-  const { links, leftOut } = payload;
+  const { links } = payload;
+  const missing = leftOutNotes(payload);
   const [picked, setPicked] = useState(() => new Set(links.map((l) => l.url)));
   const chosen = links.filter((l) => picked.has(l.url));
 
@@ -121,12 +135,12 @@ export function TabsReviewDialog({
           />
         ) : (
           <div className="min-w-0 space-y-4">
-            {leftOut > 0 ? (
-              <p className="rounded-md bg-paper-warm px-3 py-2 text-sm text-ink">
-                {leftOut} more {leftOut === 1 ? "tab was" : "tabs were"} left out:{" "}
-                {MAX_HANDOFF_LINKS} is the most at once. Close some of these and try again for the
-                rest.
-              </p>
+            {missing.length > 0 ? (
+              <div className="space-y-1 rounded-md bg-paper-warm px-3 py-2 text-sm text-ink">
+                {missing.map((note) => (
+                  <p key={note}>{note}</p>
+                ))}
+              </div>
             ) : null}
             <fieldset className="min-w-0" disabled={bulk.busy}>
               <legend className="sr-only">Tabs to save</legend>

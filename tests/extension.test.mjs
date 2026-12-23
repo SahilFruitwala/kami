@@ -76,6 +76,19 @@ describe("picking tabs", () => {
     assert.equal(picked.leftOut, 13);
     assert.deepEqual(parseLinksPayload(picked, KAMI), picked);
   });
+
+  it("counts tabs it can't list by the real reason, not as over the limit", () => {
+    const long = `https://a.example/${"x".repeat(2100)}`;
+    const picked = pick([
+      tab("https://a.example/"),
+      tab(long),
+      tab(long),
+      tab("https://me:pw@c.example/"),
+    ]);
+    assert.equal(picked.links.length, 1);
+    assert.deepEqual([picked.leftOut, picked.tooLong, picked.withLogin], [0, 1, 1]);
+    assert.deepEqual(parseLinksPayload(picked, KAMI), picked);
+  });
 });
 
 describe("addresses", () => {
@@ -120,9 +133,25 @@ function browser(options = {}) {
     ...options.state,
   };
   let next = 100;
+  const listeners = new Set();
+  const changed = (tab, change) => [...listeners].forEach((fn) => fn(tab.id, change, { ...tab }));
+  // As Firefox does: the tab is "complete" at once, without an address, and
+  // starts to load only after a while. Chrome is the case of no delay.
   const load = (tab, url) => {
-    tab.url = url.startsWith(KAMI) ? state.lands(url) : url;
-    tab.status = "complete";
+    const arrive = () => {
+      tab.url = url.startsWith(KAMI) ? state.lands(url) : url;
+      tab.status = "complete";
+      changed(tab, { status: "complete" });
+    };
+    const begin = () => {
+      tab.status = "loading";
+      changed(tab, { status: "loading" });
+      if (state.loadTakes) setTimeout(arrive, state.loadTakes);
+      else arrive();
+    };
+    if (tab.status === undefined) Object.assign(tab, { status: "complete", url: undefined });
+    if (state.startsAfter == null) begin();
+    else setTimeout(begin, state.startsAfter);
   };
   const api = {
     storage: {
@@ -150,6 +179,10 @@ function browser(options = {}) {
     },
     windows: { getLastFocused: async () => ({ id: 1 }) },
     tabs: {
+      onUpdated: {
+        addListener: (fn) => listeners.add(fn),
+        removeListener: (fn) => listeners.delete(fn),
+      },
       get: async (id) => {
         if (!state.tabs.has(id)) throw new Error("No tab");
         return { ...state.tabs.get(id) };
@@ -177,14 +210,14 @@ function browser(options = {}) {
       },
     },
   };
-  const kami = createActions(api, { pollMs: 1, loadMs: 30 });
+  const kami = createActions(api, { pollMs: 1, loadMs: 900, graceMs: 700, ...options.timing });
   const problem = () => {
     const entry = Object.entries(state.session).at(-1);
     return entry && { id: entry[0].replace("problem:", ""), ...entry[1] };
   };
   const shown = () =>
     [...state.tabs.values()].filter((t) => t.url.startsWith("chrome-extension://kami/problem"));
-  return { api, kami, state, problem, shown, tab: () => ({ ...state.tabs.get(1) }) };
+  return { api, kami, state, problem, shown, listeners, tab: () => ({ ...state.tabs.get(1) }) };
 }
 const refuse = () => {
   throw new Error("Cannot access contents of the page");
@@ -257,6 +290,88 @@ describe("saving one page", () => {
     }
   });
 
+  for (const startsAfter of [0, 20, 100, 500]) {
+    it(`waits for a tab that starts to load after ${startsAfter} ms, as in Firefox`, async () => {
+      const b = browser({ state: { startsAfter, loadTakes: 30 } });
+      await b.kami.savePage(b.tab());
+      assert.equal(b.problem(), undefined);
+      assert.equal(b.state.delivered[0].to, `${KAMI}/capture?via=extension`);
+      assert.equal(b.listeners.size, 0);
+    });
+
+    it(`still sees a hidden address as elsewhere after ${startsAfter} ms`, async () => {
+      const b = browser({ state: { startsAfter, loadTakes: 30, lands: () => undefined } });
+      await b.kami.savePage(b.tab());
+      assert.equal(b.state.delivered.length, 0);
+      assert.equal(b.problem().kind, "elsewhere");
+    });
+  }
+
+  it("retries in a tab that is slow to leave the problem page", async () => {
+    const b = browser({ state: { answer: () => false } });
+    await b.kami.savePage(b.tab());
+    Object.assign(b.state, { answer: () => true, startsAfter: 40, loadTakes: 10 });
+    await b.kami.retry(b.problem().id, b.shown()[0].id);
+    assert.equal(b.state.delivered.at(-1).to, `${KAMI}/capture?via=extension`);
+    assert.equal(b.problem(), undefined);
+  });
+
+  it("says KAMI didn't open when the tab never gets anywhere", async () => {
+    const b = browser({ state: { loadTakes: 5000 }, timing: { loadMs: 30 } });
+    await b.kami.savePage(b.tab());
+    assert.equal(b.problem().kind, "unreachable");
+  });
+
+  it("stays quiet when KAMI's tab is closed during the handover", async () => {
+    for (const how of ["throws", "false"]) {
+      const b = browser();
+      b.state.answer = () => {
+        for (const id of b.state.tabs.keys()) if (id > 1) b.state.tabs.delete(id);
+        return how === "throws" ? refuse() : false;
+      };
+      // The stand-in notes where it delivered; that tab is gone now.
+      b.api.scripting.executeScript = async ({ args }) =>
+        args.length === 1 ? [{ result: b.state.page() }] : [{ result: b.state.answer() }];
+      await b.kami.savePage(b.tab());
+      assert.deepEqual(b.shown(), []);
+      assert.equal(b.problem(), undefined, how);
+      assert.equal(b.state.opened.length, 1, how);
+      assert.notEqual(b.state.badges[1], "!", how);
+    }
+  });
+
+  it("keeps the job when the address must be allowed first, and retries it later", async () => {
+    const b = browser({ state: { answer: () => false } });
+    await b.kami.savePage(b.tab());
+    const { id } = b.problem();
+    const problemTab = b.shown()[0].id;
+    b.state.answer = () => true;
+    b.state.granted.delete("origin");
+    assert.equal(await b.kami.retry(id, problemTab), "blocked");
+    assert.equal(b.state.optionsOpened, 1);
+    assert.equal(b.problem().id, id);
+    b.state.granted.add("origin");
+    assert.equal(await b.kami.retry(id, problemTab), "started");
+    assert.equal(b.problem(), undefined);
+    assert.equal(await b.kami.retry(id, problemTab), "gone");
+  });
+
+  it("keeps the job until the retry is over, even when it breaks", async () => {
+    const b = browser({ state: { answer: () => false } });
+    await b.kami.savePage(b.tab());
+    const { id } = b.problem();
+    const problemTab = b.shown()[0].id;
+    const { get } = b.api.storage.sync;
+    b.api.storage.sync.get = async () => {
+      throw new Error("storage");
+    };
+    await assert.rejects(b.kami.retry(id, problemTab));
+    assert.equal(b.problem().id, id);
+    b.api.storage.sync.get = get;
+    b.state.answer = () => true;
+    assert.equal(await b.kami.retry(id, problemTab), "started");
+  });
+
   it("won't save a different page on a retry", async () => {
     const b = browser({ state: { answer: () => false } });
     await b.kami.savePage(b.tab());
@@ -275,6 +390,17 @@ describe("saving one page", () => {
     b.state.tabs.delete(1);
     await b.kami.retry(b.problem().id, b.shown()[0].id);
     assert.equal(b.problem().kind, "closed");
+  });
+
+  it("opens nothing when the problem's own tab was closed too", async () => {
+    const b = browser({ state: { answer: () => false } });
+    await b.kami.savePage(b.tab());
+    const { id } = b.problem();
+    const problemTab = b.shown()[0].id;
+    b.state.tabs.clear();
+    await b.kami.retry(id, problemTab);
+    assert.equal(b.state.opened.length, 1);
+    assert.equal(b.problem(), undefined);
   });
 
   it("retries once for a double tap", async () => {
@@ -317,6 +443,8 @@ describe("saving open tabs", () => {
     assert.deepEqual(message.payload, {
       links: [{ url: "https://a.example/post", title: "Post" }],
       leftOut: 0,
+      tooLong: 0,
+      withLogin: 0,
     });
   });
 
@@ -325,6 +453,24 @@ describe("saving open tabs", () => {
     await b.kami.askForTabs({ ...b.tab(), incognito: true });
     assert.equal(b.state.delivered.length, 0);
     assert.equal(b.problem().kind, "privateWindow");
+  });
+
+  it("opens the options, not a list, when KAMI's address isn't allowed yet", async () => {
+    const b = browser({ granted: ["tabs"] });
+    b.state.granted.delete("origin");
+    await b.kami.askForTabs(b.tab());
+    assert.equal(b.state.optionsOpened, 1);
+    assert.deepEqual(b.state.opened, []);
+  });
+
+  it("explains the permission again if it was taken back before a retry", async () => {
+    const b = browser({ granted: ["tabs"], state: { answer: () => false } });
+    await b.kami.askForTabs(b.tab());
+    b.state.granted.delete("tabs");
+    const problemTab = b.shown()[0].id;
+    await b.kami.retry(b.problem().id, problemTab);
+    assert.equal(b.state.tabs.get(problemTab).url, "chrome-extension://kami/tabs.html");
+    assert.equal(b.state.delivered.length, 1);
   });
 
   it("says when there is nothing to save, and retries", async () => {
@@ -397,5 +543,69 @@ describe("handing over inside KAMI's tab", () => {
     const { taken, posted } = await run(() => {}, { pathname: "/login" });
     assert.equal(taken, false);
     assert.equal(posted.length, 0);
+  });
+});
+
+describe("the background script", async () => {
+  const { api, state } = browser({ granted: ["tabs"], state: { page: refuse } });
+  const events = {};
+  const event = (name) => ({ addListener: (fn) => (events[name] = fn) });
+  const menus = [];
+  api.action.onClicked = event("clicked");
+  Object.assign(api.runtime, {
+    id: "kami",
+    onInstalled: event("installed"),
+    onStartup: event("startup"),
+    onMessage: event("message"),
+  });
+  api.contextMenus = {
+    onClicked: event("menu"),
+    removeAll: async () => void menus.splice(0),
+    create: ({ id }) => {
+      if (menus.includes(id)) throw new Error(`duplicate id ${id}`);
+      menus.push(id);
+    },
+  };
+  globalThis.chrome = api;
+  await import("../extension/background.js");
+  delete globalThis.chrome;
+
+  const ours = {
+    id: "kami",
+    url: "chrome-extension://kami/tabs.html",
+    tab: { id: 1, windowId: 1 },
+  };
+  const send = (sender) => {
+    let answer;
+    const answered = new Promise((resolve) => (answer = resolve));
+    return { pending: events.message({ type: "tabs" }, sender, answer), answered };
+  };
+
+  it("makes each menu entry once, however often it is asked", async () => {
+    await Promise.all([events.installed(), events.startup(), events.installed()]);
+    assert.deepEqual(menus, ["kami-save-ask", "kami-save-tabs", "kami-save-link"]);
+  });
+
+  it("takes no orders from web pages, or from other extensions", async () => {
+    for (const sender of [
+      { ...ours, url: "https://evil.example/" },
+      { ...ours, url: `${KAMI}/capture` },
+      { ...ours, url: undefined },
+      { ...ours, id: "another-extension" },
+      { ...ours, tab: undefined },
+    ]) {
+      assert.equal(send(sender).pending, undefined, JSON.stringify(sender));
+    }
+    assert.equal(state.delivered.length, 0);
+  });
+
+  it("does what its own pages ask, and tells them when nothing happened", async () => {
+    state.tabs.set(2, { id: 2, index: 1, windowId: 1, url: "https://b.example/", title: "B" });
+    const good = send(ours);
+    assert.equal(good.pending, true);
+    assert.equal(await good.answered, "started");
+    assert.equal(state.delivered.length, 1);
+    state.granted.delete("origin");
+    assert.equal(await send(ours).answered, "blocked");
   });
 });
