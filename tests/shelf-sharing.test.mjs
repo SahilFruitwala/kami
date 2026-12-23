@@ -5,6 +5,7 @@ import {
   codeFromInput,
   formatJoinCode,
   inviteUrl,
+  joinedOn,
   publicName,
   sharedWithText,
   timeAgo,
@@ -99,5 +100,30 @@ describe("the shelf in a page's address", () => {
     assert.equal(validateShelvesSearch({ shelf: "abc" }).shelf, "abc");
     for (const bad of ["", 7, ["a"], "x".repeat(201)])
       assert.equal(validateShelvesSearch({ shelf: bad }).shelf, undefined);
+  });
+});
+
+describe("names that try to look like something else", () => {
+  it("nothing visible is no name", () => {
+    for (const blank of ["\u200b", " \u200d\u2060 ", "\ufeff", "\u0000\u0007", "\u3164"])
+      assert.equal(publicName(blank), "A member", JSON.stringify(blank));
+  });
+  it("an address stays hidden however its @ is written", () => {
+    for (const at of ["\uff20", "\ufe6b", "\u200b@"])
+      assert.equal(publicName(`ann${at}example.test`), "A member", JSON.stringify(at));
+    assert.equal(publicName("\uff35ser"), "A member");
+  });
+  it("hidden characters are taken out of a real name, and the rest is left as written", () => {
+    assert.equal(publicName("An\u200bn\u202e"), "Ann");
+    assert.equal(publicName("Zoë ﬁ 山田"), "Zoë ﬁ 山田");
+  });
+});
+
+describe("when someone joined", () => {
+  it("tells two people apart who joined within the same minute", () => {
+    const [a, b] = ["2026-03-10T09:15:04Z", "2026-03-10T09:15:31Z"];
+    assert.match(joinedOn(a), /^joined .*2026$/);
+    assert.equal(joinedOn(a), joinedOn(b));
+    assert.notEqual(joinedOn(a, true), joinedOn(b, true));
   });
 });

@@ -72,9 +72,13 @@ const NO_NAME = "A member";
  * "User", or as a username that can be an email address: neither is shown.
  */
 export function publicName(name: string | null | undefined): string {
-  const trimmed = name?.trim() ?? "";
-  if (!trimmed || trimmed.toLowerCase() === "user" || trimmed.includes("@")) return NO_NAME;
-  return trimmed.slice(0, 60);
+  // Control, zero-width and direction-changing characters: they can make a name
+  // look blank, or like someone else's.
+  const shown = (name ?? "").replace(/[\p{Cc}\p{Default_Ignorable_Code_Point}]/gu, "").trim();
+  // Compared in a plain form, so a full-width ＠ counts as one.
+  const plain = shown.normalize("NFKC").trim().toLowerCase();
+  if (!plain || plain === "user" || plain.includes("@")) return NO_NAME;
+  return shown.slice(0, 60);
 }
 
 /** Crockford's base 32: no I, L, O or U, so a code survives being read aloud. */
@@ -128,6 +132,22 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (minutes < 24 * 60) return say.format(-Math.floor(minutes / 60), "hour");
   if (minutes < 7 * 24 * 60) return say.format(-Math.floor(minutes / (24 * 60)), "day");
   return then.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+/** "joined Mar 10, 2026", with the time when two people could be mixed up without it. */
+export function joinedOn(iso: string, withTime = false): string {
+  const at = new Date(iso);
+  const date = { year: "numeric", month: "short", day: "numeric" } as const;
+  return `joined ${
+    withTime
+      ? at.toLocaleString(undefined, {
+          ...date,
+          hour: "numeric",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      : at.toLocaleDateString(undefined, date)
+  }`;
 }
 
 /** What a shelf of each type holds, in plain words. */

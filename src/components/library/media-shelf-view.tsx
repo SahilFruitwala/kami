@@ -1,5 +1,5 @@
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Clapperboard,
@@ -57,6 +57,7 @@ import { useSharedShelf, useSharedShelves } from "@/hooks/use-shared-shelves.ts"
 import { ApiError } from "@/lib/api/client";
 import { confirmAction } from "@/lib/confirm.ts";
 import { errorMessage } from "@/lib/errors";
+import { focusNextHeading, takeHeadingFocus } from "@/lib/focus.ts";
 import { previewImageSrc } from "@/lib/image-url.ts";
 import { sharedWithText } from "@/lib/shelf-sharing.ts";
 import { STATUS_DOT } from "@/lib/gloss/palette.ts";
@@ -254,8 +255,15 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
     (sharedQuery.data === null ||
       (itemsQuery.error instanceof ApiError && itemsQuery.error.status === 404));
   const failed = shelfId != null && !lost && !shared && sharedQuery.isError;
-  const pickShelf = (shelf: string | undefined) =>
+  const pickShelf = (shelf: string | undefined) => {
+    focusNextHeading();
     void navigate({ to: shelfPath(tab), search: { shelf } });
+  };
+  // Came from the switcher, a dialog or an invite, whose button is gone now.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (takeHeadingFocus()) headingRef.current?.focus();
+  }, []);
 
   const listSearch = urlSearch;
 
@@ -374,7 +382,11 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
           <GlossColumn className="pt-10 pb-16 sm:pt-14">
             {switcher}
             <div role="alert" className="flex flex-col items-center py-16 text-center">
-              <h1 className="font-display text-[28px] tracking-tight text-ink">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="font-display text-[28px] tracking-tight text-ink outline-none"
+              >
                 {lost ? "This shelf isn’t open to you" : "Couldn’t open this shelf"}
               </h1>
               <p className="mt-2 max-w-sm font-sans text-sm text-ink-muted">
@@ -424,7 +436,11 @@ export function MediaShelfView({ tab, search }: { tab: ShelfTab; search: Shelves
             {shelfId ? `Shared shelf, ${copy.title}` : copy.eyebrow}
           </GlossEyebrow>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-            <h1 className="g-h1 min-w-0 text-ink [overflow-wrap:anywhere]">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="g-h1 min-w-0 text-ink outline-none [overflow-wrap:anywhere]"
+            >
               {!shelfId ? (
                 copy.title
               ) : shared ? (

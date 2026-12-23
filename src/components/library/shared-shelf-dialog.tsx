@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Copy, LoaderCircle, LogOut, RefreshCw, Trash2, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import { Segmented } from "@/components/gloss/index.ts";
@@ -22,10 +22,12 @@ import {
   MAX_SHELF_NAME,
   formatJoinCode,
   inviteUrl,
+  joinedOn,
   timeAgo,
 } from "@/lib/shelf-sharing.ts";
 
 type Tab = "people" | "activity";
+type Member = SharedShelfDetail["members"][number];
 
 /** Everything about a shared shelf itself: who is on it, inviting, what happened, leaving. */
 export function SharedShelfDialog({
@@ -72,20 +74,33 @@ export function SharedShelfDialog({
 function People({ shelf, onGone }: { shelf: SharedShelfDetail; onGone: () => void }) {
   const { leave, remove, removeMember } = useManageSharedShelf(shelf.id);
   const isOwner = shelf.role === "owner";
+  const listRef = useRef<HTMLUListElement>(null);
+  const [refocus, setRefocus] = useState(0);
+  // The button that was pressed went with the person; stay in the dialog.
+  useEffect(() => {
+    if (refocus) listRef.current?.focus();
+  }, [refocus]);
+  // People without a name all read "A member", so say when they joined, to the second:
+  // a link sent to a group is often opened by several at once.
+  const names = shelf.members.map((m) => m.name);
+  const joinedText = (m: Member) =>
+    joinedOn(m.joinedAt, names.indexOf(m.name) !== names.lastIndexOf(m.name));
 
-  async function onRemoveMember(id: string, name: string) {
+  async function onRemoveMember({ id, name, ...m }: Member) {
     const ok = await confirmAction({
       title: `Remove ${name} from “${shelf.name}”?`,
-      description: `They lose access straight away. What they added stays.${shelf.code ? " The join code is replaced, so the old link stops working for everyone." : ""}`,
+      description: `They ${joinedText({ id, name, ...m })}. They lose access straight away. What they added stays.${shelf.code ? " The join code is replaced, so the old link stops working for everyone." : ""}`,
       confirmLabel: "Remove",
     });
     if (!ok) return;
     try {
-      const { codeReplaced } = await removeMember.mutateAsync(id);
-      toast.success(codeReplaced ? `Removed ${name}, and made a new code` : `Removed ${name}`);
+      const { removed, codeReplaced } = await removeMember.mutateAsync(id);
+      const said = removed ? `Removed ${name}` : `${name} had already left`;
+      toast.success(codeReplaced ? `${said}. There’s a new code.` : said);
     } catch (e) {
       toastError(e, "Couldn't remove them.");
     }
+    setRefocus((n) => n + 1);
   }
 
   async function onLeave() {
@@ -123,7 +138,12 @@ function People({ shelf, onGone }: { shelf: SharedShelfDetail; onGone: () => voi
 
   return (
     <div className="space-y-6">
-      <ul aria-label="People on this shelf" className="divide-y divide-line">
+      <ul
+        ref={listRef}
+        tabIndex={-1}
+        aria-label="People on this shelf"
+        className="divide-y divide-line outline-none"
+      >
         {shelf.members.map((m) => (
           <li key={m.id} className="flex min-h-12 items-center gap-3 py-1.5">
             <span
@@ -135,6 +155,9 @@ function People({ shelf, onGone }: { shelf: SharedShelfDetail; onGone: () => voi
             <span className="min-w-0 flex-1 font-sans text-sm text-ink [overflow-wrap:anywhere]">
               {m.name}
               {m.isYou ? <span className="text-ink-muted"> (you)</span> : null}
+              <span className="block text-xs text-ink-muted first-letter:uppercase">
+                {joinedText(m)}
+              </span>
             </span>
             <span className="font-sans text-xs text-ink-muted">
               {m.role === "owner" ? "Owner" : "Editor"}
@@ -144,8 +167,8 @@ function People({ shelf, onGone }: { shelf: SharedShelfDetail; onGone: () => voi
                 variant="ghost"
                 size="icon-lg"
                 disabled={removeMember.isPending}
-                onClick={() => void onRemoveMember(m.id, m.name)}
-                aria-label={`Remove ${m.name}`}
+                onClick={() => void onRemoveMember(m)}
+                aria-label={`Remove ${m.name}, ${joinedText(m)}`}
                 className="text-ink-muted hover:text-hanko"
               >
                 <UserMinus aria-hidden="true" />
@@ -158,7 +181,7 @@ function People({ shelf, onGone }: { shelf: SharedShelfDetail; onGone: () => voi
       {isOwner ? (
         <>
           <Invite shelf={shelf} />
-          <Rename key={shelf.name} shelf={shelf} />
+          <Rename shelf={shelf} />
           <div className="border-t border-line pt-4">
             <Button
               variant="ghost"
@@ -192,6 +215,13 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
   const { newCode, revokeCode } = useManageSharedShelf(shelf.id);
   const headingId = useId();
   const busy = newCode.isPending || revokeCode.isPending;
+  // Making, replacing and turning off swap the buttons; focus goes to the main one now there.
+  const mainRef = useRef<HTMLButtonElement>(null);
+  const [refocus, setRefocus] = useState(0);
+  useEffect(() => {
+    if (refocus) mainRef.current?.focus();
+  }, [refocus]);
+  const onSettled = () => setRefocus((n) => n + 1);
   const link = shelf.code ? inviteUrl(window.location.origin, shelf.code) : null;
   const full = shelf.memberCount >= MAX_MEMBERS;
 
@@ -211,7 +241,11 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
       confirmLabel: "Replace",
       destructive: false,
     });
-    if (ok) newCode.mutate(undefined, { onError: (e) => toastError(e, "Couldn't replace it.") });
+    if (!ok) return;
+    newCode.mutate(undefined, {
+      onError: (e) => toastError(e, "Couldn't replace it."),
+      onSettled,
+    });
   }
 
   return (
@@ -239,7 +273,7 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
               onFocus={(e) => e.target.select()}
               className="min-w-0 flex-1"
             />
-            <Button onClick={() => void copy(link, "link")}>
+            <Button ref={mainRef} onClick={() => void copy(link, "link")}>
               <Copy aria-hidden="true" />
               Copy link
             </Button>
@@ -271,6 +305,7 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
                 revokeCode.mutate(undefined, {
                   onSuccess: () => toast.success("Invite turned off"),
                   onError: (e) => toastError(e, "Couldn't turn it off."),
+                  onSettled,
                 })
               }
             >
@@ -284,10 +319,12 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
             No one can join right now. Make a link to invite people; you can turn it off again.
           </p>
           <Button
+            ref={mainRef}
             disabled={busy}
             onClick={() =>
               newCode.mutate(undefined, {
                 onError: (e) => toastError(e, "Couldn't make a link."),
+                onSettled,
               })
             }
           >
@@ -305,14 +342,19 @@ function Invite({ shelf }: { shelf: SharedShelfDetail }) {
 function Rename({ shelf }: { shelf: SharedShelfDetail }) {
   const { rename } = useManageSharedShelf(shelf.id);
   const fieldId = useId();
-  const [name, setName] = useState(shelf.name);
+  // Null until typed in, so it follows the saved name, and typing survives a refetch.
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? shelf.name;
   const changed = name.trim() !== "" && name.trim() !== shelf.name;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!changed || rename.isPending) return;
     rename.mutate(name.trim(), {
-      onSuccess: () => toast.success("Renamed the shelf"),
+      onSuccess: () => {
+        setTyped((now) => (now === name ? null : now));
+        toast.success("Renamed the shelf");
+      },
       onError: (err) => toastError(err, "Couldn't rename it."),
     });
   }
@@ -326,7 +368,7 @@ function Rename({ shelf }: { shelf: SharedShelfDetail }) {
         <Input
           id={fieldId}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setTyped(e.target.value)}
           maxLength={MAX_SHELF_NAME}
           autoComplete="off"
           className="min-w-0 flex-1"
