@@ -14,6 +14,7 @@ describe("forgetPersonalQueries", () => {
       queryKeys.readingLinks.source("book", "b1"),
       queryKeys.readingLinkNotices.source("b1"),
       ["book-overview", "b1"],
+      queryKeys.kindle.all,
     ];
     const shared = queryKeys.lookup.books("dune");
     for (const key of [...personal, shared]) client.setQueryData(key, "theirs");

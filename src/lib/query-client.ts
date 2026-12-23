@@ -111,7 +111,7 @@ export const queryKeys = {
   },
 } as const;
 
-/** Everything under these belongs to one person: shelves, Compass and the links between them. */
+/** Everything under these belongs to one person: shelves, Compass, the links between them, Kindle settings. */
 const PERSONAL_QUERIES = [
   queryKeys.shelves.all,
   queryKeys.compass.all,
@@ -119,6 +119,7 @@ const PERSONAL_QUERIES = [
   queryKeys.readingLinks.all,
   ["reading-link-notices"],
   ["book-overview"],
+  queryKeys.kindle.all,
 ] as const;
 
 /**
