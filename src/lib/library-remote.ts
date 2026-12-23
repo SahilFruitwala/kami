@@ -218,6 +218,9 @@ function collectionRefused(op: CollectionOp, err: unknown) {
 /** Articles looked for on their own and not found: deleted, so not asked for again. */
 const notFoundIds = new Set<string>();
 
+/** Articles being looked for now, for the library loaded as of `seq`. */
+let lookingFor = { seq: -1, ids: new Set<string>() };
+
 /**
  * A collection can name an article this tab has no row for: saved in another
  * tab since the boot, or saved here and still queued when the page was
@@ -230,10 +233,22 @@ async function loadMissingArticles(): Promise<void> {
   const asked = session;
   const seq = bootSeq;
   const loaded = new Set(library.map((row) => row.id));
+  if (lookingFor.seq !== seq) lookingFor = { seq, ids: new Set() };
+  // Every answer about collections comes through here: don't ask twice at once.
+  const { ids: asking } = lookingFor;
   const missing = [...new Set(collections.flatMap((c) => c.articleIds))].filter(
-    (id) => !loaded.has(id) && !notFoundIds.has(id),
+    (id) => !loaded.has(id) && !notFoundIds.has(id) && !asking.has(id),
   );
-  for (const id of missing) {
+  for (const id of missing) asking.add(id);
+  try {
+    await bringIn(missing, () => asked === session && seq === bootSeq);
+  } finally {
+    for (const id of missing) asking.delete(id);
+  }
+}
+
+async function bringIn(ids: string[], isCurrent: () => boolean): Promise<void> {
+  for (const id of ids) {
     const unsent = queue
       .waiting()
       .flatMap((op) => (op.kind === "upsert" && op.item.id === id ? [op.item] : []))
@@ -248,7 +263,7 @@ async function loadMissingArticles(): Promise<void> {
     }
     // Unreachable: leave it for the next look.
     const item = await libraryApi.items.get(id).catch(() => undefined);
-    if (asked !== session || seq !== bootSeq || item === undefined) return;
+    if (!isCurrent() || item === undefined) return;
     if (item === null) notFoundIds.add(id);
     else useLibraryStore.getState().appendLibraryItems([item], true);
   }
@@ -263,6 +278,7 @@ function forgetSession() {
   recent = [];
   neverMade.clear();
   notFoundIds.clear();
+  lookingFor = { seq: -1, ids: new Set() };
 }
 
 const legacyMigrated = localOnceFlag(MIGRATED_FLAG);

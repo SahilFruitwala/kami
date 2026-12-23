@@ -367,6 +367,34 @@ describe("collections, optimistic and queued", () => {
     await until(() => shown("z"), "the other tab's collection");
     await until(() => state().library.some((a) => a.id === "late"), "its article");
   });
+
+  it("asks once for each article it has no row for, however many answers name it", async () => {
+    const late = ["l1", "l2", "l3", "l4"];
+    mine().articles.push(...late.map((id) => item(id)));
+    const articleIds = [...late, "deleted"];
+    mine().collections.push({ id: "z", name: "Other tab", isUpNext: false, articleIds });
+    const asked = [];
+    let release;
+    const held = new Promise((r) => (release = r));
+    hook = async (method, path) => {
+      const id = path.match(/items\/(l\d|deleted)$/)?.[1];
+      if (method !== "GET" || !id) return;
+      asked.push(id);
+      await held;
+    };
+    act.addToCollection("k", ["e"]);
+    await until(() => asked.length === 1, "the first lookup");
+    act.renameCollection("k", "One");
+    act.renameCollection("k", "Two");
+    await sent();
+    release();
+    await until(() => late.every((id) => state().library.some((a) => a.id === id)), "all four");
+    await until(() => asked.length === 5, "the last lookup");
+    // "deleted" wasn't there: another answer doesn't ask for it again.
+    act.renameCollection("k", "Three");
+    await sent();
+    assert.deepEqual(asked, articleIds);
+  });
 });
 
 describe("articles and their places", () => {
