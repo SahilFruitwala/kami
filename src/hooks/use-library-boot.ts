@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { bootstrapLibraryFromServer, clearLibraryLocal } from "@/lib/library-remote";
-import { queryKeys } from "@/lib/query-client";
+import { forgetPersonalQueries, queryKeys } from "@/lib/query-client";
 
 /**
  * Boot the signed-in user's library into the store, once per user. React
@@ -31,5 +32,19 @@ export function useClearLibrarySession() {
   return () => {
     clearLibraryLocal();
     client.removeQueries({ queryKey: queryKeys.library.all });
+    forgetPersonalQueries(client);
   };
+}
+
+/** Outlives remounts: every page mounts its own gate. */
+let lastUser: string | undefined;
+
+/** One account straight after another, with no signed-out moment between to clear up in. */
+export function useForgetPreviousUser(userId: string | undefined) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!userId) return;
+    if (lastUser && lastUser !== userId) forgetPersonalQueries(client);
+    lastUser = userId;
+  }, [client, userId]);
 }

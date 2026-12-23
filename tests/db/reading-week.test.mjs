@@ -393,6 +393,19 @@ describe("this week", { skip: skipWithoutDb }, () => {
       assert.equal(await moved(), 1);
     });
 
+    it("on a shared shelf don't count", async () => {
+      const id = await fx.item("book", "Shared");
+      await read(id, 50);
+      assert.equal(await moved(), 1);
+      const { books, lists } = fx.schema;
+      const [row] = await fx.db.select().from(books).where(eq(books.id, id));
+      await fx.db
+        .update(lists)
+        .set({ sharedAt: new Date(), isDefault: false })
+        .where(eq(lists.id, row.listId));
+      assert.equal(await moved(), 0);
+    });
+
     it("from an import don't count", async () => {
       await fx.shelves.importBooks(user.id, {
         source: "goodreads",

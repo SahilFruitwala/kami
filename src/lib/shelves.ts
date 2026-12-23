@@ -8,6 +8,7 @@ import type {
   wishlistItems,
 } from "@/lib/schema";
 import type { JsonRow } from "@/lib/api/types";
+import type { ItemShelf } from "@/lib/shelf-sharing.ts";
 
 /** Client-safe shelf constants, paths, and row types (no server code). */
 
@@ -82,7 +83,10 @@ export type ShelfCard = {
 };
 
 /** Folio detail as served by `GET /api/shelves/:type/:id` (dates are ISO strings). */
-export type ShelfDetail =
+export type ShelfDetail = {
+  /** The shared shelf it is on; null on a personal one. */
+  shelf: ItemShelf | null;
+} & (
   | { type: "movie"; item: JsonRow<typeof movies.$inferSelect>; genres: string[] }
   | {
       type: "tv";
@@ -93,4 +97,5 @@ export type ShelfDetail =
   | { type: "book"; item: JsonRow<typeof books.$inferSelect>; genres: string[] }
   | { type: "wishlist"; item: JsonRow<typeof wishlistItems.$inferSelect> }
   | { type: "place"; item: JsonRow<typeof places.$inferSelect> }
-  | { type: "restaurant"; item: JsonRow<typeof restaurants.$inferSelect> };
+  | { type: "restaurant"; item: JsonRow<typeof restaurants.$inferSelect> }
+);

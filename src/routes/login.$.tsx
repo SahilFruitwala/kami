@@ -4,7 +4,7 @@ import { SignIn } from "@clerk/tanstack-react-start";
 import { KAMI_GLYPH } from "@/components/kami.tsx";
 import { ThemeToggle } from "@/components/theme-toggle.tsx";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { safeReturnPath } from "@/lib/auth/return-path";
+import { authPath, currentReturnPath } from "@/lib/auth/return-path";
 
 /**
  * Catch-all under `/login` so Clerk path steps (`/login/factor-one`, etc.) stay on
@@ -15,16 +15,10 @@ export const Route = createFileRoute("/login/$")({
   component: LoginPage,
 });
 
-/** Where to land after sign-in: `?redirect_url=` (e.g. the share confirm), else `/app`. */
-function returnPath(): string {
-  if (typeof window === "undefined") return "/app";
-  return safeReturnPath(new URLSearchParams(window.location.search).get("redirect_url"));
-}
-
 function LoginPage() {
   const { user, isPending } = useCurrentUserState();
   const router = useRouter();
-  const next = returnPath();
+  const next = currentReturnPath();
 
   // Raw history replace: `next` is a checked same-origin path whose search the typed router can't know.
   useEffect(() => {
@@ -73,7 +67,7 @@ function LoginPage() {
           in sync.
         </p>
         <div className="mt-8 flex justify-center">
-          <SignIn path="/login" signUpUrl="/sign-up" fallbackRedirectUrl={next} />
+          <SignIn path="/login" signUpUrl={authPath("/sign-up", next)} fallbackRedirectUrl={next} />
         </div>
         <p className="mt-6 text-xs text-ink-muted">
           Sign in or create an account with Clerk. Your library stays private to this app.

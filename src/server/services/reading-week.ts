@@ -7,6 +7,7 @@ import { CacheTTL, cached, userFeatureKey } from "@/lib/cache.server.ts";
 import { addDays, dayStart, isValidTimeZone, localDay, weekStartOf } from "@/lib/compass/dates";
 import { getDb, type AppDb } from "@/lib/db.server";
 import { articles, books, lists, user } from "@/lib/schema";
+import { personalLists } from "@/lib/shelf-access.server.ts";
 import { clockFor } from "@/server/services/compass";
 
 /** `GET /api/reading-week?timezone=` */
@@ -91,7 +92,7 @@ async function booksMovedForward(db: AppDb, userId: string, from: Date): Promise
     .innerJoin(lists, eq(books.listId, lists.id))
     .where(
       and(
-        eq(lists.ownerId, userId),
+        personalLists(userId),
         // Most books haven't been touched this week. A path never fails on odd JSON; a cast would.
         sql`jsonb_path_exists(${books.progressLog}, '$[*] ? (@.at >= $since)', jsonb_build_object('since', ${since}::bigint), true)`,
       ),

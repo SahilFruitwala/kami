@@ -5,6 +5,7 @@ import { localDay } from "@/lib/compass/dates";
 import { unfinishedSeason } from "@/lib/compass/review";
 import { getDb, type AppDb } from "@/lib/db.server";
 import { articles, books, lists, tvShows, watchedEpisodes } from "@/lib/schema";
+import { personalLists } from "@/lib/shelf-access.server.ts";
 import { clockFor } from "@/server/services/compass";
 import { tmdbShow } from "@/server/services/episodes";
 
@@ -31,7 +32,7 @@ export async function getReviewPack(userId: string): Promise<ReviewPack> {
       .select({ id: books.id, title: books.title, pausedAt: books.pausedAt })
       .from(books)
       .innerJoin(lists, eq(books.listId, lists.id))
-      .where(and(eq(lists.ownerId, userId), eq(books.status, "abandoned")))
+      .where(and(personalLists(userId), eq(books.status, "abandoned")))
       // Longest known pause first; books with no date after them.
       .orderBy(sql`${books.pausedAt} asc nulls last`, asc(books.createdAt))
       .limit(EACH),
@@ -65,7 +66,7 @@ async function unfinishedSeasons(db: AppDb, userId: string): Promise<ReviewPack[
     .innerJoin(watchedEpisodes, eq(watchedEpisodes.itemId, tvShows.id))
     .where(
       and(
-        eq(lists.ownerId, userId),
+        personalLists(userId),
         eq(tvShows.status, "in_progress"),
         isNotNull(tvShows.tmdbId),
         gt(watchedEpisodes.season, 0),

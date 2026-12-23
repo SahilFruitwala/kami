@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea.tsx";
 import { useBookSearch, useUpdateBook } from "@/hooks/use-shelf-queries.ts";
 import type { LookupResult } from "@/lib/api/types";
 import { previewImageSrc } from "@/lib/image-url.ts";
+import { changedFields } from "@/lib/changed-fields.ts";
 import { toastError } from "@/lib/errors";
 
 type EditableBook = {
@@ -57,7 +58,9 @@ export function BookEditDialog({
   );
 }
 
-function EditForm({ book, onDone }: { book: EditableBook; onDone: () => void }) {
+function EditForm({ book: latest, onDone }: { book: EditableBook; onDone: () => void }) {
+  // As it was on opening: the page may refetch it while the form is open.
+  const [book] = useState(latest);
   const save = useUpdateBook();
   const fieldId = useId();
   const [title, setTitle] = useState(book.title);
@@ -91,18 +94,27 @@ function EditForm({ book, onDone }: { book: EditableBook; onDone: () => void }) 
     const coverUrl = cover.trim();
     if (coverUrl && !/^https?:\/\/\S+$/i.test(coverUrl))
       return setError("The cover must be a web address starting with https://.");
+    // Only what was changed here, so someone else's edits to the rest are kept.
+    const fields = changedFields(
+      {
+        title: book.title.trim(),
+        author: book.author?.trim() || null,
+        publishYear: book.publishYear,
+        overview: book.overview?.trim() || null,
+        pageCount: book.pageCount,
+        imageUrl: book.imageUrl?.trim() || null,
+      },
+      {
+        title: title.trim(),
+        author: author.trim() || null,
+        publishYear: yearNum,
+        overview: overview.trim() || null,
+        pageCount: pagesNum,
+        imageUrl: coverUrl || null,
+      },
+    );
     try {
-      await save.mutateAsync({
-        id: book.id,
-        fields: {
-          title: title.trim(),
-          author: author.trim() || null,
-          publishYear: yearNum,
-          overview: overview.trim() || null,
-          pageCount: pagesNum,
-          imageUrl: coverUrl || null,
-        },
-      });
+      if (Object.keys(fields).length > 0) await save.mutateAsync({ id: book.id, fields });
       onDone();
     } catch (err) {
       toastError(err, "Couldn't save the book.");

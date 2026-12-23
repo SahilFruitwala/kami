@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/shelves/$type/$id")({
         ({ userId, params, body }) =>
           "status" in body
             ? setShelfItemStatus(userId, { ...params, status: body.status })
-            : "author" in body
+            : params.type === "book"
               ? updateBook(userId, params, body)
               : updatePlace(userId, params, body),
       ),

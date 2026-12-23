@@ -19,7 +19,8 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db.server";
 import { books } from "@/lib/schema";
 import { pickTmdbMovie } from "@/lib/import/plan.ts";
-import { findOwnedItem, safeHttpUrl } from "@/lib/shelves-db.server.ts";
+import { requireItem } from "@/lib/shelf-access.server.ts";
+import { safeHttpUrl } from "@/lib/shelves-db.server.ts";
 import { HttpError, notFound } from "@/server/http";
 
 /**
@@ -709,8 +710,7 @@ export async function fillBookPageCount(
   id: string,
 ): Promise<{ pageCount: number | null }> {
   const data = { id };
-  const owned = await findOwnedItem(userId, "book", data.id);
-  if (!owned) throw notFound("Item not found");
+  await requireItem(userId, "book", data.id);
 
   const db = await getDb();
   const [book] = await db
@@ -823,8 +823,7 @@ export async function fillBookOverview(
   userId: string,
   id: string,
 ): Promise<{ overview: string | null }> {
-  const owned = await findOwnedItem(userId, "book", id);
-  if (!owned) throw notFound("Item not found");
+  await requireItem(userId, "book", id);
 
   const db = await getDb();
   const [book] = await db

@@ -7,6 +7,8 @@ import {
   useToggleEpisode,
   useFetchSeasonEpisodes,
 } from "@/hooks/use-shelf-queries.ts";
+import { confirmAction } from "@/lib/confirm.ts";
+import { sharedProgressNote } from "@/lib/shelf-sharing.ts";
 import { cn } from "@/lib/utils.ts";
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
@@ -27,8 +29,28 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
   );
 }
 
-function SeasonEpisodes({ itemId, season }: { itemId: string; season: number }) {
-  const { data: episodes, isPending } = useSeasonEpisodes(itemId, season);
+/** On a shared shelf, clearing a season clears it for the others too, so ask first. */
+async function mayClear(sharedShelf: string | undefined, season: string): Promise<boolean> {
+  if (!sharedShelf) return true;
+  return confirmAction({
+    title: `Clear ${season} for everyone?`,
+    description: sharedProgressNote(sharedShelf),
+    confirmLabel: "Clear",
+  });
+}
+
+function SeasonEpisodes({
+  itemId,
+  season,
+  name,
+  sharedShelf,
+}: {
+  itemId: string;
+  season: number;
+  name: string;
+  sharedShelf?: string;
+}) {
+  const { data: episodes, isPending } = useSeasonEpisodes(itemId, season, sharedShelf != null);
   const toggle = useToggleEpisode(itemId);
   const bulk = useSetSeasonWatched(itemId);
 
@@ -55,13 +77,16 @@ function SeasonEpisodes({ itemId, season }: { itemId: string; season: number }) 
     <div className="pb-2 pl-5">
       <button
         type="button"
-        onClick={() =>
-          bulk.mutate({
-            season,
-            numbers: episodes.map((e) => e.number),
-            watched: !allWatched,
-          })
-        }
+        onClick={() => {
+          void (async () => {
+            if (allWatched && !(await mayClear(sharedShelf, name))) return;
+            bulk.mutate({
+              season,
+              numbers: episodes.map((e) => e.number),
+              watched: !allWatched,
+            });
+          })();
+        }}
         disabled={bulk.isPending}
         className="mb-1 font-sans text-xs font-medium text-ink-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hanko/40 disabled:opacity-50"
       >
@@ -72,7 +97,9 @@ function SeasonEpisodes({ itemId, season }: { itemId: string; season: number }) 
           <li key={e.number}>
             <button
               type="button"
-              onClick={() => toggle.mutate({ season: e.season, number: e.number })}
+              onClick={() =>
+                toggle.mutate({ season: e.season, number: e.number, watched: !e.watched })
+              }
               disabled={toggle.isPending}
               aria-pressed={e.watched}
               className="flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2 text-left hover:bg-paper-warm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hanko/40 disabled:opacity-60"
@@ -111,10 +138,17 @@ function SeasonEpisodes({ itemId, season }: { itemId: string; season: number }) 
 }
 
 /** Season accordion with per-episode ticks — Renzoku / shelf EpisodeTracker. */
-export function EpisodeTracker({ itemId }: { itemId: string }) {
+export function EpisodeTracker({
+  itemId,
+  sharedShelf,
+}: {
+  itemId: string;
+  /** Name of the shared shelf the series is on, if it is. */
+  sharedShelf?: string;
+}) {
   const fetchSeasonEpisodes = useFetchSeasonEpisodes();
   const [openSeason, setOpenSeason] = useState<number | null>(null);
-  const { data, isPending } = useShowSeasons(itemId);
+  const { data, isPending } = useShowSeasons(itemId, sharedShelf != null);
   const seasonBulk = useSetSeasonWatched(itemId);
 
   if (isPending) {
@@ -197,6 +231,7 @@ export function EpisodeTracker({ itemId }: { itemId: string }) {
                     aria-label={complete ? "Clear whole season" : "Mark whole season watched"}
                     onClick={() => {
                       void (async () => {
+                        if (complete && !(await mayClear(sharedShelf, s.name))) return;
                         const episodes = await fetchSeasonEpisodes(itemId, s.season);
                         seasonBulk.mutate({
                           season: s.season,
@@ -217,7 +252,14 @@ export function EpisodeTracker({ itemId }: { itemId: string }) {
                   </button>
                 ) : null}
               </div>
-              {open ? <SeasonEpisodes itemId={itemId} season={s.season} /> : null}
+              {open ? (
+                <SeasonEpisodes
+                  itemId={itemId}
+                  season={s.season}
+                  name={s.name}
+                  sharedShelf={sharedShelf}
+                />
+              ) : null}
             </li>
           );
         })}

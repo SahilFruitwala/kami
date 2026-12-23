@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Check, LoaderCircle, Trash2 } from "lucide-react";
 import { EpisodeTracker } from "@/components/library/episode-tracker.tsx";
 import { WatchWhere } from "@/components/library/watch-where.tsx";
+import { SharedItemNote } from "@/components/library/shared-shelf-parts.tsx";
 import { WashiTag } from "@/components/kami.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { useShelfItemActions } from "@/hooks/use-shelf-item-actions.ts";
+import { previewImageSrc } from "@/lib/image-url.ts";
 import { statusText } from "@/lib/shelf-labels.ts";
 import { type ShelfDetail } from "@/lib/shelves.ts";
 
@@ -21,14 +23,17 @@ export function ShelfFolio({ detail, onClose }: { detail: ShelfDetail; onClose: 
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const cover =
     detail.item.imageUrl && detail.item.imageUrl !== brokenSrc ? detail.item.imageUrl : null;
+  // Someone else's image address goes through our proxy, so it can't see who looks.
+  const coverSrc = cover && detail.shelf ? previewImageSrc(cover) : cover;
 
   return (
     <div className="space-y-4">
+      {detail.shelf ? <SharedItemNote shelf={detail.shelf} /> : null}
       <div className="flex gap-4">
         <div className="poster-frame relative w-24 shrink-0 overflow-hidden rounded-lg bg-paper-warm">
-          {cover ? (
+          {cover && coverSrc ? (
             <img
-              src={cover}
+              src={coverSrc}
               onError={() => setBrokenSrc(cover)}
               alt=""
               width={96}
@@ -182,7 +187,7 @@ export function ShelfFolio({ detail, onClose }: { detail: ShelfDetail; onClose: 
 
       {detail.type === "tv" ? (
         <div className="border-t border-line pt-3">
-          <EpisodeTracker itemId={detail.item.id} />
+          <EpisodeTracker itemId={detail.item.id} sharedShelf={detail.shelf?.name} />
         </div>
       ) : null}
     </div>

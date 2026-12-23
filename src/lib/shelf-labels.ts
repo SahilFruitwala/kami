@@ -1,4 +1,5 @@
 import type { ItemStatus } from "@/lib/schema.ts";
+import type { ShelfActivity } from "@/lib/shelf-sharing.ts";
 import { isPlaceTab, type ShelfTab } from "@/lib/shelves.ts";
 
 /** Display word for an item's current status. */
@@ -58,4 +59,41 @@ export function statusLabels(type: ShelfTab) {
     markDone: "Mark watched",
     markTry: "Mark unwatched",
   };
+}
+
+/** What someone did on a shared shelf, to follow their name: "added “Dune”", "watched S1E2 of “Severance”". */
+export function activityText(type: ShelfTab, entry: ShelfActivity): string {
+  const labels = statusLabels(type);
+  const title = `“${entry.itemTitle ?? "something"}”`;
+  switch (entry.action) {
+    case "created":
+      return "made this shelf";
+    case "joined":
+      return "joined";
+    case "left":
+      return "left";
+    case "member_removed":
+      return `removed ${entry.detail ?? "someone"}`;
+    case "added":
+      return `added ${title}`;
+    case "removed":
+      return `removed ${title}`;
+    case "edited":
+      return `edited ${title}`;
+    case "started":
+      return `started ${title}`;
+    case "progress":
+      return `reached ${entry.detail ?? "a new page"} of ${title}`;
+    case "watched":
+      return `watched ${entry.detail ?? "some"} of ${title}`;
+    case "unwatched":
+      return `cleared ${entry.detail ?? "some"} of ${title}`;
+    case "completed":
+      if (isPlaceTab(type)) return `went to ${title}`;
+      return type === "wishlist" ? `got ${title}` : `marked ${title} ${labels.done.toLowerCase()}`;
+    case "abandoned":
+      return `marked ${title} ${labels.abandoned.toLowerCase()}`;
+    case "reverted":
+      return `moved ${title} back to “${labels.toTry}”`;
+  }
 }

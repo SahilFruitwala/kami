@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
+import { clerkDisplayName } from "@/lib/auth/display-name.server";
 import { getDb } from "@/lib/db.server";
 import { user } from "@/lib/schema";
 
@@ -65,10 +66,7 @@ async function ensureLocalUser(userId: string): Promise<void> {
 
   try {
     const clerkUser = await clerkClient().users.getUser(userId);
-    name =
-      [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim() ||
-      clerkUser.username ||
-      "User";
+    name = clerkDisplayName(clerkUser);
     email = clerkUser.emailAddresses[0]?.emailAddress ?? email;
     image = clerkUser.imageUrl ?? null;
   } catch (err) {

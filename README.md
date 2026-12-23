@@ -21,14 +21,15 @@ pnpm dev              # http://0.0.0.0:8080
 
 `DATABASE_URL` is required (local Docker Postgres or hosted Postgres/Neon).
 
-| Script                                            | What it does                                                    |
-| ------------------------------------------------- | --------------------------------------------------------------- |
-| `pnpm dev`                                        | Vite + TanStack Start on port **8080**                          |
-| `pnpm build`                                      | Production build → Vercel Nitro output + migrate                |
-| `pnpm typecheck`                                  | `tsc --noEmit`                                                  |
-| `pnpm test`                                       | Node tests under `tests/**/*.test.mjs`                          |
-| `pnpm lint` / `pnpm format` / `pnpm format:check` | ESLint / Prettier (CI runs typecheck, lint, format:check, test) |
-| `pnpm ai:grant <email> on` / `off`                | Turn library AI on or off (everyone starts off)                 |
+| Script                                            | What it does                                                                             |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm dev`                                        | Vite + TanStack Start on port **8080**                                                   |
+| `pnpm build`                                      | Production build → Vercel Nitro output + migrate                                         |
+| `pnpm typecheck`                                  | `tsc --noEmit`                                                                           |
+| `pnpm test`                                       | Node tests under `tests/**/*.test.mjs`                                                   |
+| `pnpm lint` / `pnpm format` / `pnpm format:check` | ESLint / Prettier (CI runs typecheck, lint, format:check, test)                          |
+| `pnpm ai:grant <email> on` / `off`                | Turn library AI on or off (everyone starts off)                                          |
+| `pnpm sharing:grant <email> on` / `off`           | Let one user make shared shelves (everyone starts off); people they invite don't need it |
 
 ---
 
