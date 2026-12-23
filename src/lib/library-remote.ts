@@ -1,8 +1,23 @@
-import { ApiError } from "@/lib/api/client";
+import { ApiError, orNull } from "@/lib/api/client";
+import { collectionsApi, type CollectionsResult } from "@/lib/api/collections";
 import { libraryApi, type LibraryItemPatch, type LibraryTagOp } from "@/lib/api/library";
-import { LIBRARY_BOOT_LIMIT, type LibraryCursor, type LibrarySnapshot } from "@/lib/api/types";
+import {
+  LIBRARY_BOOT_LIMIT,
+  type LibraryCursor,
+  type LibraryPage,
+  type LibrarySnapshot,
+} from "@/lib/api/types";
 import { forgetOfflineUser } from "@/lib/pwa/offline-library";
 import { clearServiceWorkerUserCache } from "@/lib/pwa/service-worker";
+import type { Collection, CollectionOp } from "@/lib/collections";
+import {
+  articlesIn,
+  isCollectionOp,
+  renameArticles,
+  replayOnArticles,
+  replayOnCollections,
+  type LibraryOp,
+} from "@/lib/library-ops";
 import { useLibraryStore } from "@/lib/store";
 import { clampLibraryItem, type Folder, type LibraryItem } from "@/lib/library-item";
 import { discardShareSaves, startShareSaveQueue, stopShareSaveQueue } from "@/lib/share-save-queue";
@@ -11,17 +26,61 @@ import { createSyncQueue, localOnceFlag } from "@/lib/sync-queue";
 const LEGACY_KEY = "quarto-library";
 const MIGRATED_FLAG = "quarto-library-migrated-v1";
 
-/** Library writes as data, so the outbox can be saved and replayed after a reload. */
-type LibraryOp =
-  | { kind: "upsert"; item: LibraryItem }
-  | { kind: "patch"; id: string; patch: LibraryItemPatch }
-  | { kind: "remove"; id: string }
-  | { kind: "tags"; op: LibraryTagOp }
-  | { kind: "folderAdd"; folder: Folder }
-  | { kind: "folderRename"; id: string; name: string }
-  | { kind: "folderRemove"; id: string };
+/**
+ * Ids the server replaced this session. An article saved offline carries an id
+ * made from its URL; if somebody else already has that id, the server answers
+ * with another, and the edits queued behind the save must follow it there.
+ */
+const newIds = new Map<string, string>();
 
-function runLibraryOp(op: LibraryOp): Promise<unknown> {
+function currentId(id: string): string {
+  let now = id;
+  for (let next = newIds.get(now); next !== undefined && next !== id; next = newIds.get(now)) {
+    now = next;
+  }
+  return now;
+}
+
+function adoptId(from: string, to: string) {
+  if (from === to) return;
+  newIds.delete(to);
+  newIds.set(from, to);
+  queue.rewrite((op) => renameArticles(op, currentId));
+  useLibraryStore.getState().renameItem(from, to);
+}
+
+/**
+ * Saves sent outside the queue (`persistArticleItem`) and not answered yet. An
+ * op that names such an article would be refused if it got there first, so the
+ * save is queued ahead of it, and skipped there if the direct one went through.
+ */
+type DirectSave = { item: LibraryItem; saved: Promise<boolean>; queued: boolean };
+const directSaves = new Map<string, DirectSave>();
+
+async function savedDirectly(item: LibraryItem): Promise<boolean> {
+  const direct = directSaves.get(item.id);
+  if (!direct?.queued || JSON.stringify(direct.item) !== JSON.stringify(item)) return false;
+  const saved = await direct.saved;
+  directSaves.delete(item.id);
+  return saved;
+}
+
+async function runLibraryOp(queued: LibraryOp): Promise<void> {
+  const user = bootUser;
+  if (queued.kind === "upsert" && (await savedDirectly(queued.item))) return;
+  const op = renameArticles(queued, currentId);
+  if (isCollectionOp(op)) {
+    const result = await sendCollectionOp(op);
+    if (result && user === bootUser) adoptCollections(result.collections, queued);
+    return;
+  }
+  const result = await sendLibraryOp(op);
+  if (op.kind === "upsert" && user === bootUser) adoptId(op.item.id, (result as LibraryItem).id);
+}
+
+type SavedOp = Exclude<LibraryOp, CollectionOp>;
+
+function sendLibraryOp(op: SavedOp): Promise<unknown> {
   switch (op.kind) {
     case "upsert":
       return libraryApi.items.upsert(op.item);
@@ -37,6 +96,31 @@ function runLibraryOp(op: LibraryOp): Promise<unknown> {
       return libraryApi.folders.rename(op.id, op.name);
     case "folderRemove":
       return libraryApi.folders.remove(op.id);
+    default:
+      // Saved by a newer version of the app: nothing this one can do with it.
+      return Promise.resolve();
+  }
+}
+
+/** Null when there was nothing left to undo: the collection or article is already gone. */
+function sendCollectionOp(op: CollectionOp): Promise<CollectionsResult | null> {
+  switch (op.kind) {
+    case "collectionCreate":
+      return collectionsApi.create(op.collection);
+    case "collectionPatch":
+      return collectionsApi.patch(op.id, op.patch);
+    case "collectionDelete":
+      return orNull(collectionsApi.remove(op.id));
+    case "collectionAdd":
+      return collectionsApi.add(op.id, { articleIds: op.articleIds, after: op.after });
+    case "collectionMove":
+      return collectionsApi.move(op.id, op.articleId, op.after);
+    case "collectionRemove":
+      return orNull(collectionsApi.removeArticle(op.id, op.articleId));
+    case "collectionReplace":
+      return orNull(collectionsApi.replaceArticle(op.from, op.to));
+    default:
+      return Promise.resolve(null);
   }
 }
 
@@ -50,19 +134,92 @@ function isRefusedForGood(err: unknown): boolean {
   return err.status >= 400 && err.status < 500 && ![401, 403, 408, 425, 429].includes(err.status);
 }
 
-const queue = createSyncQueue("library", runLibraryOp, {
+const queue = createSyncQueue<LibraryOp>("library", runLibraryOp, {
   // An upsert with an empty body never clobbers the stored one, so a body is
   // the first thing to drop when localStorage is full.
   shrink: (op) => (op.kind === "upsert" ? { ...op, item: { ...op.item, contentHtml: "" } } : op),
   isPermanent: isRefusedForGood,
+  onRefused: (op, err) => {
+    if (isCollectionOp(op)) collectionRefused(op, err);
+  },
+  // Two tabs edit the same library; neither may drop the other's unsent changes.
+  shared: true,
 });
-const sync = queue.sync;
+
+/**
+ * Changes made while the library is being read from the server. A page may have
+ * been read before they got there, so they are applied again on top of it.
+ * Starts with whatever was still queued.
+ */
+const journals = new Set<LibraryOp[]>();
+
+function openJournal(): LibraryOp[] {
+  const ops = queue.ops();
+  journals.add(ops);
+  return ops;
+}
+
+function sync(label: string, op: LibraryOp) {
+  for (const id of articlesIn(op)) {
+    const direct = directSaves.get(id);
+    if (!direct || direct.queued) continue;
+    direct.queued = true;
+    syncUpsertItem(direct.item);
+  }
+  for (const journal of journals) journal.push(op);
+  queue.sync(label, op);
+}
+
 const legacyMigrated = localOnceFlag(MIGRATED_FLAG);
 
 function hydrateLibrary(snapshot: LibrarySnapshot) {
   useLibraryStore
     .getState()
-    .setLibrarySnapshot(snapshot.library, snapshot.folders, snapshot.library.length, true);
+    .setLibrarySnapshot(
+      snapshot.library,
+      snapshot.folders,
+      snapshot.library.length,
+      true,
+      snapshot.collections,
+    );
+}
+
+/** Show the first page, with this device's own unsent changes on top. */
+function hydrateFirstPage(page: LibraryPage) {
+  const loaded = new Set(page.library.map((row) => row.id));
+  const queued = (page.queued ?? []).filter((row) => !loaded.has(row.id));
+  useLibraryStore
+    .getState()
+    .setLibrarySnapshot(
+      replayOnArticles([...page.library, ...queued], fillJournal),
+      page.folders,
+      page.total,
+      page.nextCursor == null,
+      replayOnCollections(page.collections ?? [], fillJournal),
+    );
+  if (page.nextCursor == null) libraryFilled();
+}
+
+function appendPage(page: LibraryPage) {
+  useLibraryStore
+    .getState()
+    .appendLibraryItems(
+      replayOnArticles(page.library, fillJournal, { additions: false }),
+      page.nextCursor == null,
+    );
+  if (page.nextCursor == null) libraryFilled();
+}
+
+/** Everything the server had when the boot began is loaded. */
+function libraryFilled() {
+  journals.delete(fillJournal);
+  fillJournal = [];
+  void loadMissingArticles();
+}
+
+function startFill() {
+  journals.delete(fillJournal);
+  fillJournal = openJournal();
 }
 
 function readLegacySnapshot(): LibrarySnapshot | null {
@@ -93,6 +250,8 @@ let bootUser: string | null = null;
 /** Cursor for the next background/on-demand page; null once the end is reached. */
 let nextPageCursor: LibraryCursor | null | undefined;
 let fillInflight: Promise<void> | null = null;
+/** Own changes since the current read of the library began (see `journals`). */
+let fillJournal: LibraryOp[] = [];
 
 /**
  * Load the signed-in user's library (one-time import from old localStorage
@@ -108,6 +267,7 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
   bootUser = userId;
   queue.start(userId);
   startShareSaveQueue(userId);
+  startFill();
   const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
 
@@ -117,15 +277,15 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
       const snapshot = await libraryApi.import(legacy);
       legacyMigrated.set();
       if (seq !== bootSeq) return;
-      hydrateLibrary(snapshot);
+      hydrateLibrary({ ...snapshot, collections: page.collections });
       nextPageCursor = null;
+      libraryFilled();
       return;
     }
     legacyMigrated.set();
   }
 
-  const complete = page.nextCursor == null;
-  useLibraryStore.getState().setLibrarySnapshot(page.library, page.folders, page.total, complete);
+  hydrateFirstPage(page);
   nextPageCursor = page.nextCursor;
   // Stream the rest without blocking first paint; failures surface via the
   // Load-more affordance (the cursor is preserved).
@@ -138,11 +298,10 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
  */
 export async function reloadLibraryFromServer(): Promise<void> {
   const seq = ++bootSeq;
+  startFill();
   const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
-  useLibraryStore
-    .getState()
-    .setLibrarySnapshot(page.library, page.folders, page.total, page.nextCursor == null);
+  hydrateFirstPage(page);
   nextPageCursor = page.nextCursor;
   fillInflight = null;
   if (page.nextCursor) void fillRemainingLibrary().catch(() => undefined);
@@ -161,7 +320,7 @@ async function fillRemainingLibrary(): Promise<void> {
       });
       // Signed out or switched account mid-fill: stop; the new boot restarts.
       if (seq !== bootSeq) return;
-      useLibraryStore.getState().appendLibraryItems(page.library, page.nextCursor == null);
+      appendPage(page);
       nextPageCursor = page.nextCursor;
     }
   })();
@@ -169,6 +328,7 @@ async function fillRemainingLibrary(): Promise<void> {
     await fillInflight;
   } catch (err) {
     console.error("[library] background fill failed:", err);
+    if (seq === bootSeq) useLibraryStore.setState({ libraryStalled: true });
     throw err;
   } finally {
     fillInflight = null;
@@ -190,9 +350,80 @@ export async function loadMoreLibrary(): Promise<boolean> {
   }
   const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT, cursor });
   if (seq !== bootSeq) return false;
-  useLibraryStore.getState().appendLibraryItems(page.library, page.nextCursor == null);
+  appendPage(page);
   nextPageCursor = page.nextCursor;
   return page.nextCursor != null;
+}
+
+/** Articles looked for on their own and not found: deleted, so not asked for again. */
+const notFoundIds = new Set<string>();
+
+/**
+ * A collection can name an article this tab never loaded (saved in another
+ * tab since the boot). Fetch those, so it doesn't look as if it had vanished.
+ */
+async function loadMissingArticles(): Promise<void> {
+  const { library, collections, libraryComplete } = useLibraryStore.getState();
+  if (!libraryComplete) return;
+  const seq = bootSeq;
+  const loaded = new Set(library.map((row) => row.id));
+  const missing = [...new Set(collections.flatMap((c) => c.articleIds))].filter(
+    (id) => !loaded.has(id) && !notFoundIds.has(id),
+  );
+  for (const id of missing) {
+    // Unreachable: leave it for the next look.
+    const item = await libraryApi.items.get(id).catch(() => undefined);
+    if (seq !== bootSeq) return;
+    if (item === undefined) return;
+    if (item === null) notFoundIds.add(id);
+    else useLibraryStore.getState().appendLibraryItems([item], true);
+  }
+}
+
+/** Show the server's collections, with changes it hasn't had yet on top. */
+function showCollections(fromServer: Collection[], unsent: readonly LibraryOp[]) {
+  useLibraryStore.getState().setCollections(replayOnCollections(fromServer, unsent));
+  void loadMissingArticles();
+}
+
+/** A write's answer carries every collection, so other tabs' changes show up too. */
+function adoptCollections(fromServer: Collection[], sent: LibraryOp) {
+  const [head, ...unsent] = queue.ops();
+  // Anything else at the head: the queue was emptied or taken over meanwhile.
+  if (JSON.stringify(head) !== JSON.stringify(sent)) return;
+  showCollections(fromServer, unsent);
+}
+
+/** Collections the server refused to create. */
+const neverMade = new Set<string>();
+
+/** The server won't take a change this tab already shows: say so, and show what it has. */
+function collectionRefused(op: CollectionOp, err: unknown) {
+  if (op.kind === "collectionCreate") neverMade.add(op.collection.id);
+  // What was then done to a collection that was never made fails too: one message is enough.
+  if (!("id" in op && neverMade.has(op.id))) {
+    const full = err instanceof ApiError && err.status === 409;
+    const message = full
+      ? err.message
+      : "That collection was changed somewhere else. Showing the latest.";
+    void import("sonner").then(({ toast }) => toast.error(message, { id: "collections-refused" }));
+  }
+  void refreshCollections().catch((e) => console.error("[collections]", e));
+}
+
+async function refreshCollections(): Promise<void> {
+  const seq = bootSeq;
+  const journal = openJournal();
+  try {
+    const { collections } = await collectionsApi.list();
+    if (seq === bootSeq) showCollections(collections, journal);
+  } finally {
+    journals.delete(journal);
+  }
+}
+
+export function syncCollection(op: CollectionOp) {
+  sync("collection", op);
 }
 
 export function syncUpsertItem(item: LibraryItem) {
@@ -214,22 +445,33 @@ export function syncUpsertItem(item: LibraryItem) {
 export async function persistArticleItem(item: LibraryItem): Promise<LibraryItem> {
   // Same clamp as the server, so local optimistic rows match what the DB keeps.
   const prepared = clampLibraryItem(item);
-  const store = useLibraryStore.getState();
-  store.upsertItem(prepared, { sync: false });
+  const user = bootUser;
+  const request = libraryApi.items.upsert(prepared, { fresh: true }).then((row) => {
+    if (user === bootUser) adoptId(prepared.id, row.id);
+    return row;
+  });
+  const direct: DirectSave = {
+    item: prepared,
+    saved: request.then(
+      () => true,
+      () => false,
+    ),
+    queued: false,
+  };
+  directSaves.set(prepared.id, direct);
+  useLibraryStore.getState().upsertItem(prepared, { sync: false });
   let saved: LibraryItem;
   try {
-    saved = await libraryApi.items.upsert(prepared, { fresh: true });
+    saved = await request;
   } catch (err) {
-    syncUpsertItem(prepared);
+    if (!direct.queued) syncUpsertItem(prepared);
     throw err;
+  } finally {
+    if (!direct.queued && directSaves.get(prepared.id) === direct) directSaves.delete(prepared.id);
   }
-  const live = useLibraryStore.getState();
-  live.upsertItem(saved, { sync: false });
-  if (saved.id !== prepared.id) {
-    useLibraryStore.setState((s) => ({
-      library: s.library.filter((row) => row.id !== prepared.id),
-    }));
-  }
+  // Signed out meanwhile: it is saved, but not for this screen.
+  if (user !== bootUser) return saved;
+  useLibraryStore.getState().upsertItem(saved, { sync: false });
   return saved;
 }
 
@@ -273,13 +515,11 @@ export async function wipeLibraryAccount(): Promise<void> {
   // Queued writes would recreate rows the wipe just deleted.
   queue.discard();
   discardShareSaves();
+  // A page still on its way was read before the wipe.
+  bootSeq += 1;
+  forgetSession();
   nextPageCursor = null;
-  useLibraryStore.setState({
-    library: [],
-    folders: [],
-    libraryTotal: 0,
-    libraryComplete: true,
-  });
+  useLibraryStore.getState().resetLibrary(0, true);
 }
 
 export function clearLibraryLocal() {
@@ -290,10 +530,16 @@ export function clearLibraryLocal() {
   nextPageCursor = undefined;
   bootSeq += 1;
   bootUser = null;
-  useLibraryStore.setState({
-    library: [],
-    folders: [],
-    libraryTotal: null,
-    libraryComplete: false,
-  });
+  forgetSession();
+  useLibraryStore.getState().resetLibrary(null, false);
+}
+
+/** Drop what was only true of the library that was loaded. */
+function forgetSession() {
+  newIds.clear();
+  directSaves.clear();
+  neverMade.clear();
+  notFoundIds.clear();
+  journals.clear();
+  fillJournal = [];
 }

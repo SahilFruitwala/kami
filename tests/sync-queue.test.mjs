@@ -288,4 +288,44 @@ describe("shared queue (several tabs)", () => {
     await tick();
     assert.deepEqual(r.ran, [{ n: 1 }]);
   });
+
+  it("doesn't call an op waiting while it is sent for the first time", async () => {
+    const waits = [];
+    const run = () => new Promise((resolve, reject) => waits.push({ resolve, reject }));
+    const q = createSyncQueue("t-first", run, { shared: true });
+    q.start("u1");
+    q.sync("a", { n: 1 });
+    await tick();
+    assert.equal(q.pending(), 0);
+    assert.deepEqual(q.ops(), [{ n: 1 }]);
+    await quiet(async () => {
+      waits[0].reject(new Error("offline"));
+      await tick();
+    })();
+    assert.equal(q.pending(), 1);
+  });
+
+  it("changes queued ops for good, and names the ones refused", async () => {
+    const refused = [];
+    let up = false;
+    const run = async () => {
+      throw Object.assign(new Error("no"), { gone: up });
+    };
+    const q = createSyncQueue("t-rewrite", run, {
+      shared: true,
+      isPermanent: (err) => err.gone,
+      onRefused: (op) => refused.push(op.n),
+    });
+    q.start("u1");
+    await quiet(async () => {
+      q.sync("a", { n: 1 });
+      await tick();
+      q.rewrite((op) => ({ n: op.n + 10 }));
+      assert.deepEqual(saved("t-rewrite"), [11]);
+      up = true;
+      await q.flush();
+    })();
+    assert.deepEqual(refused, [11]);
+    assert.deepEqual(saved("t-rewrite"), []);
+  });
 });

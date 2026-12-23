@@ -10,10 +10,56 @@ import {
 } from "./library-item.ts";
 import { isHighlightColor, useReaderPrefs } from "./reader-prefs.ts";
 import { applyHighlightOps, applyTagOps, type TagOp } from "./item-ops.ts";
+import {
+  applyCollectionOp,
+  dropArticle,
+  placesOf,
+  replaceArticle,
+  type Collection,
+  type CollectionOp,
+  type Place,
+} from "./collections.ts";
 
-function remoteSync(run: (m: typeof import("./library-remote.ts")) => void) {
-  void import("./library-remote.ts").then(run).catch((err) => console.error("[library]", err));
+type Remote = typeof import("./library-remote.ts");
+let remote: Remote | null = null;
+/** Writes made before the sync layer loaded, in order. */
+let early: ((m: Remote) => void)[] = [];
+
+function runRemote(m: Remote, run: (m: Remote) => void) {
+  try {
+    run(m);
+  } catch (err) {
+    console.error("[library]", err);
+  }
 }
+
+/** Send a write in the order it was made: one often depends on the one before it. */
+function remoteSync(run: (m: Remote) => void) {
+  if (remote) {
+    runRemote(remote, run);
+    return;
+  }
+  early.push(run);
+  if (early.length > 1) return;
+  import("./library-remote.ts").then(
+    (m) => {
+      remote = m;
+      const waiting = early;
+      early = [];
+      for (const fn of waiting) runRemote(m, fn);
+    },
+    (err) => {
+      early = [];
+      console.error("[library]", err);
+    },
+  );
+}
+
+/**
+ * Places in collections that articles had when they were deleted this session,
+ * by id and by URL, so bringing one back (undo, saving it again) restores them.
+ */
+const deletedPlaces = new Map<string, Place[]>();
 
 /**
  * Note fields are edited per keystroke; coalesce their server writes so a
@@ -60,6 +106,12 @@ type LibraryState = {
   libraryTotal: number | null;
   /** True once every boot page has been appended (or the library fit in one). */
   libraryComplete: boolean;
+  /** Older pages stopped arriving (the connection dropped); "Load more" carries on. */
+  libraryStalled: boolean;
+  /** Reading lists, oldest first; each in the reader's own order. */
+  collections: Collection[];
+  /** Ids the server replaced since the page loaded, old to new, for links already open. */
+  renamedItems: Record<string, string>;
   upsertItem: (item: LibraryItem, opts?: { sync?: boolean }) => void;
   archiveItem: (id: string, archived: boolean) => void;
   removeItem: (id: string) => void;
@@ -82,13 +134,22 @@ type LibraryState = {
   setItemNote: (itemId: string, note: string) => void;
   /** Mirror tags/folders the server already saved (auto-organise), without syncing back. */
   applyOrganized: (done: Array<{ id: string; tags: string[]; folderId: string | null }>) => void;
+  /** The server keeps this article under another id. */
+  renameItem: (from: string, to: string) => void;
+  /** Change a collection here and on the server. */
+  changeCollections: (op: CollectionOp) => void;
+  /** Mirror the server's collections, without syncing back. */
+  setCollections: (collections: Collection[]) => void;
   clearLibrary: () => void;
+  /** Forget everything loaded (sign-out, wipe). */
+  resetLibrary: (total: number | null, complete: boolean) => void;
   /** Replace the whole library (boot page 1 or a full snapshot). */
   setLibrarySnapshot: (
     library: LibraryItem[],
     folders: Folder[],
     total: number | null,
     complete: boolean,
+    collections?: Collection[],
   ) => void;
   /** Append a follow-up boot page, deduping by id against loaded rows. */
   appendLibraryItems: (items: LibraryItem[], complete: boolean) => void;
@@ -124,11 +185,37 @@ function applyTagEverywhere(
   return affected;
 }
 
+/** Follow an article to its new id everywhere but its own row. */
+function renamed(state: LibraryState, from: string, to: string) {
+  const renamedItems: Record<string, string> = { [from]: to };
+  for (const [old, now] of Object.entries(state.renamedItems)) {
+    // `to` is a live id again, and links to `from` move on with it.
+    if (old !== to && old !== from) renamedItems[old] = now === from ? to : now;
+  }
+  return { collections: replaceArticle(state.collections, from, to), renamedItems };
+}
+
+/** The server doesn't know about trails; keep one while the order it describes holds. */
+function keepTrails(next: Collection[], prev: Collection[]): Collection[] {
+  const before = new Map(prev.map((c) => [c.id, c]));
+  return next.map((c) => {
+    const was = before.get(c.id);
+    if (c.trail || !was?.trail) return c;
+    const same =
+      was.articleIds.length === c.articleIds.length &&
+      was.articleIds.every((id, i) => id === c.articleIds[i]);
+    return same ? { ...c, trail: was.trail } : c;
+  });
+}
+
 export const useLibraryStore = create<LibraryState>()((set, get) => ({
   library: [],
   folders: [],
   libraryTotal: null,
   libraryComplete: false,
+  libraryStalled: false,
+  collections: [],
+  renamedItems: {},
   upsertItem: (item, opts) => {
     let merged: LibraryItem = item;
     set((state) => {
@@ -143,18 +230,40 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
         note: existing?.note || item.note || "",
       };
       const rest = state.library.filter((row) => row.id !== merged.id && row.url !== merged.url);
-      return { library: [merged, ...rest] };
+      const library = [merged, ...rest];
+      if (!existing || existing.id === merged.id) return { library };
+      return { library, ...renamed(state, existing.id, merged.id) };
     });
-    if (opts?.sync === false) return;
-    remoteSync((m) => m.syncUpsertItem(merged));
+    if (opts?.sync !== false) remoteSync((m) => m.syncUpsertItem(merged));
+    const places = deletedPlaces.get(merged.id) ?? deletedPlaces.get(merged.url);
+    if (!places) return;
+    deletedPlaces.delete(merged.id);
+    deletedPlaces.delete(merged.url);
+    const known = new Set(get().collections.map((c) => c.id));
+    for (const { collectionId, after } of places) {
+      if (!known.has(collectionId)) continue;
+      get().changeCollections({
+        kind: "collectionAdd",
+        id: collectionId,
+        articleIds: [merged.id],
+        after,
+      });
+    }
   },
   archiveItem: (id, archived) => {
     set((state) => ({ library: mapItem(state.library, id, (row) => ({ ...row, archived })) }));
     remoteSync((m) => m.syncArchiveItem(id, archived));
   },
   removeItem: (id) => {
+    const places = placesOf(get().collections, id);
+    if (places.length > 0) {
+      deletedPlaces.set(id, places);
+      const url = get().library.find((row) => row.id === id)?.url;
+      if (url) deletedPlaces.set(url, places);
+    }
     set((state) => ({
       library: state.library.filter((row) => row.id !== id),
+      collections: dropArticle(state.collections, id),
     }));
     remoteSync((m) => m.syncRemoveItem(id));
   },
@@ -262,6 +371,9 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
       library: [merged, ...s.library.filter((row) => row.id !== keepId && row.id !== dropId)],
     }));
     remoteSync((m) => m.syncUpsertItem(merged));
+    // Before the copy goes, or its places would go with it. Always sent: it may
+    // be in a collection this tab hasn't heard of.
+    get().changeCollections({ kind: "collectionReplace", from: dropId, to: keepId });
     remoteSync((m) => m.syncRemoveItem(dropId));
   },
   addHighlight: (itemId, text, color) => {
@@ -378,16 +490,60 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
       }),
     }));
   },
-  clearLibrary: () => set({ library: [] }),
-  setLibrarySnapshot: (library, folders, total, complete) =>
-    set({ library, folders, libraryTotal: total, libraryComplete: complete }),
+  renameItem: (from, to) =>
+    set((state) => {
+      const row = state.library.find((r) => r.id === from);
+      return {
+        // The row being renamed is the newer of the two.
+        library: row
+          ? state.library.flatMap((r) =>
+              r.id === to ? [] : r.id === from ? [{ ...r, id: to }] : [r],
+            )
+          : state.library,
+        ...renamed(state, from, to),
+      };
+    }),
+  changeCollections: (op) => {
+    set((state) => ({ collections: applyCollectionOp(state.collections, op) }));
+    remoteSync((m) => m.syncCollection(op));
+  },
+  setCollections: (collections) =>
+    set((state) => ({ collections: keepTrails(collections, state.collections) })),
+  clearLibrary: () => set({ library: [], collections: [] }),
+  resetLibrary: (total, complete) => {
+    deletedPlaces.clear();
+    set({
+      library: [],
+      folders: [],
+      collections: [],
+      renamedItems: {},
+      libraryTotal: total,
+      libraryComplete: complete,
+      libraryStalled: false,
+    });
+  },
+  setLibrarySnapshot: (library, folders, total, complete, collections = []) =>
+    set((state) => ({
+      library,
+      folders,
+      collections: keepTrails(collections, state.collections),
+      libraryTotal: total,
+      libraryComplete: complete,
+      libraryStalled: false,
+    })),
   appendLibraryItems: (items, complete) =>
     set((state) => {
       const seen = new Set(state.library.map((row) => row.id));
       const fresh = items.filter((row) => !seen.has(row.id));
       if (fresh.length === 0) {
-        return state.libraryComplete === complete ? state : { libraryComplete: complete };
+        return state.libraryComplete === complete && !state.libraryStalled
+          ? state
+          : { libraryComplete: complete, libraryStalled: false };
       }
-      return { library: [...state.library, ...fresh], libraryComplete: complete };
+      return {
+        library: [...state.library, ...fresh],
+        libraryComplete: complete,
+        libraryStalled: false,
+      };
     }),
 }));

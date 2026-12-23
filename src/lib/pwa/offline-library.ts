@@ -10,6 +10,7 @@
  */
 
 import type { LibraryPage } from "@/lib/api/types";
+import { upNextOf, viewCollection, type Collection } from "@/lib/collections.ts";
 import type { LibraryItem } from "@/lib/library-item";
 import { readLocal, writeLocal } from "@/lib/local-pref.ts";
 
@@ -101,7 +102,12 @@ export function confirmedOnThisPage(id: string): boolean {
   return confirmedHere === id;
 }
 
-export type OfflineLibrary = { items: LibraryItem[]; savedAt: number | null };
+export type OfflineLibrary = {
+  items: LibraryItem[];
+  savedAt: number | null;
+  /** What is left of the Up Next collection, in its order. */
+  upNext?: { name: string; items: LibraryItem[] } | null;
+};
 
 /** The list the service worker kept for `userId`; null when it has none for them. */
 export async function readOfflineLibrary(
@@ -113,15 +119,24 @@ export async function readOfflineLibrary(
   const byId = new Map<string, LibraryItem>();
   let savedAt: number | null = null;
   let found = false;
+  // Only a first page carries collections.
+  let plan: Collection | null = null;
   for (const request of await cache.keys()) {
     const response = await cache.match(request, { ignoreVary: true });
     if (!response || response.headers.get(OWNER_HEADER) !== userId) continue;
     const page = (await response.json()) as LibraryPage;
     found = true;
     for (const item of page.library) byId.set(item.id, item);
+    for (const item of page.queued ?? []) if (!byId.has(item.id)) byId.set(item.id, item);
+    if (page.collections) plan = upNextOf(page.collections);
     const at = Date.parse(response.headers.get("date") ?? "");
     if (Number.isFinite(at)) savedAt = Math.max(savedAt ?? 0, at);
   }
   if (!found) return null;
-  return { items: [...byId.values()].sort((a, b) => b.savedAt - a.savedAt), savedAt };
+  const next = plan && viewCollection(plan, byId, true).unread;
+  return {
+    items: [...byId.values()].sort((a, b) => b.savedAt - a.savedAt),
+    savedAt,
+    upNext: plan && next?.length ? { name: plan.name, items: next } : null,
+  };
 }
