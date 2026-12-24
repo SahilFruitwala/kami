@@ -51,10 +51,18 @@ export const LIBRARY_BOOT_LIMIT = 100;
 export type SaveUrlResult =
   { ok: true; item: LibraryItem; existed: boolean } | { ok: false; error: string };
 
+/**
+ * `POST /api/library/bulk`. `url` values are the addresses as sent. The optional
+ * fields were added later: a server from before then leaves them out.
+ */
 export type BulkSaveLinksResult = {
   saved: LibraryItem[];
+  /** Already in the library, and left as they were. */
   skipped: string[];
-  errors: { url: string; error: string }[];
+  /** Not saved. `retry` when sending the same address again could work. */
+  errors: { url: string; error: string; retry?: boolean }[];
+  /** Saved (so in `saved` too), but only as a link: the page's text couldn't be read. */
+  unread?: { url: string; reason: string }[];
 };
 
 export type ImportLinksResult = {

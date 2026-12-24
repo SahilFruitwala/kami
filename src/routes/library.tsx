@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { addTransitionType, startTransition, useEffect, useRef } from "react";
 import { AppShell } from "@/components/app-shell.tsx";
 import { CaptureForm } from "@/components/library/capture-form.tsx";
-import { BulkSaveDialog, PasteDialog } from "@/components/library/library-dialogs.tsx";
+import { BulkSaveDialog } from "@/components/library/bulk-save.tsx";
+import { PasteDialog } from "@/components/library/library-dialogs.tsx";
 import { LibraryHome } from "@/components/library/library-home.tsx";
 import { useBulkSave } from "@/hooks/use-bulk-save.ts";
 import { useLibraryFilters } from "@/hooks/use-library-filters.ts";
@@ -183,17 +184,7 @@ function Library() {
         onUrl={paste.setPasteUrl}
         onImport={() => void paste.importPasted()}
       />
-      <BulkSaveDialog
-        open={bulk.open}
-        onOpenChange={bulk.setOpen}
-        draft={bulk.draft}
-        urls={bulk.urls}
-        overflow={bulk.overflow}
-        busy={bulk.busy}
-        progress={bulk.progress}
-        onDraft={bulk.setDraft}
-        onSave={() => void bulk.saveAll()}
-      />
+      <BulkSaveDialog bulk={bulk} />
     </AppShell>
   );
 }

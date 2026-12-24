@@ -12,6 +12,7 @@ import {
   rememberOfflineUser,
 } from "@/lib/pwa/offline-library.ts";
 import { cacheLoadedAssets, clearServiceWorkerUserCache } from "@/lib/pwa/service-worker.ts";
+import { dropLinksOnSignOut } from "@/lib/session-article.ts";
 
 /**
  * Mounted once beside every page that uses Clerk. Keeps what this device holds
@@ -48,6 +49,7 @@ function Watch() {
     // A user who was here on this page and no longer is has signed out, whatever Clerk's status.
     const left = seen.current !== null && seen.current !== userId;
     if (!isLoaded) return;
+    dropLinksOnSignOut(seen.current, userId);
     seen.current = userId;
     if (!confirmed && !left) return;
     const last = lastOfflineUser();

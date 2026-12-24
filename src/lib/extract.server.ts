@@ -11,6 +11,9 @@ import { sanitizeHtml } from "./sanitize-html.server.ts";
 import { extractTweet, formatTweetDate } from "./extract-tweet.server.ts";
 import { markdownToHtml } from "./markdown.ts";
 import { extractSubstack, isSubstackDocument } from "./extract-substack.server.ts";
+import { extractForum } from "./extract-forum.server.ts";
+import { extractRfc } from "./extract-rfc.server.ts";
+import { repairReferences } from "./extract-references.server.ts";
 
 type UrlKind =
   | { kind: "x-status"; id: string; url: URL }
@@ -103,6 +106,23 @@ function readabilityResult(
   pageUrl: string,
   source: Article["source"],
 ): { article: Article | null; readable: boolean } {
+  try {
+    return readPage(html, pageUrl, source, true);
+  } catch (err) {
+    // The rules are extras: one that trips over a strange page must not cost us
+    // the page.
+    console.error("[extract] rules failed:", err instanceof Error ? err.message : err);
+    return readPage(html, pageUrl, source, false);
+  }
+}
+
+/** `rules`: use the forum and RFC rules and the repairs, or only the general extractors. */
+function readPage(
+  html: string,
+  pageUrl: string,
+  source: Article["source"],
+  rules: boolean,
+): { article: Article | null; readable: boolean } {
   const { document } = parseHTML(html);
   const base = document.createElement("base");
   base.setAttribute("href", pageUrl);
@@ -156,18 +176,44 @@ function readabilityResult(
     if (article) return { article, readable: true };
   }
 
-  const fromDefuddle = defuddleArticle(html, pageUrl, source, {
+  // Null when the page isn't one of these, or the rule would lose part of it:
+  // read on below, as for any other page.
+  const known = rules ? (extractForum(doc) ?? extractRfc(doc)) : null;
+  if (known) {
+    const article = buildArticle({
+      url: pageUrl,
+      canonicalUrl: pageUrl,
+      title: known.title || ogTitle,
+      author: known.author,
+      siteName: ogSite,
+      published: formatTweetDate(known.published) || published,
+      contentHtml: known.contentHtml,
+      source,
+      heroImage,
+    });
+    if (article) return { article, readable: true };
+  }
+
+  const started = performance.now();
+  const fromDefuddle = defuddleArticle(html, pageUrl, source, rules, {
     title: ld.title || ogTitle,
     author: ld.author || ogAuthor,
     siteName: ogSite,
     published,
     heroImage,
   });
-  if (fromDefuddle) return { article: fromDefuddle, readable: true };
+  // It can settle on one small section of a long page (specifications, mailing
+  // lists), so when most of the page is missing, see what Readability finds,
+  // unless the page has already taken very long to read once.
+  const slow = performance.now() - started > SECOND_LOOK_MS;
+  const partial =
+    rules && !slow && fromDefuddle !== null && keptLittle(fromDefuddle.wordCount, html);
+  if (fromDefuddle && !partial) return { article: fromDefuddle, readable: true };
 
   // Defuddle found nothing usable: Readability gets a fresh copy of the page,
   // since both extractors strip the document they are given.
   const { document: freshDocument } = parseHTML(html);
+  if (rules) repairReferences(freshDocument as unknown as Document);
   const freshBase = freshDocument.createElement("base");
   freshBase.setAttribute("href", pageUrl);
   freshDocument.head?.appendChild(freshBase);
@@ -187,6 +233,11 @@ function readabilityResult(
   }
 
   const contentHtml = parsed?.content || "";
+  if (fromDefuddle) {
+    const fuller = countWords(textFromHtml(contentHtml)) > fromDefuddle.wordCount * PARTIAL_FACTOR;
+    const article = fuller ? buildArticle({ ...fromDefuddle, contentHtml }) : null;
+    return { article: article ?? fromDefuddle, readable: true };
+  }
   const title = (parsed?.title || ld.title || ogTitle || "").trim();
   const author = (parsed?.byline || ld.author || ogAuthor || "").trim();
   const article = buildArticle({
@@ -202,6 +253,16 @@ function readabilityResult(
     heroImage,
   });
   return { article, readable: Boolean(contentHtml) && article !== null };
+}
+
+/** Past this, a second extractor isn't worth the wait: real pages take a second or two. */
+const SECOND_LOOK_MS = 10_000;
+
+/** How many times more text the page, and then Readability, must have to doubt Defuddle. */
+const PARTIAL_FACTOR = 4;
+
+function keptLittle(words: number, html: string): boolean {
+  return countWords(textFromHtml(html)) > words * PARTIAL_FACTOR;
 }
 
 /**
@@ -234,6 +295,7 @@ function defuddleArticle(
   html: string,
   pageUrl: string,
   source: Article["source"],
+  repair: boolean,
   meta: {
     title: string;
     author: string;
@@ -243,6 +305,7 @@ function defuddleArticle(
   },
 ): Article | null {
   const { document } = parseHTML(html);
+  if (repair) repairReferences(document as unknown as Document);
   let result: ReturnType<InstanceType<typeof DefuddleClass>["parse"]>;
   try {
     result = new DefuddleClass(document as unknown as Document, {

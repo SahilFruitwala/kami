@@ -50,6 +50,18 @@ separately in `extension/manifest.json`.
 - Article capture uses Defuddle before Readability: footnotes and code blocks survive, formulas are
   kept as LaTeX, and
   more sites (Medium, Wikipedia, GitHub, Hacker News, Reddit and others) get site-specific cleanup.
+- Article capture reads forum threads (Discourse, XenForo, phpBB) post by post, with who wrote each
+  one and when, and without member statistics, like counts and lists of other threads. Pictures
+  attached to a post are kept.
+- Bulk save: choose a folder and tags, and see what happened to each link. Links that failed are
+  listed with the reason, and **Retry failed** sends only those. Links saved without their text, and
+  ones already in your library, are listed too. Closing the window doesn't stop a save or lose the
+  results.
+- Browser extension 1.2.0: right-click its button for **Save with folder or tags…** and **Save all
+  open tabs…** (this window, up to 50, with a list to untick before anything is saved, and a count of
+  the tabs left out and why). Listing tabs needs one more permission, which is explained and asked
+  for only then. When a save fails, a page says why and offers Retry, or a way to sign in. Reload
+  the extension by hand to get this version.
 - Reader: choose the narration voice per article. Create audio asks which voice to use (starting
   from the default in Settings), and the player can re-create finished audio in another voice.
 - Property tests (`tests/properties/`, fast-check) for the fixes to Compass streaks, the narration
@@ -58,6 +70,11 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Bulk save: links that differ only in upper and lower case (as YouTube's do) are no longer dropped
+  without a word, and one link that is too long no longer fails the nine sent with it.
+- Article capture: RFCs, Internet-Drafts and CSS specifications come through whole (RFC 9110 was
+  saved as 1% of its text), Python documentation and PEPs keep their footnotes, cross references and
+  chapters called "Comments" or "Related work", and mailing-list threads are no longer cut to a line.
 - Cancelling a confirmation returns focus to the button that asked.
 - Home: the count of recent saves is labelled "saved in the last 7 days", which is what it counts.
 - Creating an account keeps the page you were headed for, as signing in already did.

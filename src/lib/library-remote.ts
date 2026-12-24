@@ -1,3 +1,4 @@
+import { clearBulkSave } from "@/lib/bulk-save-store";
 import { ApiError, orNull } from "@/lib/api/client";
 import { collectionsApi, type CollectionsResult } from "@/lib/api/collections";
 import { libraryApi, type LibraryItemPatch, type LibraryTagOp } from "@/lib/api/library";
@@ -566,6 +567,7 @@ export function clearLibraryLocal() {
   forgetOfflineUser();
   queue.stop();
   stopShareSaveQueue();
+  clearBulkSave();
   nextPageCursor = undefined;
   bootSeq += 1;
   bootUser = null;

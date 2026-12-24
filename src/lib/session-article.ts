@@ -1,7 +1,9 @@
 import { parseCapturePayload, type BookmarkletPayload } from "./bookmarklet.ts";
+import { parseLinksPayload, type LinksPayload } from "./capture-handoff.ts";
 
 const DRAFT_KEY = "quarto-draft-url";
 const IMPORT_KEY = "quarto-capture-payload";
+const LINKS_KEY = "quarto-capture-links";
 
 /**
  * Stash a captured page so it survives the auth/loading gate on `/app`.
@@ -25,6 +27,41 @@ export function takeStashedCapturePayload(): BookmarkletPayload | null {
     return parseCapturePayload(JSON.parse(raw));
   } catch {
     return null;
+  }
+}
+
+/** Same as above, for a list of open tabs waiting to be reviewed. */
+export function stashLinksPayload(payload: LinksPayload): boolean {
+  try {
+    sessionStorage.setItem(LINKS_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function takeStashedLinksPayload(): LinksPayload | null {
+  try {
+    const raw = sessionStorage.getItem(LINKS_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(LINKS_KEY);
+    return parseLinksPayload(JSON.parse(raw), window.location.origin);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tab titles are private: when a reader signs out, the next one in this browser
+ * tab must not see theirs. A list that arrived while signed out stays, waiting
+ * for its reader to sign in.
+ */
+export function dropLinksOnSignOut(before: string | null, now: string | null) {
+  if (before === null || before === now) return;
+  try {
+    sessionStorage.removeItem(LINKS_KEY);
+  } catch {
+    // private mode
   }
 }
 
@@ -69,7 +106,8 @@ export function parseBulkUrls(raw: string): string[] {
     const normalized = normalizeSourceUrl(token);
     if (!normalized) continue;
     if (!/^https?:\/\/[\w.-]+\.[a-z]{2,}/i.test(normalized)) continue;
-    const key = normalized.toLowerCase();
+    // Case counts in a path (YouTube's ids), but not in the host.
+    const key = URL.canParse(normalized) ? new URL(normalized).href : normalized;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(normalized);

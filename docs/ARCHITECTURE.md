@@ -199,7 +199,7 @@ flowchart TD
   B -->|HTML| D[POST /api/articles/import]
   B -->|link only| E[POST /api/articles/link]
   C --> F{Classify}
-  F -->|web| G[SSRF-safe fetch → site rules e.g. Substack → Defuddle → Readability]
+  F -->|web| G[SSRF-safe fetch → site rules e.g. Substack, forums → Defuddle → Readability]
   F -->|X| H[fxtwitter / helpers]
   G -->|fail| I[Jina Reader fallback]
   H --> J[Normalized article]
@@ -216,7 +216,22 @@ Extraction lives in `src/lib/extract.server.ts`. Public URL checks and redirect 
 
 Site rules run before Readability when a site's markup is known: `src/lib/extract-substack.server.ts` takes Substack's `.body.markup` directly (custom domains included) and strips subscribe widgets / share buttons, unwraps image links, renders footnotes and embeds, and notes paywalled tails. Add new site rules alongside it.
 
-Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags too. Our own metadata reading (`extractJsonLd`, og/meta tags) still wins for site name and date, and fills gaps: Defuddle misses plain-string JSON-LD authors and images inside `@graph`, and can report the author as the site. The Substack rule stays because Defuddle's Substack handling drops footnotes, the paywall note and custom-domain detection. It runs with `useAsync: false`, so it never calls third-party APIs from the server, and with `removeContentPatterns: false`, because that step removed real short lists at the end of posts. The sanitizer still drops `<math>`, so formulas are kept as their LaTeX source in `<code>`. If it finds fewer than 40 words, Readability gets a fresh copy of the page.
+Two more rules go by the markup of the software behind a page, never its hostname:
+
+- `src/lib/extract-forum.server.ts`: Discourse (server-rendered page), XenForo and phpBB threads. Each post is labelled with its author and date, and member statistics, notices, like counts and lists of other threads are left out. Attached pictures stay, without their file names and sizes. Only the page that was read is kept, with a link to the next one. The rule returns null, and the page is read the usual way, when the opening post or a long later one has no readable text, when posts are nested, or when much of the text is outside the posts.
+- `src/lib/extract-rfc.server.ts`: RFCs and Internet-Drafts made by xml2rfc, kept whole with their section titles and cross references. Returns null if a section, or more than half the words, would be lost.
+
+A rule returns null when the markup isn't there, and one that yields under 40 words is ignored: the page then takes the usual path. A rule only picks elements. Its output goes through `buildArticle`, so the sanitizer always runs last, and none of them makes a request. Tests run on small saved page shapes with our own placeholder text in `tests/fixtures/extract/`; never commit a site's article text.
+
+Everything else goes to [Defuddle](https://github.com/kepano/defuddle) (pinned in `package.json`), which keeps footnotes, code and math, has its own rules for many sites, and reads schema.org / meta tags too. Our own metadata reading (`extractJsonLd`, og/meta tags) still wins for site name and date, and fills gaps: Defuddle misses plain-string JSON-LD authors and images inside `@graph`, and can report the author as the site. The Substack rule stays because Defuddle's Substack handling drops footnotes, the paywall note and custom-domain detection. It runs with `useAsync: false`, so it never calls third-party APIs from the server, and with `removeContentPatterns: false`, because that step removed real short lists at the end of posts. The sanitizer still drops `<math>`, so formulas are kept as their LaTeX source in `<code>`. If it finds fewer than 40 words, Readability gets a fresh copy of the page. It also gets one when Defuddle kept less than a quarter of the page's text, which happens on long specifications and mailing lists; its version is used only if it is more than four times longer.
+
+Before either of them reads a page, `src/lib/extract-references.server.ts` rewrites markup they misread: in-page cross references (deleted by Defuddle as footnote markers), Sphinx and PEP footnotes, and chapters named "Comments" or "Related work", though only where the heading carries the permalink Sphinx or docutils adds, so an article's real comments stay out. It changes markup, never words. If a rule or a repair throws, the page is read again without any of them.
+
+### Bulk save
+
+Links pasted into Add or the library's bulk dialog, and the open tabs sent by the extension, share one path. `src/lib/bulk-save.ts` splits them into requests of ten to `POST /api/library/bulk` and works out what became of each link: saved, saved without text, already in the library, or failed with a reason. A failed request marks only its own links; when the cause would stop the next one too (offline, signed out, rate limited, folder gone) the rest are listed as failed without being sent. A link the answer does not mention is never called saved: it is listed as unsure, with Retry. **Retry failed** sends only failed links that could still work.
+
+The state lives in `src/lib/bulk-save-store.ts`, outside React: one save runs at a time, and closing the palette or changing page neither stops it nor loses the results. Signing out clears it. Reasons shown to the reader come from a fixed list (`src/lib/bulk-reasons.ts`), so network details from the server never reach the page.
 
 ### Browser capture handoff
 
@@ -225,6 +240,10 @@ The bookmarklet and the `extension/` browser extension capture the page in the u
 1. `/capture` pings `kami:ready` to its opener (bookmarklet popup) and to itself (extension content script).
 2. The sender answers with `kami:capture` + `{ url, title, html }` (scripts/styles stripped, ≤ 1.4 MB).
 3. `/capture` accepts it only from its opener **for the opener's own origin**, or from same-origin/extension script; stashes it in `sessionStorage` and routes to `/app`, which imports it once the session is confirmed (`POST /api/articles/import` with `capture: true` → full extraction).
+
+**Asking first.** The extension's "Save with folder or tags…" adds `ask: true` to the capture; `/app` then shows `SavePageDialog` and imports only after Save. "Save all open tabs…" sends `kami:links` + `{ links: [{ url, title }], leftOut, tooLong, withLogin }` (counts of the tabs left out, by reason) instead of a page. `acceptHandoff` (`src/lib/capture-handoff.ts`) takes that message **only from `/capture`'s own window and origin, never from an opener**, keeps http(s) addresses only (no credentials, no KAMI pages, no duplicates, at most 50) and treats titles as plain text. `TabsReviewDialog` lists them, and the reader's Save sends them through the ordinary bulk save, so the server fetches each link without the reader's sign-ins.
+
+**The extension's side.** It opens `/capture`, checks that the tab is still on KAMI's own `/capture`, and only then delivers; `/capture` answers `kami:received` (an older KAMI is recognised by it leaving `/capture`). A failure opens the extension's `problem.html` with the reason and Retry. What to retry (tab id, address, title) sits in `storage.session`, in memory only; page HTML is never stored, so a retry captures again and refuses if the tab has moved to another page. The record is kept until that retry is over, so nothing is lost when it could not start (for example, site access was withdrawn). Firefox reports a new tab as loaded before it has begun, without an address, so the extension listens for the load starting and takes a missing address as an answer only after that, or after five seconds. `tabs` is an optional permission, requested from `tabs.html` after an explanation.
 
 There is no URL-carried capture: the old `?import=<base64>` links were removed because any site could link one and plant content (with a forged source URL) in a reader's library.
 

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Save open tabs — KAMI</title>
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Save all open tabs</h1>
+      <p>
+        To list your open tabs, KAMI needs permission to see their addresses and titles; your
+        browser may call this reading your browsing history.
+      </p>
+      <p class="muted">
+        KAMI looks only when you choose “Save all open tabs”, and only at this window. You then pick
+        which ones to save. Private windows are never included.
+      </p>
+      <div class="actions">
+        <button id="allow" type="button" class="main">Continue</button>
+        <button id="cancel" type="button">Not now</button>
+      </div>
+      <p id="status" class="muted" role="status"></p>
+    </main>
+    <script type="module" src="tabs.js"></script>
+  </body>
+</html>

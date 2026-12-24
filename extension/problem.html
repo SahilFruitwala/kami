@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Not saved — KAMI</title>
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title" tabindex="-1"></h1>
+      <p id="text" role="status"></p>
+      <div id="page" class="page" hidden>
+        <p id="page-title"></p>
+        <p id="page-url" class="muted"></p>
+      </div>
+      <div class="actions">
+        <button id="sign-in" type="button" class="main" hidden>Open KAMI to sign in</button>
+        <button id="retry" type="button" class="main" hidden>Retry</button>
+        <button id="options" type="button" hidden>Options</button>
+      </div>
+    </main>
+    <script type="module" src="problem.js"></script>
+  </body>
+</html>
