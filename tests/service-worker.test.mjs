@@ -152,7 +152,30 @@ describe("service worker: library list", () => {
       ["a1", "a2"],
     );
     assert.ok(mine.savedAt > 0);
+    assert.equal(mine.upNext, null);
     assert.equal(await readOfflineLibrary("bob", caches), null);
+  });
+
+  it("carries Up Next to the offline screen, in the reader's order", async () => {
+    network = () => {
+      const row = (id, archived = false) => ({ id, title: id, savedAt: 1, archived });
+      const body = {
+        library: [row("a1"), row("a2", true)],
+        queued: [row("old")],
+        collections: [
+          { id: "x", name: "Other", isUpNext: false, articleIds: ["a1"] },
+          { id: "c", name: "Plan", isUpNext: true, articleIds: ["old", "a2", "gone", "a1"] },
+        ],
+      };
+      return new Response(JSON.stringify(body), { headers: { [OWNER_HEADER]: "alice" } });
+    };
+    await get(LIST, { user: "alice" });
+    const { upNext } = await readOfflineLibrary("alice", caches);
+    assert.equal(upNext.name, "Plan");
+    assert.deepEqual(
+      upNext.items.map((i) => i.id),
+      ["old", "a1"],
+    );
   });
 });
 

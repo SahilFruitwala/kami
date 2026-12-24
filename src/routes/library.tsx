@@ -19,6 +19,8 @@ type LibrarySearch = {
   tag?: string;
   fav?: string;
   sort?: string;
+  /** Pick articles for this collection. */
+  collect?: string;
 };
 
 export const Route = createFileRoute("/library")({
@@ -30,6 +32,8 @@ export const Route = createFileRoute("/library")({
     tag: typeof search.tag === "string" && search.tag.length > 0 ? search.tag : undefined,
     fav: search.fav === "1" ? "1" : undefined,
     sort: typeof search.sort === "string" && search.sort.length > 0 ? search.sort : undefined,
+    collect:
+      typeof search.collect === "string" && search.collect.length > 0 ? search.collect : undefined,
   }),
   component: LibraryPage,
 });
@@ -79,14 +83,15 @@ function Library() {
       if (pushTimer.current) clearTimeout(pushTimer.current);
       pushTimer.current = setTimeout(() => {
         void navigate({
-          search: {
+          search: (prev) => ({
+            collect: prev.collect,
             folder: filters.folderFilter === "all" ? undefined : filters.folderFilter,
             tab: filters.tab === "inbox" ? undefined : filters.tab,
             q: filters.query ? filters.query : undefined,
             tag: filters.tagFilter ?? undefined,
             fav: filters.favoritesOnly ? "1" : undefined,
             sort: filters.sort === "newest" ? undefined : filters.sort,
-          },
+          }),
           replace: true,
         });
       }, 300);
@@ -163,6 +168,8 @@ function Library() {
         }
         onOpenItem={openItem}
         onOpenBulk={() => bulk.setOpen(true)}
+        collectFor={search.collect}
+        onCollected={(id) => void navigate({ to: "/collections/$id", params: { id } })}
       />
       <PasteDialog
         open={paste.pasteOpen}

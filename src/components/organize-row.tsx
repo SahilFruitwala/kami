@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Folder, Plus, X } from "lucide-react";
+import { Folder, ListOrdered, Plus, X } from "lucide-react";
 import { toast } from "sonner";
+import { AddToCollectionDialog } from "@/components/collections/add-to-collection-dialog.tsx";
 import { useLibraryStore } from "@/lib/store.ts";
 import type { LibraryItem } from "@/lib/library-item.ts";
 import { cn } from "@/lib/utils.ts";
@@ -11,6 +12,9 @@ export function OrganizeRow({ item }: { item: LibraryItem }) {
   const setItemFolder = useLibraryStore((s) => s.setItemFolder);
   const addTag = useLibraryStore((s) => s.addTag);
   const removeTag = useLibraryStore((s) => s.removeTag);
+  const collections = useLibraryStore((s) => s.collections);
+  const within = collections.filter((c) => c.articleIds.includes(item.id));
+  const [collecting, setCollecting] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const [addingTag, setAddingTag] = useState(false);
   const [folderDraft, setFolderDraft] = useState("");
@@ -74,6 +78,30 @@ export function OrganizeRow({ item }: { item: LibraryItem }) {
           <Folder className="size-3.5" aria-hidden="true" />
           {folder?.name ?? "File"}
         </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className={cn(
+            "inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 shadow-border sm:min-h-9",
+            within.length > 0
+              ? "bg-paper-warm font-semibold text-ink"
+              : "bg-surface text-ink hover:bg-paper-warm",
+          )}
+          onClick={() => {
+            setCollecting(true);
+            setFolderOpen(false);
+            setAddingTag(false);
+          }}
+        >
+          <ListOrdered className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {within.length === 0
+              ? "Collection"
+              : within.length === 1
+                ? within[0]!.name
+                : `${within.length} collections`}
+          </span>
+        </button>
         {item.tags.map((tag) => (
           <span
             key={tag}
@@ -129,6 +157,12 @@ export function OrganizeRow({ item }: { item: LibraryItem }) {
           </button>
         )}
       </div>
+
+      <AddToCollectionDialog
+        open={collecting}
+        onOpenChange={setCollecting}
+        articleIds={[item.id]}
+      />
 
       {folderOpen ? (
         <div

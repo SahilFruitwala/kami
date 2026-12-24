@@ -9,6 +9,12 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- **Collections**: named reading lists in an order you choose. Make one from Library → Collections,
+  add articles while reading or by picking several in the library, and reorder by dragging, with the
+  arrow buttons or from the keyboard. Mark one **Up Next** and its first unread article leads Home,
+  followed by the rest of the list. Archiving an article keeps its place and moves Home on to the
+  next one. Deleting a collection never deletes its articles. Collections work offline, and are
+  part of the library JSON export and import.
 - Home: **This week**, a sentence below your shelf about the articles you archived, the highlights
   you added and the books you read further in since your week began. It uses your timezone and the
   first day of the week set in Compass, and links to the weekly review while that is open. Archive
@@ -52,6 +58,7 @@ separately in `extension/manifest.json`.
 
 ### Fixed
 
+- Cancelling a confirmation returns focus to the button that asked.
 - Home: the count of recent saves is labelled "saved in the last 7 days", which is what it counts.
 - Creating an account keeps the page you were headed for, as signing in already did.
 - Signing in as someone else in the same browser no longer shows the last person's shelves or
@@ -93,6 +100,8 @@ separately in `extension/manifest.json`.
 
 ### Migration
 
+- Run `pnpm db:migrate`: `0036_collections.sql` adds two tables and changes nothing else. Run it
+  before the new version goes live, which reads them on every library load.
 - Run `pnpm db:migrate`: `0033_media_links.sql` widens two checks and adds two columns; no existing
   data changes. The previous version keeps working against the migrated database.
 - The trip and research tables stay in the database untouched; see

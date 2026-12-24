@@ -54,6 +54,40 @@ Reading a cached summary or the Original copy is still allowed.
 | ------ | ---------- | ----------------------- |
 | `GET`  | `/api/img` | `src/routes/api/img.ts` |
 
+### collections
+
+Reading lists in the reader's order. Every write answers `{ collections }`, all of the user's
+collections as it left them: `{ id, name, isUpNext, articleIds }`, oldest first, `articleIds` in
+reading order. Somebody else's collection or article is a `404`. An id with a control character in it is
+a `400`; in a name they are left out. The first page of
+`GET /api/library` carries the same list as `collections`, plus `queued`: the first unread Up Next
+articles that aren't on that page.
+
+- `POST /api/collections` takes `{ id, name }` with an id made by the client, so a retry is
+  harmless. `409` at 50 collections.
+- `PATCH /api/collections/:id` takes `{ name?, upNext? }`. `upNext: true` takes it off any other.
+- `POST /api/collections/:id/items` takes `{ articleIds, after? }`. Articles already in it stay
+  where they are; ones that aren't yours are listed in `missing` and the rest are added (`404` when
+  none is left). `409` when it is full (500 articles).
+- `PATCH /api/collections/:id/items/:articleId` takes `{ after }`. `404` when the article is no
+  longer in it.
+- `POST /api/collections/replace-article` takes `{ from, to }`: `to` takes the places `from` has.
+
+`after` says where, as intent rather than an index: up to 20 article ids, or `null` for the top.
+The article goes straight after the first one that is still in the collection. If none is, a moved
+article stays where it was and an added one goes to the end.
+
+| Method   | Path                                    | Source                                               |
+| -------- | --------------------------------------- | ---------------------------------------------------- |
+| `GET`    | `/api/collections`                      | `src/routes/api/collections/index.ts`                |
+| `POST`   | `/api/collections`                      | `src/routes/api/collections/index.ts`                |
+| `PATCH`  | `/api/collections/:id`                  | `src/routes/api/collections/$id/index.ts`            |
+| `DELETE` | `/api/collections/:id`                  | `src/routes/api/collections/$id/index.ts`            |
+| `POST`   | `/api/collections/:id/items`            | `src/routes/api/collections/$id/items/index.ts`      |
+| `PATCH`  | `/api/collections/:id/items/:articleId` | `src/routes/api/collections/$id/items/$articleId.ts` |
+| `DELETE` | `/api/collections/:id/items/:articleId` | `src/routes/api/collections/$id/items/$articleId.ts` |
+| `POST`   | `/api/collections/replace-article`      | `src/routes/api/collections/replace-article.ts`      |
+
 ### kindle
 
 Emailing needs `RESEND_API_KEY` and `KINDLE_FROM_EMAIL` (otherwise `POST` answers 503);

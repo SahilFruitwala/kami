@@ -41,6 +41,10 @@ type SyncQueue<Op> = {
   /** Drop the current user's queued ops (their data was just wiped). */
   discard: () => void;
   pending: () => number;
+  /** Ops the server hasn't answered yet, oldest first; one being sent comes first. */
+  waiting: () => Op[];
+  /** Change queued ops in place, e.g. to name something by a new id. `fn` returns others as is. */
+  rewrite: (fn: (op: Op) => Op) => void;
 };
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60_000;
@@ -86,6 +90,8 @@ export function createSyncQueue<Op>(
   let outbox: Entry<Op>[] = [];
   /** The op sent straight away while the queue was idle, until it settles. */
   let inflight: Promise<void> | null = null;
+  /** What `inflight` is sending, while it still belongs to this user's queue. */
+  let direct: Entry<Op> | null = null;
   let flushing: Promise<FlushResult> | null = null;
   /** The last save failed, so memory knows more than storage. */
   let unsaved = false;
@@ -176,6 +182,7 @@ export function createSyncQueue<Op>(
     stop: () => {
       userId = null;
       outbox = [];
+      direct = null;
       notify();
     },
     sync: (label, op) => {
@@ -203,12 +210,15 @@ export function createSyncQueue<Op>(
       }
       const owner = userId;
       let sent = false;
+      direct = entry;
       inflight = run(op)
         .then(
           () => {
             sent = true;
+            if (direct === entry) direct = null;
           },
           (err) => {
+            if (direct === entry) direct = null;
             console.error(`[${name}]`, err);
             if (userId !== owner || isPermanent(err)) return;
             // Ahead of anything queued while it was in flight.
@@ -242,10 +252,22 @@ export function createSyncQueue<Op>(
     },
     discard: () => {
       outbox = [];
+      direct = null;
       save();
       notify();
     },
     pending: () => outbox.length,
+    waiting: () => [...(direct ? [direct] : []), ...outbox].map((entry) => entry.op),
+    rewrite: (fn) => {
+      let changed = false;
+      for (const entry of direct ? [direct, ...outbox] : outbox) {
+        const next = fn(entry.op);
+        if (next === entry.op) continue;
+        entry.op = next;
+        changed = true;
+      }
+      if (changed) save();
+    },
   };
   queues.add(queue);
   return queue;

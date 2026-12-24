@@ -1,8 +1,10 @@
 import { useWarmReader } from "@/hooks/use-warm-reader.ts";
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Layers, LayoutGrid, LibraryBig, SlidersHorizontal } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Layers, LayoutGrid, LibraryBig, ListOrdered, SlidersHorizontal } from "lucide-react";
 import { CoverGrid } from "@/components/library/cover-grid.tsx";
 import { toast } from "sonner";
+import { SelectionBar } from "@/components/collections/selection-bar.tsx";
 import { LibraryFilters } from "@/components/library-filters.tsx";
 import {
   GlossChip,
@@ -67,6 +69,8 @@ type ShelfFilters = {
   onSort: (sort: LibrarySort) => void;
 };
 
+const NOTHING: string[] = [];
+
 type Picked = { id: string; from: DOMRect };
 
 /**
@@ -79,12 +83,18 @@ export function LibraryHome({
   capture,
   onOpenItem,
   onOpenBulk,
+  collectFor,
+  onCollected,
 }: {
   filters: ShelfFilters;
   /** Optional capture form (paste a link without leaving the library). */
   capture?: ReactNode;
   onOpenItem: (item: LibraryItem) => void;
   onOpenBulk?: () => void;
+  /** A collection to pick articles for, straight away. */
+  collectFor?: string;
+  /** Done picking for `collectFor`: added, or gave up. */
+  onCollected: (collectionId: string) => void;
 }) {
   const warmReader = useWarmReader();
   const deferredQuery = useDeferredValue(filters.query);
@@ -112,6 +122,27 @@ export function LibraryHome({
   );
   const [topic, setTopic] = useState<TopicId | "all">("all");
   const [picked, setPicked] = useState<Picked | null>(null);
+
+  const collecting = useLibraryStore((s) =>
+    collectFor ? (s.collections.find((c) => c.id === collectFor) ?? null) : null,
+  );
+  /** Articles picked so far, in the order they were picked; null when not picking. */
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const selection = selected ?? (collecting ? NOTHING : null);
+  // Picking works on covers; the shelf turns books to open them.
+  const shownView: View = selection ? "covers" : view;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const optionsRef = useRef<HTMLButtonElement>(null);
+  const collectingId = collecting?.id;
+  useEffect(() => {
+    if (collectingId) titleRef.current?.focus({ preventScroll: true });
+  }, [collectingId]);
+
+  function stopSelecting() {
+    setSelected(null);
+    if (collecting) onCollected(collecting.id);
+    else optionsRef.current?.focus();
+  }
 
   const baseVisible = useMemo(
     () =>
@@ -176,8 +207,25 @@ export function LibraryHome({
           Personal library
         </GlossEyebrow>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-          <h1 className="g-h1 text-ink">Your library</h1>
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="g-h1 min-w-0 break-words text-ink outline-none"
+          >
+            {collecting ? `Add to ${collecting.name}` : "Your library"}
+          </h1>
+          {collecting ? null : (
+            <Link to="/collections" className="g-btn g-btn--ghost min-h-11 px-4">
+              <ListOrdered className="size-4" aria-hidden="true" />
+              Collections
+            </Link>
+          )}
         </div>
+        {collecting ? (
+          <p className="mt-3 font-display text-lg text-ink-soft">
+            Tap the articles you want, in the order you want to read them.
+          </p>
+        ) : null}
         <div className="mt-4">
           <GlossStats
             parts={[
@@ -193,14 +241,17 @@ export function LibraryHome({
           />
         </div>
 
-        {capture ? <div className="mt-8 max-w-2xl">{capture}</div> : null}
+        {capture && !collecting ? <div className="mt-8 max-w-2xl">{capture}</div> : null}
 
         {/* Toolbar: one row. Arrange, sort, filters, select and bulk save live behind Options. */}
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Segmented<View>
             label="Library view"
-            value={view}
-            onChange={setViewState}
+            value={shownView}
+            onChange={(next) => {
+              setViewState(next);
+              if (next === "shelf" && !collecting) setSelected(null);
+            }}
             options={[
               {
                 id: "covers",
@@ -232,6 +283,7 @@ export function LibraryHome({
             ]}
           />
           <button
+            ref={optionsRef}
             type="button"
             className="g-btn g-btn--ghost ml-auto h-10 px-4"
             aria-pressed={moreOpen}
@@ -252,7 +304,7 @@ export function LibraryHome({
         {moreOpen ? (
           <div id="library-options" className="kami-sheet g-rise mt-4 grid gap-6 p-5 sm:p-6">
             <div className="flex flex-wrap items-start gap-x-10 gap-y-5">
-              {view === "shelf" ? (
+              {shownView === "shelf" ? (
                 <div className="grid gap-2">
                   <span className="font-sans text-sm text-ink-muted">Arrange by</span>
                   <Segmented<Arrange>
@@ -268,7 +320,7 @@ export function LibraryHome({
                     ]}
                   />
                 </div>
-              ) : view === "covers" ? (
+              ) : shownView === "covers" ? (
                 <div className="grid gap-2">
                   <label className="font-sans text-sm text-ink-muted" htmlFor="library-sort">
                     Sort by
@@ -290,6 +342,16 @@ export function LibraryHome({
               <div className="grid gap-2">
                 <span className="font-sans text-sm text-ink-muted">Actions</span>
                 <div className="flex flex-wrap gap-2">
+                  {collecting ? null : (
+                    <button
+                      type="button"
+                      className="g-btn g-btn--ghost min-h-11 px-3 text-[13px] sm:min-h-0"
+                      aria-pressed={selection !== null}
+                      onClick={() => setSelected(selection ? null : [])}
+                    >
+                      Select
+                    </button>
+                  )}
                   {onOpenBulk ? (
                     <button
                       type="button"
@@ -339,11 +401,26 @@ export function LibraryHome({
       </GlossColumn>
 
       <GlossColumn className="pt-6 pb-16">
-        {view === "covers" ? (
+        {shownView === "covers" ? (
           coverItems.length === 0 ? (
             <EmptyShelf copy={emptyCopy} />
           ) : (
-            <CoverGrid items={coverItems} onOpen={onOpenItem} />
+            <CoverGrid
+              items={coverItems}
+              onOpen={onOpenItem}
+              selection={
+                selection
+                  ? {
+                      picked: selection,
+                      taken: collecting?.articleIds ?? NOTHING,
+                      onToggle: (id) =>
+                        setSelected((now) =>
+                          now?.includes(id) ? now.filter((x) => x !== id) : [...(now ?? []), id],
+                        ),
+                    }
+                  : undefined
+              }
+            />
           )
         ) : totalShown === 0 ? (
           <EmptyShelf copy={emptyCopy} />
@@ -380,6 +457,10 @@ export function LibraryHome({
           <LoadMoreFooter loaded={library.length} total={libraryTotal} visibleCount={totalShown} />
         ) : null}
       </GlossColumn>
+
+      {selection ? (
+        <SelectionBar picked={selection} collection={collecting} onDone={stopSelecting} />
+      ) : null}
 
       {picked && pickedItem ? (
         <ShelfDetail
