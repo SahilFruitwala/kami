@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
+  HOME_QUEUE,
   LIBRARY_BOOT_LIMIT,
   type LibraryCursor,
   type LibraryPage,
@@ -39,10 +40,17 @@ import {
   rowToItem,
   sanitizeStoredHtml,
 } from "@/lib/library-rows.server.ts";
+import { archivedAgo, knownArchiveDate } from "@/lib/archive-date.ts";
 import { applyHighlightOps, applyTagOps } from "@/lib/item-ops.ts";
 import { asTidyState, onSave } from "@/lib/tidy-state";
 import { conflict, notFound } from "@/server/http";
 import { onArticleArchived } from "@/server/services/reading-links";
+import {
+  loadCollections,
+  lockCollections,
+  unreadInCollection,
+} from "@/server/services/collections";
+import { upNextOf } from "@/lib/collections";
 
 export const articleIdParams = z.object({ id: z.string().min(1).max(L.id) });
 
@@ -92,7 +100,7 @@ export async function loadLibraryPage(
           sql`(${articles.savedAt}, ${articles.id}) < (${new Date(cursor.savedAt)}, ${cursor.id})`,
         );
       }
-      const [folderRows, articleRows, totalRows] = await Promise.all([
+      const [folderRows, articleRows, totalRows, lists] = await Promise.all([
         firstPage
           ? db
               .select({ id: folders.id, name: folders.name })
@@ -109,9 +117,13 @@ export async function loadLibraryPage(
         firstPage
           ? db.select({ value: count() }).from(articles).where(eq(articles.userId, userId))
           : Promise.resolve([{ value: 0 }]),
+        firstPage ? loadCollections(userId) : null,
       ]);
       const pageRows = articleRows.slice(0, limit);
       const last = pageRows[pageRows.length - 1];
+      const upNext = lists ? upNextOf(lists) : null;
+      const onPage = new Set(pageRows.map((row) => row.id));
+      const queued = upNext ? await unreadInCollection(userId, upNext.id, HOME_QUEUE) : [];
       return {
         folders: folderRows.map((f) => ({ id: f.id, name: f.name })),
         library: pageRows.map((row) => rowToItem(row)),
@@ -123,6 +135,9 @@ export async function loadLibraryPage(
               }
             : null,
         total: firstPage ? Number(totalRows[0]?.value ?? 0) : null,
+        ...(lists
+          ? { collections: lists, queued: queued.filter((item) => !onPage.has(item.id)) }
+          : {}),
       };
     },
     { skipCache: (page) => approxJsonBytes(page) > MAX_CACHED_SNAPSHOT_BYTES },
@@ -145,6 +160,7 @@ export async function exportLibrary(userId: string): Promise<LibrarySnapshot> {
   return {
     folders: folderRows.map((f) => ({ id: f.id, name: f.name })),
     library: articleRows.map((row) => rowToItem(row, { includeBody: true })),
+    collections: await loadCollections(userId),
   };
 }
 
@@ -189,6 +205,7 @@ export async function upsertLibraryItem(
   const contentHtml = await sanitizeStoredHtml(clamped.contentHtml, data.canonicalUrl || data.url);
   const tags = clamped.tags.map(normalizeTag).filter(Boolean);
   const savedAt = new Date(data.savedAt);
+  const archivedAt = knownArchiveDate(data);
   const folderId = await ownedFolderId(db, userId, data.folderId);
 
   const findExisting = async () =>
@@ -249,6 +266,11 @@ export async function upsertLibraryItem(
         heroImage,
         published: data.published,
         archived: data.archived,
+        // Already archived keeps its date. An item that arrives archived was not
+        // necessarily archived just now (a restored backup), so none is made up.
+        archivedAt: data.archived
+          ? sql`case when ${articles.archived} and ${articles.archivedAt} is not null then ${articles.archivedAt} else ${archivedAt}::timestamptz end`
+          : null,
         favorited: data.favorited,
         note,
         folderId,
@@ -295,6 +317,7 @@ export async function upsertLibraryItem(
         published: data.published,
         savedAt,
         archived: data.archived,
+        archivedAt,
         favorited: data.favorited,
         note,
         folderId,
@@ -315,6 +338,7 @@ export async function upsertLibraryItem(
   keepArticleImages(contentHtml, heroImage);
   return {
     ...data,
+    archivedAt: archivedAt?.getTime() ?? null,
     id,
     title,
     author,
@@ -353,7 +377,12 @@ export async function patchLibraryItem(
 
     const item = rowToItem(current, { includeBody: true });
     wasArchived = current.archived;
-    if (data.archived !== undefined) item.archived = data.archived;
+    if (data.archived !== undefined && data.archived !== current.archived) {
+      item.archived = data.archived;
+      item.archivedAt = data.archived
+        ? archivedAgo(data.archivedAgoMs, current.savedAt).getTime()
+        : null;
+    }
     if (data.favorited !== undefined) item.favorited = data.favorited;
     if (data.note !== undefined) item.note = data.note;
     if (folderId !== undefined) item.folderId = folderId;
@@ -370,6 +399,7 @@ export async function patchLibraryItem(
       .update(articles)
       .set({
         archived: item.archived,
+        archivedAt: item.archivedAt == null ? null : new Date(item.archivedAt),
         favorited: item.favorited,
         note: item.note,
         folderId: item.folderId,
@@ -393,7 +423,11 @@ export async function removeLibraryItem(userId: string, id: string): Promise<voi
   // Narrations cascade in Postgres; their R2 audio and reservations don't.
   const { prepareArticleDelete } = await import("@/server/services/narration");
   const afterDelete = await prepareArticleDelete(userId, [id]);
-  await db.delete(articles).where(and(eq(articles.id, id), eq(articles.userId, userId)));
+  await db.transaction(async (tx) => {
+    // The article's places go with it; see the lock order in services/collections.ts.
+    await lockCollections(tx, userId);
+    await tx.delete(articles).where(and(eq(articles.id, id), eq(articles.userId, userId)));
+  });
   await invalidateUserCache(userId, "library");
   await afterDelete();
 }

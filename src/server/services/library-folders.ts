@@ -3,8 +3,9 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { LibrarySnapshot } from "@/lib/api/types";
 import { invalidateUserCache } from "@/lib/cache.server.ts";
+import { knownArchiveDate } from "@/lib/archive-date.ts";
 import { getDb } from "@/lib/db.server";
-import { articles, entityLinks, folders } from "@/lib/schema";
+import { articles, collections, entityLinks, folders } from "@/lib/schema";
 import {
   LIBRARY_LIMITS as L,
   clampLibraryItem,
@@ -15,6 +16,7 @@ import { uid } from "@/lib/id";
 import { libraryItemSchema } from "@/lib/api/schemas/library";
 import { loadSnapshot, sanitizeStoredHtml } from "@/lib/library-rows.server.ts";
 import { conflict } from "@/server/http";
+import { lockCollections } from "@/server/services/collections";
 import { deleteLinksFrom } from "@/server/services/reading-links";
 
 export const folderIdParams = z.object({ id: z.string().min(1).max(200) });
@@ -47,7 +49,7 @@ export const importSnapshotBody = z.preprocess(
   }),
 );
 
-/** Delete every article + folder owned by this user. Scoped by userId —
+/** Delete every article, folder and collection owned by this user. Scoped by userId —
  *  nothing outside the caller's account is touched. */
 export async function wipeLibrary(userId: string): Promise<void> {
   const db = await getDb();
@@ -56,6 +58,9 @@ export async function wipeLibrary(userId: string): Promise<void> {
   const afterDelete = await prepareArticleDelete(userId, "all");
   // One transaction: a failure part-way never leaves a half-wiped account.
   await db.transaction(async (tx) => {
+    // Collections before articles: see the lock order in services/collections.ts.
+    await lockCollections(tx, userId);
+    await tx.delete(collections).where(eq(collections.userId, userId));
     await tx.delete(articles).where(eq(articles.userId, userId));
     await tx.delete(folders).where(eq(folders.userId, userId));
     await tx
@@ -229,6 +234,7 @@ export async function importLibrarySnapshot(
             published: item.published,
             savedAt: new Date(item.savedAt),
             archived: item.archived,
+            archivedAt: knownArchiveDate(item),
             favorited: item.favorited,
             note: item.note,
             folderId,

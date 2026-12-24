@@ -19,10 +19,14 @@ import { Route as ShareRouteImport } from './routes/share'
 import { Route as ShelvesRouteRouteImport } from './routes/shelves/route'
 import { Route as VaultRouteImport } from './routes/vault'
 import { Route as ApiImgRouteImport } from './routes/api/img'
+import { Route as ApiReadingWeekRouteImport } from './routes/api/reading-week'
+import { Route as CollectionsIndexRouteImport } from './routes/collections/index'
+import { Route as CollectionsIdRouteImport } from './routes/collections/$id'
 import { Route as CompassIndexRouteImport } from './routes/compass/index'
 import { Route as CompassYearRouteImport } from './routes/compass/year'
 import { Route as LoginSplatRouteImport } from './routes/login.$'
 import { Route as ShelvesIndexRouteImport } from './routes/shelves/index'
+import { Route as ShelvesJoinRouteImport } from './routes/shelves/join'
 import { Route as ShelvesWishlistRouteImport } from './routes/shelves/wishlist'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as ApiAiOrganizeRouteImport } from './routes/api/ai/organize'
@@ -31,6 +35,8 @@ import { Route as ApiAllowanceIndexRouteImport } from './routes/api/allowance/in
 import { Route as ApiArticlesExtractRouteImport } from './routes/api/articles/extract'
 import { Route as ApiArticlesImportRouteImport } from './routes/api/articles/import'
 import { Route as ApiArticlesLinkRouteImport } from './routes/api/articles/link'
+import { Route as ApiCollectionsIndexRouteImport } from './routes/api/collections/index'
+import { Route as ApiCollectionsReplaceArticleRouteImport } from './routes/api/collections/replace-article'
 import { Route as ApiCompassIndexRouteImport } from './routes/api/compass/index'
 import { Route as ApiCompassLogsRouteImport } from './routes/api/compass/logs'
 import { Route as ApiCompassRetroRouteImport } from './routes/api/compass/retro'
@@ -56,6 +62,9 @@ import { Route as ApiNarrationsIdRouteImport } from './routes/api/narrations/$id
 import { Route as ApiNarrationsRunRouteImport } from './routes/api/narrations/run'
 import { Route as ApiReadingLinksIndexRouteImport } from './routes/api/reading-links/index'
 import { Route as ApiReadingLinksSuggestionsRouteImport } from './routes/api/reading-links/suggestions'
+import { Route as ApiSharedShelvesIndexRouteImport } from './routes/api/shared-shelves/index'
+import { Route as ApiSharedShelvesJoinRouteImport } from './routes/api/shared-shelves/join'
+import { Route as ApiSharedShelvesPreviewRouteImport } from './routes/api/shared-shelves/preview'
 import { Route as ApiShelvesCountsRouteImport } from './routes/api/shelves/counts'
 import { Route as CompassGoalIdRouteImport } from './routes/compass/goal.$id'
 import { Route as CompassQQuarterRouteImport } from './routes/compass/q.$quarter'
@@ -69,6 +78,7 @@ import { Route as ShelvesRestaurantsIndexRouteImport } from './routes/shelves/re
 import { Route as ShelvesRestaurantsIdRouteImport } from './routes/shelves/restaurants/$id'
 import { Route as ShelvesSeriesIndexRouteImport } from './routes/shelves/series/index'
 import { Route as ShelvesSeriesIdRouteImport } from './routes/shelves/series/$id'
+import { Route as ApiCollectionsIdIndexRouteImport } from './routes/api/collections/$id/index'
 import { Route as ApiCompassGoalsIndexRouteImport } from './routes/api/compass/goals/index'
 import { Route as ApiCompassGoalsIdRouteImport } from './routes/api/compass/goals/$id'
 import { Route as ApiCompassHabitsIndexRouteImport } from './routes/api/compass/habits/index'
@@ -86,6 +96,12 @@ import { Route as ApiNarrationsIdPositionRouteImport } from './routes/api/narrat
 import { Route as ApiReadingLinksIdIndexRouteImport } from './routes/api/reading-links/$id/index'
 import { Route as ApiReadingLinksIdCompleteRouteImport } from './routes/api/reading-links/$id/complete'
 import { Route as ApiReadingLinksIdContributionRouteImport } from './routes/api/reading-links/$id/contribution'
+import { Route as ApiSharedShelvesIdIndexRouteImport } from './routes/api/shared-shelves/$id/index'
+import { Route as ApiSharedShelvesIdActivityRouteImport } from './routes/api/shared-shelves/$id/activity'
+import { Route as ApiSharedShelvesIdCodeRouteImport } from './routes/api/shared-shelves/$id/code'
+import { Route as ApiSharedShelvesIdDuplicatesRouteImport } from './routes/api/shared-shelves/$id/duplicates'
+import { Route as ApiSharedShelvesIdItemsRouteImport } from './routes/api/shared-shelves/$id/items'
+import { Route as ApiSharedShelvesIdLeaveRouteImport } from './routes/api/shared-shelves/$id/leave'
 import { Route as ApiShelvesTypeIndexRouteImport } from './routes/api/shelves/$type/index'
 import { Route as ApiShelvesTypeIdRouteImport } from './routes/api/shelves/$type/$id'
 import { Route as ApiShelvesTypeDuplicatesRouteImport } from './routes/api/shelves/$type/duplicates'
@@ -96,6 +112,9 @@ import { Route as ApiAiArticlesIdOriginalRouteImport } from './routes/api/ai/art
 import { Route as ApiAiArticlesIdRestoreOriginalRouteImport } from './routes/api/ai/articles/$id/restore-original'
 import { Route as ApiAiArticlesIdSummaryRouteImport } from './routes/api/ai/articles/$id/summary'
 import { Route as ApiAiArticlesIdTidyRouteImport } from './routes/api/ai/articles/$id/tidy'
+import { Route as ApiCollectionsIdItemsIndexRouteImport } from './routes/api/collections/$id/items/index'
+import { Route as ApiCollectionsIdItemsArticleIdRouteImport } from './routes/api/collections/$id/items/$articleId'
+import { Route as ApiSharedShelvesIdMembersMemberIdRouteImport } from './routes/api/shared-shelves/$id/members/$memberId'
 import { Route as ApiShelvesBookIdOverviewRouteImport } from './routes/api/shelves/book/$id/overview'
 import { Route as ApiShelvesBookIdPageCountRouteImport } from './routes/api/shelves/book/$id/page-count'
 import { Route as ApiShelvesBookIdProgressRouteImport } from './routes/api/shelves/book/$id/progress'
@@ -154,6 +173,21 @@ const ApiImgRoute = ApiImgRouteImport.update({
   path: '/api/img',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReadingWeekRoute = ApiReadingWeekRouteImport.update({
+  id: '/api/reading-week',
+  path: '/api/reading-week',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsIndexRoute = CollectionsIndexRouteImport.update({
+  id: '/collections/',
+  path: '/collections/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsIdRoute = CollectionsIdRouteImport.update({
+  id: '/collections/$id',
+  path: '/collections/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompassIndexRoute = CompassIndexRouteImport.update({
   id: '/compass/',
   path: '/compass/',
@@ -172,6 +206,11 @@ const LoginSplatRoute = LoginSplatRouteImport.update({
 const ShelvesIndexRoute = ShelvesIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ShelvesRouteRoute,
+} as any)
+const ShelvesJoinRoute = ShelvesJoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => ShelvesRouteRoute,
 } as any)
 const ShelvesWishlistRoute = ShelvesWishlistRouteImport.update({
@@ -214,6 +253,17 @@ const ApiArticlesLinkRoute = ApiArticlesLinkRouteImport.update({
   path: '/api/articles/link',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCollectionsIndexRoute = ApiCollectionsIndexRouteImport.update({
+  id: '/api/collections/',
+  path: '/api/collections/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCollectionsReplaceArticleRoute =
+  ApiCollectionsReplaceArticleRouteImport.update({
+    id: '/api/collections/replace-article',
+    path: '/api/collections/replace-article',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCompassIndexRoute = ApiCompassIndexRouteImport.update({
   id: '/api/compass/',
   path: '/api/compass/',
@@ -341,6 +391,21 @@ const ApiReadingLinksSuggestionsRoute =
     path: '/api/reading-links/suggestions',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSharedShelvesIndexRoute = ApiSharedShelvesIndexRouteImport.update({
+  id: '/api/shared-shelves/',
+  path: '/api/shared-shelves/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedShelvesJoinRoute = ApiSharedShelvesJoinRouteImport.update({
+  id: '/api/shared-shelves/join',
+  path: '/api/shared-shelves/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedShelvesPreviewRoute = ApiSharedShelvesPreviewRouteImport.update({
+  id: '/api/shared-shelves/preview',
+  path: '/api/shared-shelves/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShelvesCountsRoute = ApiShelvesCountsRouteImport.update({
   id: '/api/shelves/counts',
   path: '/api/shelves/counts',
@@ -405,6 +470,11 @@ const ShelvesSeriesIdRoute = ShelvesSeriesIdRouteImport.update({
   id: '/series/$id',
   path: '/series/$id',
   getParentRoute: () => ShelvesRouteRoute,
+} as any)
+const ApiCollectionsIdIndexRoute = ApiCollectionsIdIndexRouteImport.update({
+  id: '/api/collections/$id/',
+  path: '/api/collections/$id/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompassGoalsIndexRoute = ApiCompassGoalsIndexRouteImport.update({
   id: '/api/compass/goals/',
@@ -494,6 +564,38 @@ const ApiReadingLinksIdContributionRoute =
     path: '/api/reading-links/$id/contribution',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSharedShelvesIdIndexRoute = ApiSharedShelvesIdIndexRouteImport.update({
+  id: '/api/shared-shelves/$id/',
+  path: '/api/shared-shelves/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedShelvesIdActivityRoute =
+  ApiSharedShelvesIdActivityRouteImport.update({
+    id: '/api/shared-shelves/$id/activity',
+    path: '/api/shared-shelves/$id/activity',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSharedShelvesIdCodeRoute = ApiSharedShelvesIdCodeRouteImport.update({
+  id: '/api/shared-shelves/$id/code',
+  path: '/api/shared-shelves/$id/code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedShelvesIdDuplicatesRoute =
+  ApiSharedShelvesIdDuplicatesRouteImport.update({
+    id: '/api/shared-shelves/$id/duplicates',
+    path: '/api/shared-shelves/$id/duplicates',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSharedShelvesIdItemsRoute = ApiSharedShelvesIdItemsRouteImport.update({
+  id: '/api/shared-shelves/$id/items',
+  path: '/api/shared-shelves/$id/items',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedShelvesIdLeaveRoute = ApiSharedShelvesIdLeaveRouteImport.update({
+  id: '/api/shared-shelves/$id/leave',
+  path: '/api/shared-shelves/$id/leave',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShelvesTypeIndexRoute = ApiShelvesTypeIndexRouteImport.update({
   id: '/api/shelves/$type/',
   path: '/api/shelves/$type/',
@@ -546,6 +648,24 @@ const ApiAiArticlesIdTidyRoute = ApiAiArticlesIdTidyRouteImport.update({
   path: '/api/ai/articles/$id/tidy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCollectionsIdItemsIndexRoute =
+  ApiCollectionsIdItemsIndexRouteImport.update({
+    id: '/api/collections/$id/items/',
+    path: '/api/collections/$id/items/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCollectionsIdItemsArticleIdRoute =
+  ApiCollectionsIdItemsArticleIdRouteImport.update({
+    id: '/api/collections/$id/items/$articleId',
+    path: '/api/collections/$id/items/$articleId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSharedShelvesIdMembersMemberIdRoute =
+  ApiSharedShelvesIdMembersMemberIdRouteImport.update({
+    id: '/api/shared-shelves/$id/members/$memberId',
+    path: '/api/shared-shelves/$id/members/$memberId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiShelvesBookIdOverviewRoute =
   ApiShelvesBookIdOverviewRouteImport.update({
     id: '/api/shelves/book/$id/overview',
@@ -599,10 +719,14 @@ export interface FileRoutesByFullPath {
   '/share': typeof ShareRoute
   '/vault': typeof VaultRoute
   '/api/img': typeof ApiImgRoute
+  '/api/reading-week': typeof ApiReadingWeekRoute
+  '/collections/$id': typeof CollectionsIdRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
+  '/shelves/join': typeof ShelvesJoinRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
   '/sign-up/$': typeof SignUpSplatRoute
+  '/collections/': typeof CollectionsIndexRoute
   '/compass/': typeof CompassIndexRoute
   '/shelves/': typeof ShelvesIndexRoute
   '/api/ai/organize': typeof ApiAiOrganizeRoute
@@ -610,6 +734,7 @@ export interface FileRoutesByFullPath {
   '/api/articles/extract': typeof ApiArticlesExtractRoute
   '/api/articles/import': typeof ApiArticlesImportRoute
   '/api/articles/link': typeof ApiArticlesLinkRoute
+  '/api/collections/replace-article': typeof ApiCollectionsReplaceArticleRoute
   '/api/compass/logs': typeof ApiCompassLogsRoute
   '/api/compass/retro': typeof ApiCompassRetroRoute
   '/api/compass/review-pack': typeof ApiCompassReviewPackRoute
@@ -631,6 +756,8 @@ export interface FileRoutesByFullPath {
   '/api/narrations/$id': typeof ApiNarrationsIdRouteWithChildren
   '/api/narrations/run': typeof ApiNarrationsRunRoute
   '/api/reading-links/suggestions': typeof ApiReadingLinksSuggestionsRoute
+  '/api/shared-shelves/join': typeof ApiSharedShelvesJoinRoute
+  '/api/shared-shelves/preview': typeof ApiSharedShelvesPreviewRoute
   '/api/shelves/counts': typeof ApiShelvesCountsRoute
   '/compass/goal/$id': typeof CompassGoalIdRoute
   '/compass/q/$quarter': typeof CompassQQuarterRoute
@@ -640,10 +767,12 @@ export interface FileRoutesByFullPath {
   '/shelves/restaurants/$id': typeof ShelvesRestaurantsIdRoute
   '/shelves/series/$id': typeof ShelvesSeriesIdRoute
   '/api/allowance/': typeof ApiAllowanceIndexRoute
+  '/api/collections/': typeof ApiCollectionsIndexRoute
   '/api/compass/': typeof ApiCompassIndexRoute
   '/api/kindle/': typeof ApiKindleIndexRoute
   '/api/library/': typeof ApiLibraryIndexRoute
   '/api/reading-links/': typeof ApiReadingLinksIndexRoute
+  '/api/shared-shelves/': typeof ApiSharedShelvesIndexRoute
   '/shelves/books/': typeof ShelvesBooksIndexRoute
   '/shelves/movies/': typeof ShelvesMoviesIndexRoute
   '/shelves/places/': typeof ShelvesPlacesIndexRoute
@@ -661,25 +790,35 @@ export interface FileRoutesByFullPath {
   '/api/narrations/$id/position': typeof ApiNarrationsIdPositionRoute
   '/api/reading-links/$id/complete': typeof ApiReadingLinksIdCompleteRoute
   '/api/reading-links/$id/contribution': typeof ApiReadingLinksIdContributionRoute
+  '/api/shared-shelves/$id/activity': typeof ApiSharedShelvesIdActivityRoute
+  '/api/shared-shelves/$id/code': typeof ApiSharedShelvesIdCodeRoute
+  '/api/shared-shelves/$id/duplicates': typeof ApiSharedShelvesIdDuplicatesRoute
+  '/api/shared-shelves/$id/items': typeof ApiSharedShelvesIdItemsRoute
+  '/api/shared-shelves/$id/leave': typeof ApiSharedShelvesIdLeaveRoute
   '/api/shelves/$type/$id': typeof ApiShelvesTypeIdRoute
   '/api/shelves/$type/duplicates': typeof ApiShelvesTypeDuplicatesRoute
   '/api/shelves/book/import': typeof ApiShelvesBookImportRoute
   '/api/shelves/movie/import': typeof ApiShelvesMovieImportRoute
+  '/api/collections/$id/': typeof ApiCollectionsIdIndexRoute
   '/api/compass/goals/': typeof ApiCompassGoalsIndexRoute
   '/api/compass/habits/': typeof ApiCompassHabitsIndexRoute
   '/api/library/folders/': typeof ApiLibraryFoldersIndexRoute
   '/api/library/items/': typeof ApiLibraryItemsIndexRoute
   '/api/reading-links/$id/': typeof ApiReadingLinksIdIndexRoute
+  '/api/shared-shelves/$id/': typeof ApiSharedShelvesIdIndexRoute
   '/api/shelves/$type/': typeof ApiShelvesTypeIndexRoute
   '/api/ai/articles/$id/autotag': typeof ApiAiArticlesIdAutotagRoute
   '/api/ai/articles/$id/original': typeof ApiAiArticlesIdOriginalRoute
   '/api/ai/articles/$id/restore-original': typeof ApiAiArticlesIdRestoreOriginalRoute
   '/api/ai/articles/$id/summary': typeof ApiAiArticlesIdSummaryRoute
   '/api/ai/articles/$id/tidy': typeof ApiAiArticlesIdTidyRoute
+  '/api/collections/$id/items/$articleId': typeof ApiCollectionsIdItemsArticleIdRoute
+  '/api/shared-shelves/$id/members/$memberId': typeof ApiSharedShelvesIdMembersMemberIdRoute
   '/api/shelves/book/$id/overview': typeof ApiShelvesBookIdOverviewRoute
   '/api/shelves/book/$id/page-count': typeof ApiShelvesBookIdPageCountRoute
   '/api/shelves/book/$id/progress': typeof ApiShelvesBookIdProgressRoute
   '/api/shelves/tv/$id/watched': typeof ApiShelvesTvIdWatchedRoute
+  '/api/collections/$id/items/': typeof ApiCollectionsIdItemsIndexRoute
   '/api/shelves/tv/$id/episodes/toggle': typeof ApiShelvesTvIdEpisodesToggleRoute
   '/api/shelves/tv/$id/seasons/$season': typeof ApiShelvesTvIdSeasonsSeasonRoute
   '/api/shelves/tv/$id/seasons/': typeof ApiShelvesTvIdSeasonsIndexRoute
@@ -694,10 +833,14 @@ export interface FileRoutesByTo {
   '/share': typeof ShareRoute
   '/vault': typeof VaultRoute
   '/api/img': typeof ApiImgRoute
+  '/api/reading-week': typeof ApiReadingWeekRoute
+  '/collections/$id': typeof CollectionsIdRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
+  '/shelves/join': typeof ShelvesJoinRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
   '/sign-up/$': typeof SignUpSplatRoute
+  '/collections': typeof CollectionsIndexRoute
   '/compass': typeof CompassIndexRoute
   '/shelves': typeof ShelvesIndexRoute
   '/api/ai/organize': typeof ApiAiOrganizeRoute
@@ -705,6 +848,7 @@ export interface FileRoutesByTo {
   '/api/articles/extract': typeof ApiArticlesExtractRoute
   '/api/articles/import': typeof ApiArticlesImportRoute
   '/api/articles/link': typeof ApiArticlesLinkRoute
+  '/api/collections/replace-article': typeof ApiCollectionsReplaceArticleRoute
   '/api/compass/logs': typeof ApiCompassLogsRoute
   '/api/compass/retro': typeof ApiCompassRetroRoute
   '/api/compass/review-pack': typeof ApiCompassReviewPackRoute
@@ -726,6 +870,8 @@ export interface FileRoutesByTo {
   '/api/narrations/$id': typeof ApiNarrationsIdRouteWithChildren
   '/api/narrations/run': typeof ApiNarrationsRunRoute
   '/api/reading-links/suggestions': typeof ApiReadingLinksSuggestionsRoute
+  '/api/shared-shelves/join': typeof ApiSharedShelvesJoinRoute
+  '/api/shared-shelves/preview': typeof ApiSharedShelvesPreviewRoute
   '/api/shelves/counts': typeof ApiShelvesCountsRoute
   '/compass/goal/$id': typeof CompassGoalIdRoute
   '/compass/q/$quarter': typeof CompassQQuarterRoute
@@ -735,10 +881,12 @@ export interface FileRoutesByTo {
   '/shelves/restaurants/$id': typeof ShelvesRestaurantsIdRoute
   '/shelves/series/$id': typeof ShelvesSeriesIdRoute
   '/api/allowance': typeof ApiAllowanceIndexRoute
+  '/api/collections': typeof ApiCollectionsIndexRoute
   '/api/compass': typeof ApiCompassIndexRoute
   '/api/kindle': typeof ApiKindleIndexRoute
   '/api/library': typeof ApiLibraryIndexRoute
   '/api/reading-links': typeof ApiReadingLinksIndexRoute
+  '/api/shared-shelves': typeof ApiSharedShelvesIndexRoute
   '/shelves/books': typeof ShelvesBooksIndexRoute
   '/shelves/movies': typeof ShelvesMoviesIndexRoute
   '/shelves/places': typeof ShelvesPlacesIndexRoute
@@ -756,25 +904,35 @@ export interface FileRoutesByTo {
   '/api/narrations/$id/position': typeof ApiNarrationsIdPositionRoute
   '/api/reading-links/$id/complete': typeof ApiReadingLinksIdCompleteRoute
   '/api/reading-links/$id/contribution': typeof ApiReadingLinksIdContributionRoute
+  '/api/shared-shelves/$id/activity': typeof ApiSharedShelvesIdActivityRoute
+  '/api/shared-shelves/$id/code': typeof ApiSharedShelvesIdCodeRoute
+  '/api/shared-shelves/$id/duplicates': typeof ApiSharedShelvesIdDuplicatesRoute
+  '/api/shared-shelves/$id/items': typeof ApiSharedShelvesIdItemsRoute
+  '/api/shared-shelves/$id/leave': typeof ApiSharedShelvesIdLeaveRoute
   '/api/shelves/$type/$id': typeof ApiShelvesTypeIdRoute
   '/api/shelves/$type/duplicates': typeof ApiShelvesTypeDuplicatesRoute
   '/api/shelves/book/import': typeof ApiShelvesBookImportRoute
   '/api/shelves/movie/import': typeof ApiShelvesMovieImportRoute
+  '/api/collections/$id': typeof ApiCollectionsIdIndexRoute
   '/api/compass/goals': typeof ApiCompassGoalsIndexRoute
   '/api/compass/habits': typeof ApiCompassHabitsIndexRoute
   '/api/library/folders': typeof ApiLibraryFoldersIndexRoute
   '/api/library/items': typeof ApiLibraryItemsIndexRoute
   '/api/reading-links/$id': typeof ApiReadingLinksIdIndexRoute
+  '/api/shared-shelves/$id': typeof ApiSharedShelvesIdIndexRoute
   '/api/shelves/$type': typeof ApiShelvesTypeIndexRoute
   '/api/ai/articles/$id/autotag': typeof ApiAiArticlesIdAutotagRoute
   '/api/ai/articles/$id/original': typeof ApiAiArticlesIdOriginalRoute
   '/api/ai/articles/$id/restore-original': typeof ApiAiArticlesIdRestoreOriginalRoute
   '/api/ai/articles/$id/summary': typeof ApiAiArticlesIdSummaryRoute
   '/api/ai/articles/$id/tidy': typeof ApiAiArticlesIdTidyRoute
+  '/api/collections/$id/items/$articleId': typeof ApiCollectionsIdItemsArticleIdRoute
+  '/api/shared-shelves/$id/members/$memberId': typeof ApiSharedShelvesIdMembersMemberIdRoute
   '/api/shelves/book/$id/overview': typeof ApiShelvesBookIdOverviewRoute
   '/api/shelves/book/$id/page-count': typeof ApiShelvesBookIdPageCountRoute
   '/api/shelves/book/$id/progress': typeof ApiShelvesBookIdProgressRoute
   '/api/shelves/tv/$id/watched': typeof ApiShelvesTvIdWatchedRoute
+  '/api/collections/$id/items': typeof ApiCollectionsIdItemsIndexRoute
   '/api/shelves/tv/$id/episodes/toggle': typeof ApiShelvesTvIdEpisodesToggleRoute
   '/api/shelves/tv/$id/seasons/$season': typeof ApiShelvesTvIdSeasonsSeasonRoute
   '/api/shelves/tv/$id/seasons': typeof ApiShelvesTvIdSeasonsIndexRoute
@@ -791,10 +949,14 @@ export interface FileRoutesById {
   '/share': typeof ShareRoute
   '/vault': typeof VaultRoute
   '/api/img': typeof ApiImgRoute
+  '/api/reading-week': typeof ApiReadingWeekRoute
+  '/collections/$id': typeof CollectionsIdRoute
   '/compass/year': typeof CompassYearRoute
   '/login/$': typeof LoginSplatRoute
+  '/shelves/join': typeof ShelvesJoinRoute
   '/shelves/wishlist': typeof ShelvesWishlistRoute
   '/sign-up/$': typeof SignUpSplatRoute
+  '/collections/': typeof CollectionsIndexRoute
   '/compass/': typeof CompassIndexRoute
   '/shelves/': typeof ShelvesIndexRoute
   '/api/ai/organize': typeof ApiAiOrganizeRoute
@@ -802,6 +964,7 @@ export interface FileRoutesById {
   '/api/articles/extract': typeof ApiArticlesExtractRoute
   '/api/articles/import': typeof ApiArticlesImportRoute
   '/api/articles/link': typeof ApiArticlesLinkRoute
+  '/api/collections/replace-article': typeof ApiCollectionsReplaceArticleRoute
   '/api/compass/logs': typeof ApiCompassLogsRoute
   '/api/compass/retro': typeof ApiCompassRetroRoute
   '/api/compass/review-pack': typeof ApiCompassReviewPackRoute
@@ -823,6 +986,8 @@ export interface FileRoutesById {
   '/api/narrations/$id': typeof ApiNarrationsIdRouteWithChildren
   '/api/narrations/run': typeof ApiNarrationsRunRoute
   '/api/reading-links/suggestions': typeof ApiReadingLinksSuggestionsRoute
+  '/api/shared-shelves/join': typeof ApiSharedShelvesJoinRoute
+  '/api/shared-shelves/preview': typeof ApiSharedShelvesPreviewRoute
   '/api/shelves/counts': typeof ApiShelvesCountsRoute
   '/compass/goal/$id': typeof CompassGoalIdRoute
   '/compass/q/$quarter': typeof CompassQQuarterRoute
@@ -832,10 +997,12 @@ export interface FileRoutesById {
   '/shelves/restaurants/$id': typeof ShelvesRestaurantsIdRoute
   '/shelves/series/$id': typeof ShelvesSeriesIdRoute
   '/api/allowance/': typeof ApiAllowanceIndexRoute
+  '/api/collections/': typeof ApiCollectionsIndexRoute
   '/api/compass/': typeof ApiCompassIndexRoute
   '/api/kindle/': typeof ApiKindleIndexRoute
   '/api/library/': typeof ApiLibraryIndexRoute
   '/api/reading-links/': typeof ApiReadingLinksIndexRoute
+  '/api/shared-shelves/': typeof ApiSharedShelvesIndexRoute
   '/shelves/books/': typeof ShelvesBooksIndexRoute
   '/shelves/movies/': typeof ShelvesMoviesIndexRoute
   '/shelves/places/': typeof ShelvesPlacesIndexRoute
@@ -853,25 +1020,35 @@ export interface FileRoutesById {
   '/api/narrations/$id/position': typeof ApiNarrationsIdPositionRoute
   '/api/reading-links/$id/complete': typeof ApiReadingLinksIdCompleteRoute
   '/api/reading-links/$id/contribution': typeof ApiReadingLinksIdContributionRoute
+  '/api/shared-shelves/$id/activity': typeof ApiSharedShelvesIdActivityRoute
+  '/api/shared-shelves/$id/code': typeof ApiSharedShelvesIdCodeRoute
+  '/api/shared-shelves/$id/duplicates': typeof ApiSharedShelvesIdDuplicatesRoute
+  '/api/shared-shelves/$id/items': typeof ApiSharedShelvesIdItemsRoute
+  '/api/shared-shelves/$id/leave': typeof ApiSharedShelvesIdLeaveRoute
   '/api/shelves/$type/$id': typeof ApiShelvesTypeIdRoute
   '/api/shelves/$type/duplicates': typeof ApiShelvesTypeDuplicatesRoute
   '/api/shelves/book/import': typeof ApiShelvesBookImportRoute
   '/api/shelves/movie/import': typeof ApiShelvesMovieImportRoute
+  '/api/collections/$id/': typeof ApiCollectionsIdIndexRoute
   '/api/compass/goals/': typeof ApiCompassGoalsIndexRoute
   '/api/compass/habits/': typeof ApiCompassHabitsIndexRoute
   '/api/library/folders/': typeof ApiLibraryFoldersIndexRoute
   '/api/library/items/': typeof ApiLibraryItemsIndexRoute
   '/api/reading-links/$id/': typeof ApiReadingLinksIdIndexRoute
+  '/api/shared-shelves/$id/': typeof ApiSharedShelvesIdIndexRoute
   '/api/shelves/$type/': typeof ApiShelvesTypeIndexRoute
   '/api/ai/articles/$id/autotag': typeof ApiAiArticlesIdAutotagRoute
   '/api/ai/articles/$id/original': typeof ApiAiArticlesIdOriginalRoute
   '/api/ai/articles/$id/restore-original': typeof ApiAiArticlesIdRestoreOriginalRoute
   '/api/ai/articles/$id/summary': typeof ApiAiArticlesIdSummaryRoute
   '/api/ai/articles/$id/tidy': typeof ApiAiArticlesIdTidyRoute
+  '/api/collections/$id/items/$articleId': typeof ApiCollectionsIdItemsArticleIdRoute
+  '/api/shared-shelves/$id/members/$memberId': typeof ApiSharedShelvesIdMembersMemberIdRoute
   '/api/shelves/book/$id/overview': typeof ApiShelvesBookIdOverviewRoute
   '/api/shelves/book/$id/page-count': typeof ApiShelvesBookIdPageCountRoute
   '/api/shelves/book/$id/progress': typeof ApiShelvesBookIdProgressRoute
   '/api/shelves/tv/$id/watched': typeof ApiShelvesTvIdWatchedRoute
+  '/api/collections/$id/items/': typeof ApiCollectionsIdItemsIndexRoute
   '/api/shelves/tv/$id/episodes/toggle': typeof ApiShelvesTvIdEpisodesToggleRoute
   '/api/shelves/tv/$id/seasons/$season': typeof ApiShelvesTvIdSeasonsSeasonRoute
   '/api/shelves/tv/$id/seasons/': typeof ApiShelvesTvIdSeasonsIndexRoute
@@ -889,10 +1066,14 @@ export interface FileRouteTypes {
     | '/share'
     | '/vault'
     | '/api/img'
+    | '/api/reading-week'
+    | '/collections/$id'
     | '/compass/year'
     | '/login/$'
+    | '/shelves/join'
     | '/shelves/wishlist'
     | '/sign-up/$'
+    | '/collections/'
     | '/compass/'
     | '/shelves/'
     | '/api/ai/organize'
@@ -900,6 +1081,7 @@ export interface FileRouteTypes {
     | '/api/articles/extract'
     | '/api/articles/import'
     | '/api/articles/link'
+    | '/api/collections/replace-article'
     | '/api/compass/logs'
     | '/api/compass/retro'
     | '/api/compass/review-pack'
@@ -921,6 +1103,8 @@ export interface FileRouteTypes {
     | '/api/narrations/$id'
     | '/api/narrations/run'
     | '/api/reading-links/suggestions'
+    | '/api/shared-shelves/join'
+    | '/api/shared-shelves/preview'
     | '/api/shelves/counts'
     | '/compass/goal/$id'
     | '/compass/q/$quarter'
@@ -930,10 +1114,12 @@ export interface FileRouteTypes {
     | '/shelves/restaurants/$id'
     | '/shelves/series/$id'
     | '/api/allowance/'
+    | '/api/collections/'
     | '/api/compass/'
     | '/api/kindle/'
     | '/api/library/'
     | '/api/reading-links/'
+    | '/api/shared-shelves/'
     | '/shelves/books/'
     | '/shelves/movies/'
     | '/shelves/places/'
@@ -951,25 +1137,35 @@ export interface FileRouteTypes {
     | '/api/narrations/$id/position'
     | '/api/reading-links/$id/complete'
     | '/api/reading-links/$id/contribution'
+    | '/api/shared-shelves/$id/activity'
+    | '/api/shared-shelves/$id/code'
+    | '/api/shared-shelves/$id/duplicates'
+    | '/api/shared-shelves/$id/items'
+    | '/api/shared-shelves/$id/leave'
     | '/api/shelves/$type/$id'
     | '/api/shelves/$type/duplicates'
     | '/api/shelves/book/import'
     | '/api/shelves/movie/import'
+    | '/api/collections/$id/'
     | '/api/compass/goals/'
     | '/api/compass/habits/'
     | '/api/library/folders/'
     | '/api/library/items/'
     | '/api/reading-links/$id/'
+    | '/api/shared-shelves/$id/'
     | '/api/shelves/$type/'
     | '/api/ai/articles/$id/autotag'
     | '/api/ai/articles/$id/original'
     | '/api/ai/articles/$id/restore-original'
     | '/api/ai/articles/$id/summary'
     | '/api/ai/articles/$id/tidy'
+    | '/api/collections/$id/items/$articleId'
+    | '/api/shared-shelves/$id/members/$memberId'
     | '/api/shelves/book/$id/overview'
     | '/api/shelves/book/$id/page-count'
     | '/api/shelves/book/$id/progress'
     | '/api/shelves/tv/$id/watched'
+    | '/api/collections/$id/items/'
     | '/api/shelves/tv/$id/episodes/toggle'
     | '/api/shelves/tv/$id/seasons/$season'
     | '/api/shelves/tv/$id/seasons/'
@@ -984,10 +1180,14 @@ export interface FileRouteTypes {
     | '/share'
     | '/vault'
     | '/api/img'
+    | '/api/reading-week'
+    | '/collections/$id'
     | '/compass/year'
     | '/login/$'
+    | '/shelves/join'
     | '/shelves/wishlist'
     | '/sign-up/$'
+    | '/collections'
     | '/compass'
     | '/shelves'
     | '/api/ai/organize'
@@ -995,6 +1195,7 @@ export interface FileRouteTypes {
     | '/api/articles/extract'
     | '/api/articles/import'
     | '/api/articles/link'
+    | '/api/collections/replace-article'
     | '/api/compass/logs'
     | '/api/compass/retro'
     | '/api/compass/review-pack'
@@ -1016,6 +1217,8 @@ export interface FileRouteTypes {
     | '/api/narrations/$id'
     | '/api/narrations/run'
     | '/api/reading-links/suggestions'
+    | '/api/shared-shelves/join'
+    | '/api/shared-shelves/preview'
     | '/api/shelves/counts'
     | '/compass/goal/$id'
     | '/compass/q/$quarter'
@@ -1025,10 +1228,12 @@ export interface FileRouteTypes {
     | '/shelves/restaurants/$id'
     | '/shelves/series/$id'
     | '/api/allowance'
+    | '/api/collections'
     | '/api/compass'
     | '/api/kindle'
     | '/api/library'
     | '/api/reading-links'
+    | '/api/shared-shelves'
     | '/shelves/books'
     | '/shelves/movies'
     | '/shelves/places'
@@ -1046,25 +1251,35 @@ export interface FileRouteTypes {
     | '/api/narrations/$id/position'
     | '/api/reading-links/$id/complete'
     | '/api/reading-links/$id/contribution'
+    | '/api/shared-shelves/$id/activity'
+    | '/api/shared-shelves/$id/code'
+    | '/api/shared-shelves/$id/duplicates'
+    | '/api/shared-shelves/$id/items'
+    | '/api/shared-shelves/$id/leave'
     | '/api/shelves/$type/$id'
     | '/api/shelves/$type/duplicates'
     | '/api/shelves/book/import'
     | '/api/shelves/movie/import'
+    | '/api/collections/$id'
     | '/api/compass/goals'
     | '/api/compass/habits'
     | '/api/library/folders'
     | '/api/library/items'
     | '/api/reading-links/$id'
+    | '/api/shared-shelves/$id'
     | '/api/shelves/$type'
     | '/api/ai/articles/$id/autotag'
     | '/api/ai/articles/$id/original'
     | '/api/ai/articles/$id/restore-original'
     | '/api/ai/articles/$id/summary'
     | '/api/ai/articles/$id/tidy'
+    | '/api/collections/$id/items/$articleId'
+    | '/api/shared-shelves/$id/members/$memberId'
     | '/api/shelves/book/$id/overview'
     | '/api/shelves/book/$id/page-count'
     | '/api/shelves/book/$id/progress'
     | '/api/shelves/tv/$id/watched'
+    | '/api/collections/$id/items'
     | '/api/shelves/tv/$id/episodes/toggle'
     | '/api/shelves/tv/$id/seasons/$season'
     | '/api/shelves/tv/$id/seasons'
@@ -1080,10 +1295,14 @@ export interface FileRouteTypes {
     | '/share'
     | '/vault'
     | '/api/img'
+    | '/api/reading-week'
+    | '/collections/$id'
     | '/compass/year'
     | '/login/$'
+    | '/shelves/join'
     | '/shelves/wishlist'
     | '/sign-up/$'
+    | '/collections/'
     | '/compass/'
     | '/shelves/'
     | '/api/ai/organize'
@@ -1091,6 +1310,7 @@ export interface FileRouteTypes {
     | '/api/articles/extract'
     | '/api/articles/import'
     | '/api/articles/link'
+    | '/api/collections/replace-article'
     | '/api/compass/logs'
     | '/api/compass/retro'
     | '/api/compass/review-pack'
@@ -1112,6 +1332,8 @@ export interface FileRouteTypes {
     | '/api/narrations/$id'
     | '/api/narrations/run'
     | '/api/reading-links/suggestions'
+    | '/api/shared-shelves/join'
+    | '/api/shared-shelves/preview'
     | '/api/shelves/counts'
     | '/compass/goal/$id'
     | '/compass/q/$quarter'
@@ -1121,10 +1343,12 @@ export interface FileRouteTypes {
     | '/shelves/restaurants/$id'
     | '/shelves/series/$id'
     | '/api/allowance/'
+    | '/api/collections/'
     | '/api/compass/'
     | '/api/kindle/'
     | '/api/library/'
     | '/api/reading-links/'
+    | '/api/shared-shelves/'
     | '/shelves/books/'
     | '/shelves/movies/'
     | '/shelves/places/'
@@ -1142,25 +1366,35 @@ export interface FileRouteTypes {
     | '/api/narrations/$id/position'
     | '/api/reading-links/$id/complete'
     | '/api/reading-links/$id/contribution'
+    | '/api/shared-shelves/$id/activity'
+    | '/api/shared-shelves/$id/code'
+    | '/api/shared-shelves/$id/duplicates'
+    | '/api/shared-shelves/$id/items'
+    | '/api/shared-shelves/$id/leave'
     | '/api/shelves/$type/$id'
     | '/api/shelves/$type/duplicates'
     | '/api/shelves/book/import'
     | '/api/shelves/movie/import'
+    | '/api/collections/$id/'
     | '/api/compass/goals/'
     | '/api/compass/habits/'
     | '/api/library/folders/'
     | '/api/library/items/'
     | '/api/reading-links/$id/'
+    | '/api/shared-shelves/$id/'
     | '/api/shelves/$type/'
     | '/api/ai/articles/$id/autotag'
     | '/api/ai/articles/$id/original'
     | '/api/ai/articles/$id/restore-original'
     | '/api/ai/articles/$id/summary'
     | '/api/ai/articles/$id/tidy'
+    | '/api/collections/$id/items/$articleId'
+    | '/api/shared-shelves/$id/members/$memberId'
     | '/api/shelves/book/$id/overview'
     | '/api/shelves/book/$id/page-count'
     | '/api/shelves/book/$id/progress'
     | '/api/shelves/tv/$id/watched'
+    | '/api/collections/$id/items/'
     | '/api/shelves/tv/$id/episodes/toggle'
     | '/api/shelves/tv/$id/seasons/$season'
     | '/api/shelves/tv/$id/seasons/'
@@ -1177,15 +1411,19 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   VaultRoute: typeof VaultRoute
   ApiImgRoute: typeof ApiImgRoute
+  ApiReadingWeekRoute: typeof ApiReadingWeekRoute
+  CollectionsIdRoute: typeof CollectionsIdRoute
   CompassYearRoute: typeof CompassYearRoute
   LoginSplatRoute: typeof LoginSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
+  CollectionsIndexRoute: typeof CollectionsIndexRoute
   CompassIndexRoute: typeof CompassIndexRoute
   ApiAiOrganizeRoute: typeof ApiAiOrganizeRoute
   ApiAiStatusRoute: typeof ApiAiStatusRoute
   ApiArticlesExtractRoute: typeof ApiArticlesExtractRoute
   ApiArticlesImportRoute: typeof ApiArticlesImportRoute
   ApiArticlesLinkRoute: typeof ApiArticlesLinkRoute
+  ApiCollectionsReplaceArticleRoute: typeof ApiCollectionsReplaceArticleRoute
   ApiCompassLogsRoute: typeof ApiCompassLogsRoute
   ApiCompassRetroRoute: typeof ApiCompassRetroRoute
   ApiCompassReviewPackRoute: typeof ApiCompassReviewPackRoute
@@ -1207,14 +1445,18 @@ export interface RootRouteChildren {
   ApiNarrationsIdRoute: typeof ApiNarrationsIdRouteWithChildren
   ApiNarrationsRunRoute: typeof ApiNarrationsRunRoute
   ApiReadingLinksSuggestionsRoute: typeof ApiReadingLinksSuggestionsRoute
+  ApiSharedShelvesJoinRoute: typeof ApiSharedShelvesJoinRoute
+  ApiSharedShelvesPreviewRoute: typeof ApiSharedShelvesPreviewRoute
   ApiShelvesCountsRoute: typeof ApiShelvesCountsRoute
   CompassGoalIdRoute: typeof CompassGoalIdRoute
   CompassQQuarterRoute: typeof CompassQQuarterRoute
   ApiAllowanceIndexRoute: typeof ApiAllowanceIndexRoute
+  ApiCollectionsIndexRoute: typeof ApiCollectionsIndexRoute
   ApiCompassIndexRoute: typeof ApiCompassIndexRoute
   ApiKindleIndexRoute: typeof ApiKindleIndexRoute
   ApiLibraryIndexRoute: typeof ApiLibraryIndexRoute
   ApiReadingLinksIndexRoute: typeof ApiReadingLinksIndexRoute
+  ApiSharedShelvesIndexRoute: typeof ApiSharedShelvesIndexRoute
   ApiCompassGoalsIdRoute: typeof ApiCompassGoalsIdRoute
   ApiCompassHabitsIdRoute: typeof ApiCompassHabitsIdRoute
   ApiCompassMilestonesIdRoute: typeof ApiCompassMilestonesIdRoute
@@ -1225,25 +1467,35 @@ export interface RootRouteChildren {
   ApiLibraryItemsIdRoute: typeof ApiLibraryItemsIdRoute
   ApiReadingLinksIdCompleteRoute: typeof ApiReadingLinksIdCompleteRoute
   ApiReadingLinksIdContributionRoute: typeof ApiReadingLinksIdContributionRoute
+  ApiSharedShelvesIdActivityRoute: typeof ApiSharedShelvesIdActivityRoute
+  ApiSharedShelvesIdCodeRoute: typeof ApiSharedShelvesIdCodeRoute
+  ApiSharedShelvesIdDuplicatesRoute: typeof ApiSharedShelvesIdDuplicatesRoute
+  ApiSharedShelvesIdItemsRoute: typeof ApiSharedShelvesIdItemsRoute
+  ApiSharedShelvesIdLeaveRoute: typeof ApiSharedShelvesIdLeaveRoute
   ApiShelvesTypeIdRoute: typeof ApiShelvesTypeIdRoute
   ApiShelvesTypeDuplicatesRoute: typeof ApiShelvesTypeDuplicatesRoute
   ApiShelvesBookImportRoute: typeof ApiShelvesBookImportRoute
   ApiShelvesMovieImportRoute: typeof ApiShelvesMovieImportRoute
+  ApiCollectionsIdIndexRoute: typeof ApiCollectionsIdIndexRoute
   ApiCompassGoalsIndexRoute: typeof ApiCompassGoalsIndexRoute
   ApiCompassHabitsIndexRoute: typeof ApiCompassHabitsIndexRoute
   ApiLibraryFoldersIndexRoute: typeof ApiLibraryFoldersIndexRoute
   ApiLibraryItemsIndexRoute: typeof ApiLibraryItemsIndexRoute
   ApiReadingLinksIdIndexRoute: typeof ApiReadingLinksIdIndexRoute
+  ApiSharedShelvesIdIndexRoute: typeof ApiSharedShelvesIdIndexRoute
   ApiShelvesTypeIndexRoute: typeof ApiShelvesTypeIndexRoute
   ApiAiArticlesIdAutotagRoute: typeof ApiAiArticlesIdAutotagRoute
   ApiAiArticlesIdOriginalRoute: typeof ApiAiArticlesIdOriginalRoute
   ApiAiArticlesIdRestoreOriginalRoute: typeof ApiAiArticlesIdRestoreOriginalRoute
   ApiAiArticlesIdSummaryRoute: typeof ApiAiArticlesIdSummaryRoute
   ApiAiArticlesIdTidyRoute: typeof ApiAiArticlesIdTidyRoute
+  ApiCollectionsIdItemsArticleIdRoute: typeof ApiCollectionsIdItemsArticleIdRoute
+  ApiSharedShelvesIdMembersMemberIdRoute: typeof ApiSharedShelvesIdMembersMemberIdRoute
   ApiShelvesBookIdOverviewRoute: typeof ApiShelvesBookIdOverviewRoute
   ApiShelvesBookIdPageCountRoute: typeof ApiShelvesBookIdPageCountRoute
   ApiShelvesBookIdProgressRoute: typeof ApiShelvesBookIdProgressRoute
   ApiShelvesTvIdWatchedRoute: typeof ApiShelvesTvIdWatchedRoute
+  ApiCollectionsIdItemsIndexRoute: typeof ApiCollectionsIdItemsIndexRoute
   ApiShelvesTvIdEpisodesToggleRoute: typeof ApiShelvesTvIdEpisodesToggleRoute
   ApiShelvesTvIdSeasonsSeasonRoute: typeof ApiShelvesTvIdSeasonsSeasonRoute
   ApiShelvesTvIdSeasonsIndexRoute: typeof ApiShelvesTvIdSeasonsIndexRoute
@@ -1321,6 +1573,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImgRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reading-week': {
+      id: '/api/reading-week'
+      path: '/api/reading-week'
+      fullPath: '/api/reading-week'
+      preLoaderRoute: typeof ApiReadingWeekRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections/': {
+      id: '/collections/'
+      path: '/collections'
+      fullPath: '/collections/'
+      preLoaderRoute: typeof CollectionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections/$id': {
+      id: '/collections/$id'
+      path: '/collections/$id'
+      fullPath: '/collections/$id'
+      preLoaderRoute: typeof CollectionsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/compass/': {
       id: '/compass/'
       path: '/compass'
@@ -1347,6 +1620,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/shelves/'
       preLoaderRoute: typeof ShelvesIndexRouteImport
+      parentRoute: typeof ShelvesRouteRoute
+    }
+    '/shelves/join': {
+      id: '/shelves/join'
+      path: '/join'
+      fullPath: '/shelves/join'
+      preLoaderRoute: typeof ShelvesJoinRouteImport
       parentRoute: typeof ShelvesRouteRoute
     }
     '/shelves/wishlist': {
@@ -1403,6 +1683,20 @@ declare module '@tanstack/react-router' {
       path: '/api/articles/link'
       fullPath: '/api/articles/link'
       preLoaderRoute: typeof ApiArticlesLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/collections/': {
+      id: '/api/collections/'
+      path: '/api/collections'
+      fullPath: '/api/collections/'
+      preLoaderRoute: typeof ApiCollectionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/collections/replace-article': {
+      id: '/api/collections/replace-article'
+      path: '/api/collections/replace-article'
+      fullPath: '/api/collections/replace-article'
+      preLoaderRoute: typeof ApiCollectionsReplaceArticleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/compass/': {
@@ -1580,6 +1874,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReadingLinksSuggestionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/shared-shelves/': {
+      id: '/api/shared-shelves/'
+      path: '/api/shared-shelves'
+      fullPath: '/api/shared-shelves/'
+      preLoaderRoute: typeof ApiSharedShelvesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/join': {
+      id: '/api/shared-shelves/join'
+      path: '/api/shared-shelves/join'
+      fullPath: '/api/shared-shelves/join'
+      preLoaderRoute: typeof ApiSharedShelvesJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/preview': {
+      id: '/api/shared-shelves/preview'
+      path: '/api/shared-shelves/preview'
+      fullPath: '/api/shared-shelves/preview'
+      preLoaderRoute: typeof ApiSharedShelvesPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shelves/counts': {
       id: '/api/shelves/counts'
       path: '/api/shelves/counts'
@@ -1670,6 +1985,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/shelves/series/$id'
       preLoaderRoute: typeof ShelvesSeriesIdRouteImport
       parentRoute: typeof ShelvesRouteRoute
+    }
+    '/api/collections/$id/': {
+      id: '/api/collections/$id/'
+      path: '/api/collections/$id'
+      fullPath: '/api/collections/$id/'
+      preLoaderRoute: typeof ApiCollectionsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/compass/goals/': {
       id: '/api/compass/goals/'
@@ -1790,6 +2112,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReadingLinksIdContributionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/shared-shelves/$id/': {
+      id: '/api/shared-shelves/$id/'
+      path: '/api/shared-shelves/$id'
+      fullPath: '/api/shared-shelves/$id/'
+      preLoaderRoute: typeof ApiSharedShelvesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/$id/activity': {
+      id: '/api/shared-shelves/$id/activity'
+      path: '/api/shared-shelves/$id/activity'
+      fullPath: '/api/shared-shelves/$id/activity'
+      preLoaderRoute: typeof ApiSharedShelvesIdActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/$id/code': {
+      id: '/api/shared-shelves/$id/code'
+      path: '/api/shared-shelves/$id/code'
+      fullPath: '/api/shared-shelves/$id/code'
+      preLoaderRoute: typeof ApiSharedShelvesIdCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/$id/duplicates': {
+      id: '/api/shared-shelves/$id/duplicates'
+      path: '/api/shared-shelves/$id/duplicates'
+      fullPath: '/api/shared-shelves/$id/duplicates'
+      preLoaderRoute: typeof ApiSharedShelvesIdDuplicatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/$id/items': {
+      id: '/api/shared-shelves/$id/items'
+      path: '/api/shared-shelves/$id/items'
+      fullPath: '/api/shared-shelves/$id/items'
+      preLoaderRoute: typeof ApiSharedShelvesIdItemsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/$id/leave': {
+      id: '/api/shared-shelves/$id/leave'
+      path: '/api/shared-shelves/$id/leave'
+      fullPath: '/api/shared-shelves/$id/leave'
+      preLoaderRoute: typeof ApiSharedShelvesIdLeaveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shelves/$type/': {
       id: '/api/shelves/$type/'
       path: '/api/shelves/$type'
@@ -1860,6 +2224,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiArticlesIdTidyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/collections/$id/items/': {
+      id: '/api/collections/$id/items/'
+      path: '/api/collections/$id/items'
+      fullPath: '/api/collections/$id/items/'
+      preLoaderRoute: typeof ApiCollectionsIdItemsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/collections/$id/items/$articleId': {
+      id: '/api/collections/$id/items/$articleId'
+      path: '/api/collections/$id/items/$articleId'
+      fullPath: '/api/collections/$id/items/$articleId'
+      preLoaderRoute: typeof ApiCollectionsIdItemsArticleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-shelves/$id/members/$memberId': {
+      id: '/api/shared-shelves/$id/members/$memberId'
+      path: '/api/shared-shelves/$id/members/$memberId'
+      fullPath: '/api/shared-shelves/$id/members/$memberId'
+      preLoaderRoute: typeof ApiSharedShelvesIdMembersMemberIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shelves/book/$id/overview': {
       id: '/api/shelves/book/$id/overview'
       path: '/api/shelves/book/$id/overview'
@@ -1913,6 +2298,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ShelvesRouteRouteChildren {
+  ShelvesJoinRoute: typeof ShelvesJoinRoute
   ShelvesWishlistRoute: typeof ShelvesWishlistRoute
   ShelvesIndexRoute: typeof ShelvesIndexRoute
   ShelvesBooksIdRoute: typeof ShelvesBooksIdRoute
@@ -1928,6 +2314,7 @@ interface ShelvesRouteRouteChildren {
 }
 
 const ShelvesRouteRouteChildren: ShelvesRouteRouteChildren = {
+  ShelvesJoinRoute: ShelvesJoinRoute,
   ShelvesWishlistRoute: ShelvesWishlistRoute,
   ShelvesIndexRoute: ShelvesIndexRoute,
   ShelvesBooksIdRoute: ShelvesBooksIdRoute,
@@ -1971,15 +2358,19 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   VaultRoute: VaultRoute,
   ApiImgRoute: ApiImgRoute,
+  ApiReadingWeekRoute: ApiReadingWeekRoute,
+  CollectionsIdRoute: CollectionsIdRoute,
   CompassYearRoute: CompassYearRoute,
   LoginSplatRoute: LoginSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,
+  CollectionsIndexRoute: CollectionsIndexRoute,
   CompassIndexRoute: CompassIndexRoute,
   ApiAiOrganizeRoute: ApiAiOrganizeRoute,
   ApiAiStatusRoute: ApiAiStatusRoute,
   ApiArticlesExtractRoute: ApiArticlesExtractRoute,
   ApiArticlesImportRoute: ApiArticlesImportRoute,
   ApiArticlesLinkRoute: ApiArticlesLinkRoute,
+  ApiCollectionsReplaceArticleRoute: ApiCollectionsReplaceArticleRoute,
   ApiCompassLogsRoute: ApiCompassLogsRoute,
   ApiCompassRetroRoute: ApiCompassRetroRoute,
   ApiCompassReviewPackRoute: ApiCompassReviewPackRoute,
@@ -2001,14 +2392,18 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNarrationsIdRoute: ApiNarrationsIdRouteWithChildren,
   ApiNarrationsRunRoute: ApiNarrationsRunRoute,
   ApiReadingLinksSuggestionsRoute: ApiReadingLinksSuggestionsRoute,
+  ApiSharedShelvesJoinRoute: ApiSharedShelvesJoinRoute,
+  ApiSharedShelvesPreviewRoute: ApiSharedShelvesPreviewRoute,
   ApiShelvesCountsRoute: ApiShelvesCountsRoute,
   CompassGoalIdRoute: CompassGoalIdRoute,
   CompassQQuarterRoute: CompassQQuarterRoute,
   ApiAllowanceIndexRoute: ApiAllowanceIndexRoute,
+  ApiCollectionsIndexRoute: ApiCollectionsIndexRoute,
   ApiCompassIndexRoute: ApiCompassIndexRoute,
   ApiKindleIndexRoute: ApiKindleIndexRoute,
   ApiLibraryIndexRoute: ApiLibraryIndexRoute,
   ApiReadingLinksIndexRoute: ApiReadingLinksIndexRoute,
+  ApiSharedShelvesIndexRoute: ApiSharedShelvesIndexRoute,
   ApiCompassGoalsIdRoute: ApiCompassGoalsIdRoute,
   ApiCompassHabitsIdRoute: ApiCompassHabitsIdRoute,
   ApiCompassMilestonesIdRoute: ApiCompassMilestonesIdRoute,
@@ -2019,25 +2414,36 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLibraryItemsIdRoute: ApiLibraryItemsIdRoute,
   ApiReadingLinksIdCompleteRoute: ApiReadingLinksIdCompleteRoute,
   ApiReadingLinksIdContributionRoute: ApiReadingLinksIdContributionRoute,
+  ApiSharedShelvesIdActivityRoute: ApiSharedShelvesIdActivityRoute,
+  ApiSharedShelvesIdCodeRoute: ApiSharedShelvesIdCodeRoute,
+  ApiSharedShelvesIdDuplicatesRoute: ApiSharedShelvesIdDuplicatesRoute,
+  ApiSharedShelvesIdItemsRoute: ApiSharedShelvesIdItemsRoute,
+  ApiSharedShelvesIdLeaveRoute: ApiSharedShelvesIdLeaveRoute,
   ApiShelvesTypeIdRoute: ApiShelvesTypeIdRoute,
   ApiShelvesTypeDuplicatesRoute: ApiShelvesTypeDuplicatesRoute,
   ApiShelvesBookImportRoute: ApiShelvesBookImportRoute,
   ApiShelvesMovieImportRoute: ApiShelvesMovieImportRoute,
+  ApiCollectionsIdIndexRoute: ApiCollectionsIdIndexRoute,
   ApiCompassGoalsIndexRoute: ApiCompassGoalsIndexRoute,
   ApiCompassHabitsIndexRoute: ApiCompassHabitsIndexRoute,
   ApiLibraryFoldersIndexRoute: ApiLibraryFoldersIndexRoute,
   ApiLibraryItemsIndexRoute: ApiLibraryItemsIndexRoute,
   ApiReadingLinksIdIndexRoute: ApiReadingLinksIdIndexRoute,
+  ApiSharedShelvesIdIndexRoute: ApiSharedShelvesIdIndexRoute,
   ApiShelvesTypeIndexRoute: ApiShelvesTypeIndexRoute,
   ApiAiArticlesIdAutotagRoute: ApiAiArticlesIdAutotagRoute,
   ApiAiArticlesIdOriginalRoute: ApiAiArticlesIdOriginalRoute,
   ApiAiArticlesIdRestoreOriginalRoute: ApiAiArticlesIdRestoreOriginalRoute,
   ApiAiArticlesIdSummaryRoute: ApiAiArticlesIdSummaryRoute,
   ApiAiArticlesIdTidyRoute: ApiAiArticlesIdTidyRoute,
+  ApiCollectionsIdItemsArticleIdRoute: ApiCollectionsIdItemsArticleIdRoute,
+  ApiSharedShelvesIdMembersMemberIdRoute:
+    ApiSharedShelvesIdMembersMemberIdRoute,
   ApiShelvesBookIdOverviewRoute: ApiShelvesBookIdOverviewRoute,
   ApiShelvesBookIdPageCountRoute: ApiShelvesBookIdPageCountRoute,
   ApiShelvesBookIdProgressRoute: ApiShelvesBookIdProgressRoute,
   ApiShelvesTvIdWatchedRoute: ApiShelvesTvIdWatchedRoute,
+  ApiCollectionsIdItemsIndexRoute: ApiCollectionsIdItemsIndexRoute,
   ApiShelvesTvIdEpisodesToggleRoute: ApiShelvesTvIdEpisodesToggleRoute,
   ApiShelvesTvIdSeasonsSeasonRoute: ApiShelvesTvIdSeasonsSeasonRoute,
   ApiShelvesTvIdSeasonsIndexRoute: ApiShelvesTvIdSeasonsIndexRoute,

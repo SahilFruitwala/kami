@@ -145,7 +145,7 @@ flowchart LR
 Rules that must not be broken:
 
 1. **Never trust a client-supplied user id** — only the `userId` `apiHandler` resolves from Clerk.
-2. Scope every read/write with that id (or list ownership / membership for shelves).
+2. Scope every read/write with that id. For shelves that means `requireItem`, `requireSharedShelf` or `personalLists` from `src/lib/shelf-access.server.ts`; never compare owner or member ids anywhere else.
 3. `VITE_AUTH_ENABLED=false` is fail-closed — every request is rejected. Use Clerk for local dev.
 4. Global middleware in `src/start.ts`: CSRF for `/api/*` + `clerkMiddleware()`.
 5. Per-endpoint: every JSON route is wrapped in `apiHandler` (`src/server/http.ts`), which also requires an `application/json` body on writes.
@@ -159,7 +159,7 @@ UI gates: `AppGate`, Clerk `Show`, `/login`. Image proxy `/api/img` also checks 
 ```mermaid
 flowchart TB
   subgraph Zustand
-    Lib[Articles / folders / highlights]
+    Lib[Articles / folders / highlights / collections]
     Prefs[Reader prefs / theme]
   end
 
@@ -168,7 +168,7 @@ flowchart TB
     Lookup[TMDB / Open Library / link preview]
   end
 
-  Lib <-->|library-remote outbox| SF1["/api/library, /api/articles"]
+  Lib <-->|library-remote outbox| SF1["/api/library, /api/collections, /api/articles"]
   Shelf <-->|invalidate on mutate| SF3["/api/shelves"]
   Lookup --> SF4["/api/lookup"]
 ```
@@ -180,6 +180,13 @@ flowchart TB
 | Lookups              | React Query      | External APIs with TTLs                       |
 
 **Outbox** (`src/lib/sync-queue.ts`): library writes are plain-data ops (`{ kind: "patch", id, patch }`, …). They reach the server one at a time, in the order they were made, so a retried edit never lands on top of a newer one: an op runs at once only when nothing is queued or in flight, otherwise it waits its turn. A failed op is saved to localStorage under the signed-in user's id and retried on reconnect, on the next edit, on the next boot for that same user, or from the offline pill; the ops behind it wait. An op the server refuses for good (a 4xx other than 401, 403, 408, 425 or 429, such as 404 for a deleted item) is dropped instead. Ops older than 7 days are dropped instead of replayed, and wiping the library discards the queue. The `share-save` queue is `shared`: `/share` is often a short-lived page beside other tabs, so an op is saved before it is first sent, and tabs take turns sending (Web Locks) from what is saved, so a link is neither lost nor sent twice.
+
+**Collections** go through the same library queue, because adding an article depends on it having been saved. The rules for ordering are pure functions in `src/lib/collections.ts`, run by the store at once and by the server later. A move is sent as "after this article", with the ones above it as fallbacks, never as an index or a whole list, so two tabs moving different articles both win. Every answer carries all collections; the store takes it over with the unsent collection changes replayed on top (`src/lib/library-ops.ts`), and does the same with the first page of a boot, so they survive a reload. An article still queued to be saved is shown too when a collection names it, but only once the whole library is loaded and has no row with its id or URL. Queued edits to articles are not replayed: they could hide something newer. When the server refuses a change, the list is fetched again and the reader is told. `removeItem` remembers an article's places for the session, so saving it again puts it back. `useUpNext` (`src/hooks/use-collections.ts`) picks what leads Home; on the server, `unreadInCollection` gives a collection's unread articles in order.
+
+A collection change that names an article being saved outside the queue (`persistArticleItem`) is held in memory, with every collection change made after it (to any collection), until that save settles; closing the page before then loses them. If the server keeps an article under another id than the one it was saved with, queued collection changes follow it (`newIds` in `library-remote.ts`); the row on screen, and edits to it, keep the old id until the next load.
+
+Replaying a collection change that is already in effect does nothing, but an add sent again after the article was taken out somewhere else puts it back. That takes a change still saved on the device that the server has already applied: one whose answer was lost, or one sent from the queue (made while another was being sent) when the page closed before the answer. A change sent straight away isn't saved until it fails, so closing the page then sends nothing again. A version of the app from before collections drops the collection changes it finds in the queue and sends the rest.
+**This week** (`src/server/services/reading-week.ts`): the counts on Home are made on the server, from the week's first local midnight (`dayStart` in `src/lib/compass/dates.ts`). They are cached in two halves, under "library" and "shelves", so the existing invalidation of each covers them. In the browser the query sits under the shelves keys, and the library outbox asks for it again once a write has reached the server. An archive op carries the time the reader acted, so one made offline counts in the right week.
 
 ---
 
@@ -247,7 +254,7 @@ There is no URL-carried capture: the old `?import=<base64>` links were removed b
 - **Manifest:** `public/site.webmanifest` — `start_url: /app`, standalone, 192/512 `any` + `maskable` icons (regenerate with `scripts/make-pwa-icons.py`), `share_target` (Android). iOS gets install + listening, not a share-sheet target — that needs a native client.
 - **Service worker:** hand-written `public/sw.js` (no build step; `vercel.json` serves it `no-cache`), registered in production only by `src/lib/pwa/service-worker.ts`. Pages always come from the network; offline, one kept copy of `/app` is served instead, with its own CSP header and matching nonce. That copy is fetched without cookies, because a page rendered for a signed-in user carries their session claims, and it replaces the previous one only after every asset it names is stored, so it never points at files a deploy removed. Hashed `/assets/*` are cache-first; once a user is confirmed, `SessionWatch` also stores the code for Home, Library, the reader and `/share`. `GET /api/library` is network-first with the last good JSON kept. Nothing else under `/api/`, no article bodies, no audio and nothing cross-origin is cached.
 - **Whose list it is:** `GET /api/library` answers with the verified user's id in `x-kami-user`, and the client names its user in the same request header (the server ignores it). The worker keeps a response only when the two agree and hands it back only to the same user, so one person's list can't reach another who signs in on the same browser, even when nobody signed out. The list is dropped on sign-out, account wipe, any 401, and as soon as Clerk confirms that nobody, or somebody else, is signed in (`src/components/session-watch.tsx`).
-- **Offline without Clerk:** Clerk's script and session check need its servers, so with no connection the app can't tell who is signed in and stays signed out. `AppGate` then shows a read-only list of titles (`OfflineLibraryScreen`), read straight from this device's cache for the last user Clerk confirmed here, for at most 24 hours after that confirmation (`OFFLINE_WINDOW_MS`) and never past the session's own end. `src/lib/pwa/offline-library.ts` keeps the user id, confirmation time and session end in localStorage, never a token. `SessionWatch` renews the confirmation while the app is open (every 15 minutes, on becoming visible and on reconnect), only while Clerk is `ready` and the browser is online, so an offline device can't extend its own window. When the time is up, the app asks for a connection instead, the cached list is deleted the next time KAMI runs, and the record keeps only the user id, so setting the clock back afterwards doesn't reopen it. After about a minute offline Clerk itself may vouch for the user from an old cookie (status `degraded`); the full app then opens on the cached list, but again only within that window (`useLapsedSession`); a page Clerk has already confirmed carries on while it is online. `/share` can keep a link for that same user within the window; it is sent only after Clerk confirms them again, even if the window has ended by then. `useOfflineAccess` is not a sign-in: never use it to call the server.
+- **Offline without Clerk:** Clerk's script and session check need its servers, so with no connection the app can't tell who is signed in and stays signed out. `AppGate` then shows a read-only list of titles, Up Next first (`OfflineLibraryScreen`), read straight from this device's cache for the last user Clerk confirmed here, for at most 24 hours after that confirmation (`OFFLINE_WINDOW_MS`) and never past the session's own end. `src/lib/pwa/offline-library.ts` keeps the user id, confirmation time and session end in localStorage, never a token. `SessionWatch` renews the confirmation while the app is open (every 15 minutes, on becoming visible and on reconnect), only while Clerk is `ready` and the browser is online, so an offline device can't extend its own window. When the time is up, the app asks for a connection instead, the cached list is deleted the next time KAMI runs, and the record keeps only the user id, so setting the clock back afterwards doesn't reopen it. After about a minute offline Clerk itself may vouch for the user from an old cookie (status `degraded`); the full app then opens on the cached list, but again only within that window (`useLapsedSession`); a page Clerk has already confirmed carries on while it is online. `/share` can keep a link for that same user within the window; it is sent only after Clerk confirms them again, even if the window has ended by then. `useOfflineAccess` is not a sign-in: never use it to call the server.
 - **Install nudge:** `useInstallPrompt` keeps `beforeinstallprompt`; `InstallAppNudge` shows it in Settings → Capture and once in Library tools (dismiss remembered ~14 days), with manual Add-to-Home-Screen copy where the event doesn't exist (iOS).
 
 ### Listening across the app
@@ -266,6 +273,29 @@ A future phone app uses the same endpoints as the web app:
 - **Images:** `/api/img?u=` accepts the same Bearer token.
 
 ---
+
+## Shared shelves
+
+A shelf made to be shared (`lists.shared_at`) with up to 20 people, one item type each. Default
+shelves can't be shared, and everything about one person (counts, imports, the weekly review, Compass
+links) reads `personalLists(userId)` and never sees a shared one.
+
+| Concern   | How                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access    | `shelf-access.server.ts`: a membership row **and** the owner's `sharing` flag, checked in Postgres on every request. The owner always keeps access         |
+| Roles     | Editors do anything to items. Only the owner renames, deletes, makes or revokes the code and removes people, and they can't leave (no ownership transfer)  |
+| Joining   | An 80-bit code in the link's `#fragment`, which browsers don't send to servers. The shelf's row is locked while a join checks the code and the limit       |
+| Progress  | One per shelf: status, pages and ticks stay on the item. `episodes/toggle` takes the wanted state, so two people tapping at once agree                     |
+| Compass   | Items on a shared shelf can't be linked, and changes to them skip the link hooks, so nobody moves anybody's habits                                         |
+| Freshness | Shared reads are never put in Redis. The browser refetches on focus and every 30 seconds while the page is showing                                         |
+| Privacy   | People are `{ name, isYou }`, never an email, id or picture. Remote images go through `/api/img`, so a member's image link can't log the others' addresses |
+
+An operator turns it on per person with `pnpm sharing:grant <email> on`; people they invite don't
+need it. Turning it off hides their shelves from everyone else and stops the codes; nothing is
+deleted.
+
+Not built: handing a shelf to another owner, reactions (`item_reactions` is unused) and public pages
+without sign-in (`lists.view_code` is unused, #131).
 
 ## Links into Compass
 
@@ -469,6 +499,7 @@ bucket of their own. Without them, `/api/img` fetches from the source as before.
 
 - Key shape: `quarto:v1:u:<userId>:…`
 - Read-through via `cached()` on per-user keys built with `userFeatureKey(userId, feature, …)`; writes call `invalidateUserCache(userId, feature)`, which drops only that feature ("library" | "shelves" | "journal") for that user
+- Shared shelves skip the cache: others change them, and access is checked every time
 - Oversized library snapshots skip cache
 - Lookups (TMDB, books, previews) use longer TTLs; Google Places results are never cached (its terms forbid it)
 
@@ -483,6 +514,7 @@ flowchart TB
   Root["__root.tsx<br/>QueryClient + Clerk + theme"]
   Root --> Index["/ — Landing or desk"]
   Root --> Lib["/library — AppShell"]
+  Root --> Collections["/collections, /collections/:id — AppShell"]
   Root --> Read["/read — AppGate only"]
   Root --> Movies["/shelves/movies — AppShell"]
   Root --> Series["/shelves/series — AppShell"]

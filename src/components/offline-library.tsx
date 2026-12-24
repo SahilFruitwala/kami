@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { useOnline } from "@/hooks/use-offline-user.ts";
+import type { LibraryItem } from "@/lib/library-item.ts";
 import { readOfflineLibrary, type OfflineLibrary } from "@/lib/pwa/offline-library.ts";
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -57,16 +58,22 @@ export function OfflineLibraryScreen({ userId }: { userId: string }) {
             className="mt-5 h-11 w-full rounded-full border border-line bg-surface px-4 font-sans text-base outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
           />
         ) : null}
+        {kept?.upNext && !needle ? (
+          <section className="mt-6" aria-labelledby="offline-up-next">
+            <h2 id="offline-up-next" className="font-display text-2xl break-words">
+              Up next from {kept.upNext.name}
+            </h2>
+            <ol className="mt-3 flex flex-col gap-2">
+              {kept.upNext.items.map((item) => (
+                <OfflineRow key={item.id} item={item} />
+              ))}
+            </ol>
+            <h2 className="mt-8 font-display text-2xl">Everything on the shelf</h2>
+          </section>
+        ) : null}
         <ul className="mt-4 flex flex-col gap-2">
           {items.map((item) => (
-            <li key={item.id} className="rounded-2xl bg-surface px-4 py-3">
-              <p className="font-display text-lg leading-snug break-words">{item.title}</p>
-              <p className="mt-1 font-sans text-xs text-ink-muted">
-                {[item.author, item.siteName, `${item.readingMinutes} min`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </li>
+            <OfflineRow key={item.id} item={item} />
           ))}
         </ul>
         {kept && !items.length ? (
@@ -79,5 +86,16 @@ export function OfflineLibraryScreen({ userId }: { userId: string }) {
         </Button>
       </div>
     </main>
+  );
+}
+
+function OfflineRow({ item }: { item: LibraryItem }) {
+  return (
+    <li className="rounded-2xl bg-surface px-4 py-3">
+      <p className="font-display text-lg leading-snug break-words">{item.title}</p>
+      <p className="mt-1 font-sans text-xs text-ink-muted">
+        {[item.author, item.siteName, `${item.readingMinutes} min`].filter(Boolean).join(" · ")}
+      </p>
+    </li>
   );
 }

@@ -6,6 +6,7 @@ import { SavePageDialog, TabsReviewDialog } from "@/components/library/capture-r
 import { PasteDialog } from "@/components/library/library-dialogs.tsx";
 import { TodayHabits } from "@/components/compass/today-habits.tsx";
 import { TodayDate, TodayDesk, enter } from "@/components/home/today-desk.tsx";
+import { ThisWeek } from "@/components/home/this-week.tsx";
 import { useDeskStats } from "@/hooks/use-desk-stats.ts";
 import { useCurrentUser } from "@/lib/auth/use-current-user.ts";
 import { usePasteImport } from "@/hooks/use-paste-import.ts";
@@ -236,6 +237,7 @@ function Home() {
           <TodayHabits />
         </div>
         <TodayDesk />
+        <ThisWeek />
       </div>
 
       {asking ? (

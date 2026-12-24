@@ -9,6 +9,25 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- **Collections**: named reading lists in an order you choose. Make one from Library → Collections,
+  add articles while reading or by picking several in the library, and reorder by dragging, with the
+  arrow buttons or from the keyboard. Mark one **Up Next** and its first unread article leads Home,
+  followed by the rest of the list. Archiving an article keeps its place and moves Home on to the
+  next one. Deleting a collection never deletes its articles. Collections work offline, and are
+  part of the library JSON export and import.
+- Home: **This week**, a sentence below your shelf about the articles you archived, the highlights
+  you added and the books you read further in since your week began. It uses your timezone and the
+  first day of the week set in Compass, and links to the weekly review while that is open. Archive
+  dates and book progress are kept from now on; nothing is guessed for earlier ones, and in the
+  first week it says which day counting began. Listening time is left out, because KAMI doesn't
+  record it.
+- Shelves: **shared shelves**, for accounts the operator turns on (`pnpm sharing:grant`). Make a named
+  shelf of one type, send a link or a code, and everyone who joins adds to it, changes it and shares
+  its notes and progress. Switch between it and your own shelf at the top of the page. An activity
+  list shows who did what. The owner can rename the shelf, remove people, replace or turn off the
+  invite, and delete it; anyone else can leave. Your own shelves are never shared, people see your
+  name but never your email address, and shared items can't be linked to Compass, so nobody moves
+  anyone else's habits.
 - KAMI installs as an app. Sharing a link to it (Android) opens a confirm screen, and nothing is
   saved until you tap Save. With no connection you can look through the titles in your library and
   queue shared links, which are saved when you are back online. This works for up to 24 hours after
@@ -56,6 +75,14 @@ separately in `extension/manifest.json`.
 - Article capture: RFCs, Internet-Drafts and CSS specifications come through whole (RFC 9110 was
   saved as 1% of its text), Python documentation and PEPs keep their footnotes, cross references and
   chapters called "Comments" or "Related work", and mailing-list threads are no longer cut to a line.
+- Cancelling a confirmation returns focus to the button that asked.
+- Home: the count of recent saves is labelled "saved in the last 7 days", which is what it counts.
+- Creating an account keeps the page you were headed for, as signing in already did.
+- Signing in as someone else in the same browser no longer shows the last person's shelves or
+  Compass for a moment.
+- Ticking an episode in two places at once no longer unticks it.
+- Editing a book, place or restaurant saves only what you changed, so an edit made elsewhere in the
+  meantime is kept. A page number you are typing no longer disappears when the page refreshes.
 - On phones, the mini player no longer covers the Yes / Undo notices on a series page.
 - Compass: deleting a book, a folder or a milestone, or wiping the library, also removes its links.
   They used to stay behind, listed under the habit as "A book".
@@ -90,6 +117,8 @@ separately in `extension/manifest.json`.
 
 ### Migration
 
+- Run `pnpm db:migrate`: `0036_collections.sql` adds two tables and changes nothing else. Run it
+  before the new version goes live, which reads them on every library load.
 - Run `pnpm db:migrate`: `0033_media_links.sql` widens two checks and adds two columns; no existing
   data changes. The previous version keeps working against the migrated database.
 - The trip and research tables stay in the database untouched; see

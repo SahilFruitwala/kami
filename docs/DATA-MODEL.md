@@ -18,6 +18,9 @@ erDiagram
   user ||--o| user_feature_flags : has
   user ||--o{ lists : owns
   folders ||--o{ articles : contains
+  user ||--o{ collections : owns
+  collections ||--o{ collection_items : orders
+  articles ||--o{ collection_items : "appears in"
   lists ||--o{ list_members : has
   lists ||--o{ movies : contains
   lists ||--o{ tv_shows : contains
@@ -47,6 +50,7 @@ erDiagram
     text original_html
     text tidy_state
     boolean archived
+    timestamptz archived_at
     jsonb tags
     jsonb highlights
   }
@@ -55,6 +59,8 @@ erDiagram
     text id PK
     text owner_id FK
     text type
+    boolean is_default
+    timestamptz shared_at
     text join_code UK
   }
 
@@ -101,27 +107,63 @@ Important constraints:
 - Unique `(user_id, canonical_url)` — one save per URL per user
 - Indexes on `(user_id)`, `(user_id, archived)`
 - `folder_id` → `folders` with `ON DELETE SET NULL`
+- `archived_at` is when the article was archived: set on archive, kept if it is archived again, cleared on unarchive. Null on an archived article means the date isn't known (archived before the column existed, or imported already archived). It is never filled in by guessing (0035_reading_stats.sql)
+- A highlight with `undated: true` came from an import that gave no date, so its `createdAt` is a stand-in
 - `tags` and `highlights` are **jsonb**
 - `tidy_state` (`pending` | `tidied` | `skipped` | `failed` | `restored`) and `original_html` (the body before Tidy changed it, null otherwise) — see `src/lib/tidy-state.ts` (0019_article_tidy.sql)
+
+### Collections — `collections`, `collection_items`
+
+| Table              | Purpose                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `collections`      | A reader's named list; `is_up_next` marks the one that leads Home                                                         |
+| `collection_items` | An article's place in a collection: `position` is 1..n, renumbered in one statement on every write (0036_collections.sql) |
+
+- One Up Next per user: partial unique index on `(user_id) WHERE is_up_next`
+- An article is in a collection once: primary key `(collection_id, article_id)`. No two share a place: unique `(collection_id, position)`, checked at commit
+- Both foreign keys cascade, so deleting an article takes it out of every collection and deleting a collection leaves its articles
+- "Unread" is not stored here: it is `articles.archived = false`. An archived article keeps its place
+- Writers lock in one order, so none can deadlock: user row → collections by id → articles by id → items (`src/server/services/collections.ts`). Anything that deletes articles calls `lockCollections` first
 
 ### Shelves — lists + typed items
 
 | Table                                                                    | Role                                                   |
 | ------------------------------------------------------------------------ | ------------------------------------------------------ |
 | `lists`                                                                  | Shelf container (`type`: movie, tv, book, wishlist, …) |
-| `list_members`                                                           | Shared list membership (`owner` / `editor`)            |
+| `list_members`                                                           | One row per person per shelf (`owner` / `editor`)      |
 | `movies`, `tv_shows`, `books`, `wishlist_items`, `places`, `restaurants` | Typed items (UI tabs)                                  |
 | `genres` + join tables                                                   | Genre tags for movie/TV/book                           |
 | `activity`                                                               | List activity feed                                     |
-| `item_reactions`                                                         | Per-user reactions on items                            |
+| `item_reactions`                                                         | From the older app; unused                             |
 | `watched_episodes`                                                       | Episode-level TV progress                              |
 
 Shared item fields (via `shelfBase()` in schema): `title`, `notes`, `link`, `image_url`, `status` (`to_try` \| `done` \| `abandoned`), `group_name`, `extra_metadata`, `added_by`, timestamps.
 
 Only `tv_shows` and `books` also allow `in_progress`.
 
+#### Shared shelves (0034_shared_shelves.sql)
+
+A list with `shared_at` set was made to be shared; null means personal. A default shelf can't be
+shared (`lists_shared_not_default`), and lists, members and codes left by the older app's import have
+no `shared_at`, so they open nothing. `src/lib/shelf-access.server.ts` is the only place that decides
+who may use a shelf.
+
+- Members see a shared shelf only while its **owner's** `user_feature_flags.sharing` is on.
+- `join_code`: 16 random characters, or null when joining is closed. `view_code` is unused.
+- Status, pages and `watched_episodes` belong to the item, so everyone on the shelf shares one progress.
+- `added_by` goes null when that person's account is deleted: what they added stays. Deleting the
+  owner's account deletes the shelf and everything on it.
+- `activity` has `item_id` (not a foreign key; the entry outlives the item) and `detail` (`S1E2`,
+  `Season 1`, `35%`, or the name of someone removed). It cascades with the shelf and with its author.
+
 `books.paused_at` is set when a book is paused (`abandoned`) and cleared when it leaves that status.
 Null on a paused book means the date isn't known (paused before the column existed).
+
+`books.progress_log` (jsonb) keeps where the reader was before each progress change of the last 9
+days, oldest first: `[{ at, page, percent, total }]`, where `total` is the page count at the time.
+Editing the page count of a book with a saved page also adds one. Only "This week" on Home reads it,
+to tell a book that moved forward from a corrected typo or another edition (`src/lib/book-progress.ts`).
+Null until the first change. Marks that can't be read are ignored, and dropped on the next save.
 
 `places` and `restaurants` keep `address`, `price` and `rating` (text, out of 5); `restaurants` adds
 `cuisine`. The UI shows price and rating for restaurants only. `kind`, `latitude` and `longitude` are
@@ -165,11 +207,11 @@ their link: unlinking never rewrites a streak. (0031_entity_links.sql, 0033_medi
 
 ### Misc
 
-| Table                | Role                                                                          |
-| -------------------- | ----------------------------------------------------------------------------- |
-| `user_feature_flags` | Per-user toggles: `sharing`; `ai` (library AI — default off, `pnpm ai:grant`) |
-| `rate_limits`        | Simple key/window counters                                                    |
-| `_migrations`        | Migration bookkeeping (not in Drizzle schema)                                 |
+| Table                | Role                                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user_feature_flags` | Per-user toggles, both off by default: `sharing` (make shared shelves and keep them open to others, `pnpm sharing:grant`); `ai` (library AI, `pnpm ai:grant`) |
+| `rate_limits`        | Simple key/window counters                                                                                                                                    |
+| `_migrations`        | Migration bookkeeping (not in Drizzle schema)                                                                                                                 |
 
 ---
 
@@ -201,17 +243,18 @@ Rules:
 
 - Most PKs are **text UUIDs**.
 - Article ids may start URL-derived and be rewritten server-side on conflict.
-- Always filter by `user_id` / list ownership — ids alone are not an authorization boundary.
+- Always filter by `user_id`, or go through `shelf-access.server.ts` for shelves — ids alone are not an authorization boundary.
 
 ---
 
 ## Where code touches the schema
 
-| Concern              | Module                                                                                                                                                    |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Table definitions    | `src/lib/schema.ts`                                                                                                                                       |
-| Library CRUD         | `src/server/services/library.ts`, `library-folders.ts`, `library-bulk.ts`                                                                                 |
-| Article extract/save | `src/server/services/articles.ts`                                                                                                                         |
-| Shelves CRUD         | `src/server/services/shelves.ts` (reads), `shelves-write.ts` (writes), `src/lib/shelves-db.server.ts` (helpers), `src/lib/shelves.ts` (client-safe types) |
-| Lookups / episodes   | `src/server/services/lookup.ts`, `episodes.ts`                                                                                                            |
-| DB client            | `src/lib/db.server.ts`                                                                                                                                    |
+| Concern              | Module                                                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Table definitions    | `src/lib/schema.ts`                                                                                                                                                                                                                                                      |
+| Library CRUD         | `src/server/services/library.ts`, `library-folders.ts`, `library-bulk.ts`                                                                                                                                                                                                |
+| Collections          | `src/server/services/collections.ts`, `src/lib/collections.ts` (ordering, shared with the client)                                                                                                                                                                        |
+| Article extract/save | `src/server/services/articles.ts`                                                                                                                                                                                                                                        |
+| Shelves CRUD         | `src/server/services/shelves.ts` (reads), `shelves-write.ts` (writes), `src/lib/shelves-db.server.ts` (helpers), `src/lib/shelf-access.server.ts` (who may use what), `src/server/services/shared-shelves.ts` (shared shelves), `src/lib/shelves.ts` (client-safe types) |
+| Lookups / episodes   | `src/server/services/lookup.ts`, `episodes.ts`                                                                                                                                                                                                                           |
+| DB client            | `src/lib/db.server.ts`                                                                                                                                                                                                                                                   |

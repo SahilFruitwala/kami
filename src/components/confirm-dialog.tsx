@@ -19,9 +19,18 @@ export function ConfirmHost() {
   const destructive = req?.destructive !== false;
   return (
     <Dialog open={open !== null} onOpenChange={(open) => !open && settleConfirm(false)}>
-      <DialogContent showCloseButton={false} elevated>
-        <DialogHeader>
-          <DialogTitle>{req?.title}</DialogTitle>
+      <DialogContent
+        showCloseButton={false}
+        elevated
+        finalFocus={() => {
+          const from = last.current?.returnTo;
+          // Gone with what was confirmed: whoever removed it has moved focus.
+          return from instanceof HTMLElement && from.isConnected ? from : false;
+        }}
+      >
+        {/* A title can quote a name of any length, with nowhere to break it. */}
+        <DialogHeader className="min-w-0">
+          <DialogTitle className="break-words">{req?.title}</DialogTitle>
           {req?.description ? <DialogDescription>{req.description}</DialogDescription> : null}
         </DialogHeader>
         <DialogFooter>

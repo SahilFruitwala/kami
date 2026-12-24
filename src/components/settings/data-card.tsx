@@ -11,6 +11,7 @@ import {
   toOPML,
   toVaultCsv,
 } from "@/lib/export.ts";
+import { importCollections } from "@/lib/collection-actions.ts";
 import { wipeLibraryAccount } from "@/lib/library-remote.ts";
 import { libraryApi } from "@/lib/api/library";
 import { parseBookCsv } from "@/lib/goodreads.ts";
@@ -52,7 +53,7 @@ export function DataCard() {
       // Boot omits article bodies — pull a full snapshot for a faithful export.
       const snapshot = await libraryApi.export();
       downloadBlob(
-        new Blob([toLibraryJson(snapshot.library, snapshot.folders)], {
+        new Blob([toLibraryJson(snapshot.library, snapshot.folders, snapshot.collections)], {
           type: "application/json",
         }),
         "kami-library.json",
@@ -81,12 +82,13 @@ export function DataCard() {
         }
         toast.success(`Imported ${added} works (${links.length - added} already bound)`);
       } else {
-        const { library: rows, folders: incomingFolders } = parseLibraryJson(text);
+        const { library: rows, folders: incomingFolders, collections } = parseLibraryJson(text);
         const addFolder = useLibraryStore.getState().addFolder;
         for (const f of incomingFolders) {
           if (!folders.some((x) => x.id === f.id)) addFolder(f.name);
         }
         for (const row of rows) upsertItem(row);
+        importCollections(collections);
         toast.success(`Imported ${rows.length} works from JSON`);
       }
     } catch (err) {
@@ -223,7 +225,7 @@ export function DataCard() {
       <div className="rounded-lg border border-danger/30 bg-danger/5 p-4">
         <p className="font-sans text-sm font-semibold text-danger">Danger zone</p>
         <p className="mt-1 font-body text-sm text-ink-muted">
-          Export first — this deletes every work, folder, and highlight from this device{" "}
+          Export first — this deletes every work, folder, collection, and highlight from this device{" "}
           <em>and</em> your account on the server.
         </p>
         <button

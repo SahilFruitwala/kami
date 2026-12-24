@@ -5,6 +5,7 @@ import {
   useSetShowWatched,
 } from "@/hooks/use-shelf-queries.ts";
 import { statusLabels, statusToast } from "@/lib/shelf-labels.ts";
+import { sharedProgressNote } from "@/lib/shelf-sharing.ts";
 import { isPlaceTab, type ShelfDetail } from "@/lib/shelves.ts";
 import { toastError } from "@/lib/errors";
 import { confirmAction } from "@/lib/confirm.ts";
@@ -22,7 +23,8 @@ export function useShelfItemActions(detail: ShelfDetail, onRemoved: () => void) 
     if (!done && detail.type === "tv" && detail.item.episodesWatched > 0) {
       const n = detail.item.episodesWatched;
       const ok = await confirmAction({
-        title: `Clear ${n} watched episode${n === 1 ? "" : "s"} of “${title}”?`,
+        title: `Clear ${n} watched episode${n === 1 ? "" : "s"} of “${title}”${detail.shelf ? " for everyone" : ""}?`,
+        description: detail.shelf ? sharedProgressNote(detail.shelf.name) : undefined,
         confirmLabel: "Clear",
       });
       if (!ok) return;
@@ -80,7 +82,12 @@ export function useShelfItemActions(detail: ShelfDetail, onRemoved: () => void) 
   async function remove() {
     if (
       !(await confirmAction({
-        title: `Remove “${title}” from your shelf?`,
+        title: detail.shelf
+          ? `Remove “${title}” from “${detail.shelf.name}”?`
+          : `Remove “${title}” from your shelf?`,
+        description: detail.shelf
+          ? "It goes for everyone on the shelf, with its notes and progress."
+          : undefined,
         confirmLabel: "Remove",
       }))
     )

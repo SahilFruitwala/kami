@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Link2, LoaderCircle, PenLine, Search } from "lucide-react";
+import { ArrowLeft, Link2, LoaderCircle, Lock, PenLine, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -44,6 +44,7 @@ export function AddShelfDialog({
   open,
   initialTab,
   lockType = false,
+  target,
   onClose,
   onAdded,
 }: {
@@ -51,6 +52,8 @@ export function AddShelfDialog({
   initialTab: ShelfTab;
   /** When true, hide the type tabs (used on per-type shelf pages). */
   lockType?: boolean;
+  /** Which shelf it goes on, when there is more than one. `id` is set for a shared one. */
+  target?: { id?: string; name: string; seenBy: string };
   onClose: () => void;
   onAdded: () => void;
 }) {
@@ -185,6 +188,7 @@ export function AddShelfDialog({
       try {
         const matches = await findDupes.mutateAsync({
           type,
+          shelfId: target?.id,
           title,
           tmdbId: metadata.tmdbId,
         });
@@ -205,6 +209,7 @@ export function AddShelfDialog({
       );
       await addItem.mutateAsync({
         type,
+        shelfId: target?.id,
         title: title.trim(),
         notes: notes.trim() || undefined,
         link: link.trim() || undefined,
@@ -236,6 +241,20 @@ export function AddShelfDialog({
             {!showForm || formOnly ? `Add a ${meta.label.toLowerCase()}` : "Check the details"}
           </DialogTitle>
         </DialogHeader>
+
+        {target ? (
+          <p className="flex items-start gap-2 rounded-xl bg-paper-warm px-3 py-2 font-sans text-[13px] text-ink-soft">
+            {target.id ? (
+              <Users className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              Adding to <strong className="font-semibold text-ink">{target.name}</strong>.{" "}
+              {target.seenBy}
+            </span>
+          </p>
+        ) : null}
 
         {!lockType ? (
           <div
@@ -562,7 +581,9 @@ export function AddShelfDialog({
 
             {duplicates ? (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 font-sans text-[14px]">
-                <p className="font-medium text-ink">Already on your shelf</p>
+                <p className="font-medium text-ink">
+                  {target?.id ? `Already on ${target.name}` : "Already on your shelf"}
+                </p>
                 <ul className="mt-1.5 space-y-0.5 text-ink-soft">
                   {duplicates.matches.map((m) => (
                     <li key={m.id}>

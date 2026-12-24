@@ -111,10 +111,12 @@ export const shelvesApi = {
     episodes: (id: string, season: number) =>
       http.get<EpisodeRow[]>(`${show(id)}/seasons/${seg(season)}`),
 
-    toggleEpisode: (id: string, season: number, number: number) =>
+    /** `watched` is how it should end up, not "flip it": someone else may have ticked it already. */
+    toggleEpisode: (id: string, season: number, number: number, watched: boolean) =>
       http.post<{ watched: boolean; links: LinkOutcome }>(`${show(id)}/episodes/toggle`, {
         season,
         number,
+        watched,
       }),
 
     setSeasonWatched: (id: string, season: number, numbers: number[], watched: boolean) =>

@@ -19,6 +19,7 @@ export function useShelfFilters(tab: ShelfTab, search: ShelvesSearch, pageSize: 
   const urlSearch: ShelvesSearch = {
     q: query ? query : undefined,
     status: status === defaultStatus(tab) ? undefined : status,
+    shelf: search.shelf,
   };
 
   useEffect(() => {
@@ -28,12 +29,13 @@ export function useShelfFilters(tab: ShelfTab, search: ShelvesSearch, pageSize: 
         search: {
           q: query ? query : undefined,
           status: status === defaultStatus(tab) ? undefined : status,
+          shelf: search.shelf,
         },
         replace: true,
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [tab, query, status, navigate]);
+  }, [tab, query, status, search.shelf, navigate]);
 
   useEffect(() => setLimit(pageSize), [tab, status, deferredQuery, pageSize]);
 

@@ -1,4 +1,5 @@
 import type { Folder, Highlight, LibraryItem } from "./library-item.ts";
+import type { Collection } from "./collections.ts";
 import { articleIdFromUrl } from "./library-item.ts";
 
 /** Shared import/export helpers: library JSON, OPML, vault CSV, duplicates. */
@@ -12,9 +13,20 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function toLibraryJson(library: LibraryItem[], folders: Folder[]): string {
+export function toLibraryJson(
+  library: LibraryItem[],
+  folders: Folder[],
+  collections: Collection[] = [],
+): string {
   return JSON.stringify(
-    { app: "kami", version: 1, exportedAt: new Date().toISOString(), library, folders },
+    {
+      app: "kami",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      library,
+      folders,
+      collections,
+    },
     null,
     2,
   );
@@ -58,12 +70,20 @@ export function parseOPML(text: string): ImportedLink[] {
   return out;
 }
 
-type ImportedLibrary = { library: LibraryItem[]; folders: Folder[] };
+/** A collection from an export file. Its id is the exporter's, so it isn't kept. */
+export type ImportedCollection = { name: string; isUpNext: boolean; articleIds: string[] };
+
+type ImportedLibrary = {
+  library: LibraryItem[];
+  folders: Folder[];
+  collections: ImportedCollection[];
+};
 
 export function parseLibraryJson(text: string): ImportedLibrary {
   const parsed = JSON.parse(text) as {
     library?: unknown;
     folders?: unknown;
+    collections?: unknown;
   };
   if (!parsed || !Array.isArray(parsed.library)) {
     throw new Error("That JSON is not a Kami library export.");
@@ -75,7 +95,16 @@ export function parseLibraryJson(text: string): ImportedLibrary {
   const folders = Array.isArray(parsed.folders)
     ? (parsed.folders as Folder[]).filter((f) => f && typeof f.id === "string")
     : [];
-  return { library, folders };
+  // Only articles that are in the file: nothing else is known to exist.
+  const known = new Set(library.map((row) => row.id));
+  const collections = (Array.isArray(parsed.collections) ? parsed.collections : []).flatMap(
+    (row: Partial<Collection> | null) => {
+      if (!row || typeof row.name !== "string" || !Array.isArray(row.articleIds)) return [];
+      const articleIds = row.articleIds.filter((id) => known.has(id));
+      return [{ name: row.name, isUpNext: row.isUpNext === true, articleIds }];
+    },
+  );
+  return { library, folders, collections };
 }
 
 /** Minimal link-only row for imported URLs — the reader fetches a clean copy on open. */

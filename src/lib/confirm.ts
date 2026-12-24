@@ -13,7 +13,11 @@ type ConfirmOptions = {
   destructive?: boolean;
 };
 
-type Request = ConfirmOptions & { resolve: (ok: boolean) => void };
+type Request = ConfirmOptions & {
+  resolve: (ok: boolean) => void;
+  /** What had focus when it was asked, to go back to. */
+  returnTo: Element | null;
+};
 
 let current: Request | null = null;
 let hostMounted = 0;
@@ -31,7 +35,8 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
   }
   // A new request supersedes one still open (treated as cancelled).
   current?.resolve(false);
-  return new Promise((resolve) => setCurrent({ ...options, resolve }));
+  const returnTo = typeof document === "undefined" ? null : (document.activeElement ?? null);
+  return new Promise((resolve) => setCurrent({ ...options, resolve, returnTo }));
 }
 
 export function subscribeConfirm(fn: () => void) {
@@ -50,6 +55,6 @@ export function settleConfirm(ok: boolean) {
   req.resolve(ok);
 }
 
-export function currentConfirm(): Readonly<ConfirmOptions> | null {
+export function currentConfirm(): Readonly<ConfirmOptions & Pick<Request, "returnTo">> | null {
   return current;
 }

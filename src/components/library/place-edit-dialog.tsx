@@ -12,11 +12,16 @@ import { Input } from "@/components/ui/input.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { PlaceFields, type PlaceFieldValues } from "@/components/library/place-fields.tsx";
 import { useUpdatePlace } from "@/hooks/use-shelf-queries.ts";
+import { changedFields } from "@/lib/changed-fields.ts";
 import { errorMessage } from "@/lib/errors";
 import { previewImageSrc } from "@/lib/image-url.ts";
 import type { PlaceTab, ShelfDetail } from "@/lib/shelves.ts";
 
 type PlaceDetail = Extract<ShelfDetail, { type: PlaceTab }>;
+
+type EditedPlace = { title: string } & Partial<
+  Record<"notes" | "link" | "imageUrl" | "address" | "cuisine" | "price" | "rating", string | null>
+>;
 
 /** Edit a place's or restaurant's record; its status is changed on the page. */
 export function PlaceEditDialog({
@@ -47,7 +52,8 @@ export function PlaceEditDialog({
 function EditForm({ detail, onDone }: { detail: PlaceDetail; onDone: () => void }) {
   const save = useUpdatePlace();
   const fieldId = useId();
-  const { item } = detail;
+  // As it was on opening: `detail` may be refetched while the form is open.
+  const [{ item, type }] = useState(detail);
   const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.notes ?? "");
   const [link, setLink] = useState(item.link ?? "");
@@ -57,7 +63,7 @@ function EditForm({ detail, onDone }: { detail: PlaceDetail; onDone: () => void 
   const [broken, setBroken] = useState<string | null>(null);
   const [place, setPlace] = useState<PlaceFieldValues>({
     address: item.address ?? "",
-    cuisine: detail.type === "restaurant" ? (detail.item.cuisine ?? "") : "",
+    cuisine: "cuisine" in item ? (item.cuisine ?? "") : "",
     price: item.price ?? "",
     rating: item.rating ?? "",
   });
@@ -67,29 +73,26 @@ function EditForm({ detail, onDone }: { detail: PlaceDetail; onDone: () => void 
     e.preventDefault();
     setError("");
     if (!title.trim()) return setError("It needs a name.");
+    const record = (r: EditedPlace) => ({
+      title: r.title.trim(),
+      notes: r.notes?.trim() || null,
+      link: r.link?.trim() || null,
+      imageUrl: r.imageUrl?.trim() || null,
+      address: r.address?.trim() || null,
+      cuisine: r.cuisine?.trim() || null,
+      price: r.price?.trim() || null,
+      rating: r.rating?.trim() || null,
+    });
+    // Only what was changed here, so someone else's edits to the rest are kept.
+    const fields = changedFields(
+      record(item),
+      record({ title, notes, link, imageUrl: image, ...place }),
+    );
     try {
-      await save.mutateAsync({
-        type: detail.type,
-        id: item.id,
-        fields: {
-          title: title.trim(),
-          notes: notes.trim() || null,
-          link: link.trim() || null,
-          imageUrl: image.trim() || null,
-          address: place.address,
-          ...(detail.type === "restaurant"
-            ? {
-                cuisine: place.cuisine,
-                price: place.price,
-                // Imported rows may hold a rating the form wouldn't accept; leave it be.
-                rating: place.rating === (item.rating ?? "") ? undefined : place.rating,
-              }
-            : {}),
-        },
-      });
+      if (Object.keys(fields).length > 0) await save.mutateAsync({ type, id: item.id, fields });
       onDone();
     } catch (err) {
-      setError(errorMessage(err, `Couldn't save the ${detail.type}.`));
+      setError(errorMessage(err, `Couldn't save the ${type}.`));
     }
   }
 
@@ -110,7 +113,7 @@ function EditForm({ detail, onDone }: { detail: PlaceDetail; onDone: () => void 
         />
       </div>
       <PlaceFields
-        tab={detail.type}
+        tab={type}
         idPrefix={fieldId}
         values={place}
         onChange={(field, value) => setPlace((p) => ({ ...p, [field]: value }))}

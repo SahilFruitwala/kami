@@ -104,6 +104,24 @@ export function localDay(timeZone: string, at = new Date()): IsoDay {
   }
 }
 
+/**
+ * The instant `day` begins in an IANA zone: the first minute whose local day is
+ * `day`. Searched rather than computed from an offset, because offsets change
+ * with DST and in some zones midnight itself is skipped.
+ */
+export function dayStart(timeZone: string, day: IsoDay): Date {
+  const MINUTE = 60_000;
+  // Zones run from UTC+14 to UTC-12.
+  let before = toMs(day) / MINUTE - 15 * 60;
+  let after = toMs(day) / MINUTE + 13 * 60;
+  while (after - before > 1) {
+    const mid = Math.floor((before + after) / 2);
+    if (localDay(timeZone, new Date(mid * MINUTE)) >= day) after = mid;
+    else before = mid;
+  }
+  return new Date(after * MINUTE);
+}
+
 export function isValidTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone });

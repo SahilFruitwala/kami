@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { OfflineLibraryScreen } from "@/components/offline-library.tsx";
-import { useClearLibrarySession, useLibraryBoot } from "@/hooks/use-library-boot";
+import {
+  useClearLibrarySession,
+  useForgetPreviousUser,
+  useLibraryBoot,
+} from "@/hooks/use-library-boot";
 import {
   useLapsedSession,
   useOfflineAccess,
@@ -27,6 +31,7 @@ export function AppGate({ children }: { children: React.ReactNode }) {
 
   // Starts (or reuses) the per-user boot; never blocks this render.
   useLibraryBoot(isPending || lapsed ? undefined : userId);
+  useForgetPreviousUser(isPending ? undefined : userId);
 
   useEffect(() => {
     if (!isPending && !userId && !cutOff) clearSession();

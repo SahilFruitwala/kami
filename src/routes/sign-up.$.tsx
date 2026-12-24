@@ -1,8 +1,10 @@
-import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { SignUp } from "@clerk/tanstack-react-start";
 import { KAMI_GLYPH } from "@/components/kami.tsx";
 import { ThemeToggle } from "@/components/theme-toggle.tsx";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { authPath, currentReturnPath } from "@/lib/auth/return-path";
 
 /**
  * Catch-all under `/sign-up` for Clerk path steps (`/sign-up/verify-email-address`,
@@ -15,6 +17,14 @@ export const Route = createFileRoute("/sign-up/$")({
 
 function SignUpPage() {
   const { user, isPending } = useCurrentUserState();
+  const router = useRouter();
+  // Read once: Clerk's later steps (`/sign-up/verify-email-address`) may drop the query.
+  const [next] = useState(currentReturnPath);
+
+  // Raw history replace: `next` is a checked same-origin path whose search the typed router can't know.
+  useEffect(() => {
+    if (user) router.history.replace(next);
+  }, [user, next, router]);
 
   if (isPending) {
     return (
@@ -26,9 +36,7 @@ function SignUpPage() {
     );
   }
 
-  if (user) {
-    return <Navigate to="/app" />;
-  }
+  if (user) return null;
 
   return (
     <main className="relative min-h-dvh overflow-x-hidden bg-paper text-ink">
@@ -60,7 +68,7 @@ function SignUpPage() {
           in sync.
         </p>
         <div className="mt-8 flex justify-center">
-          <SignUp path="/sign-up" signInUrl="/login" fallbackRedirectUrl="/app" />
+          <SignUp path="/sign-up" signInUrl={authPath("/login", next)} fallbackRedirectUrl={next} />
         </div>
         <p className="mt-6 text-xs text-ink-muted">
           Sign in or create an account with Clerk. Your library stays private to this app.
