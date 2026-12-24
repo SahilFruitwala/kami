@@ -18,3 +18,15 @@ export function safeReturnPath(raw: unknown, fallback = "/app"): string {
     return fallback;
   }
 }
+
+/** Where this sign-in or sign-up page should lead: a safe `?redirect_url=`, else `/app`. */
+export function currentReturnPath(): string {
+  if (typeof window === "undefined") return "/app";
+  return safeReturnPath(new URLSearchParams(window.location.search).get("redirect_url"));
+}
+
+/** Link to signing in or up that keeps where the visitor was headed. */
+export function authPath(page: "/login" | "/sign-up", next: string): string {
+  const safe = safeReturnPath(next);
+  return safe === "/app" ? page : `${page}?redirect_url=${encodeURIComponent(safe)}`;
+}

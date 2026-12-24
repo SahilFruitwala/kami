@@ -9,5 +9,5 @@ export const Route = createFileRoute("/shelves/places/")({
 
 function PlacesShelfPage() {
   const search = Route.useSearch();
-  return <MediaShelfView key="place" tab="place" search={search} />;
+  return <MediaShelfView key={`place:${search.shelf ?? ""}`} tab="place" search={search} />;
 }

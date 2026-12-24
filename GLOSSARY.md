@@ -1,6 +1,6 @@
 # Kami
 
-A calm personal reading library: saved articles, shelves and habits for a single reader.
+A calm personal reading library: saved articles, shelves and habits for a single reader, who can share a shelf made for sharing.
 
 ## Language
 
@@ -51,6 +51,24 @@ _Avoid_: Hold, lock
 **Deepgram balance**:
 The money left in the operator's Deepgram account, which pays for every narration regardless of who asked for it. Never shown in the app.
 _Avoid_: Credits, remaining credit
+
+### Shelves
+
+**Shared shelf**:
+A named shelf of one type, made to be shared, whose members see and change the same items, notes and progress. Never one of a reader's own shelves.
+_Avoid_: Group, team, shared list, public shelf
+
+**Shelf owner**:
+The member who made a shared shelf; the only one who can rename or delete it, remove people or change its join code.
+_Avoid_: Admin, owner (on its own, where the operator could be meant)
+
+**Editor**:
+Any other member of a shared shelf; can add, change and remove items, and leave.
+_Avoid_: Guest, collaborator, viewer
+
+**Join code**:
+The secret, shown as a link or as 16 characters, that lets a signed-in user join a shared shelf until the shelf owner replaces it or turns it off.
+_Avoid_: Password, token, view code
 
 ### People
 

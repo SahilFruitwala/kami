@@ -195,6 +195,7 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
         folderId: existing?.folderId ?? item.folderId ?? null,
         highlights: existing?.highlights?.length ? existing.highlights : (item.highlights ?? []),
         archived: existing?.archived ?? item.archived,
+        archivedAt: (existing ?? item).archivedAt ?? null,
         favorited: existing?.favorited ?? item.favorited ?? false,
         note: existing?.note || item.note || "",
       };
@@ -221,8 +222,13 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
     }
   },
   archiveItem: (id, archived) => {
-    set((state) => ({ library: mapItem(state.library, id, (row) => ({ ...row, archived })) }));
-    remoteSync((m) => m.syncArchiveItem(id, archived));
+    const at = Date.now();
+    set((state) => ({
+      library: mapItem(state.library, id, (row) =>
+        row.archived === archived ? row : { ...row, archived, archivedAt: archived ? at : null },
+      ),
+    }));
+    remoteSync((m) => m.syncArchiveItem(id, archived, at));
   },
   removeItem: (id) => {
     const places = placesOf(get().collections, id);

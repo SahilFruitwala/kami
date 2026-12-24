@@ -31,6 +31,8 @@ const RATE_LIMITS = {
   import: { limit: 20_000, windowSeconds: 3600 },
   /** EPUB downloads and sends to Kindle (each fetches images; a send uses the mail quota). */
   kindle: { limit: 40, windowSeconds: 3600 },
+  /** Join codes looked up or used, right or wrong (joining from a link takes two). */
+  join: { limit: 20, windowSeconds: 600 },
 } as const;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
@@ -40,7 +42,8 @@ export type RateLimitBucket = keyof typeof RATE_LIMITS;
  * our storage. If the limiter itself is down these fail *closed*: a database
  * blip must not become an unmetered window on someone else's bill. Everything
  * else fails open so normal reading/saving keeps working (a refused
- * `imageStore` still shows the image; it just isn't kept).
+ * `imageStore` still shows the image; it just isn't kept). `join` is here so
+ * codes can't be guessed while the limiter is down.
  */
 const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set([
   "ai",
@@ -48,6 +51,7 @@ const FAIL_CLOSED: ReadonlySet<RateLimitBucket> = new Set([
   "places",
   "imageStore",
   "kindle",
+  "join",
 ]);
 
 export class RateLimitError extends Error {
@@ -67,7 +71,7 @@ export function windowStart(nowSeconds: number, windowSeconds: number): number {
  * Count `cost` requests against `bucket` for `userId`; throws
  * `RateLimitError` once the window's budget is exceeded. Database errors fail
  * open (logged) so a transient blip never blocks normal use — except for the
- * paid buckets in `FAIL_CLOSED`.
+ * buckets in `FAIL_CLOSED`.
  */
 export async function enforceRateLimit(
   userId: string,
@@ -97,7 +101,7 @@ export async function enforceRateLimit(
     used = Number(result.rows[0]?.count ?? 0);
   } catch (err) {
     if (FAIL_CLOSED.has(bucket)) {
-      console.error(`[rate-limit] check failed, refusing paid "${bucket}" request:`, err);
+      console.error(`[rate-limit] check failed, refusing "${bucket}" request:`, err);
       throw new RateLimitError(60);
     }
     console.warn("[rate-limit] check failed, allowing request:", err);

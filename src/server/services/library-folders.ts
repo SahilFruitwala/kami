@@ -3,6 +3,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { LibrarySnapshot } from "@/lib/api/types";
 import { invalidateUserCache } from "@/lib/cache.server.ts";
+import { knownArchiveDate } from "@/lib/archive-date.ts";
 import { getDb } from "@/lib/db.server";
 import { articles, collections, entityLinks, folders } from "@/lib/schema";
 import {
@@ -233,6 +234,7 @@ export async function importLibrarySnapshot(
             published: item.published,
             savedAt: new Date(item.savedAt),
             archived: item.archived,
+            archivedAt: knownArchiveDate(item),
             favorited: item.favorited,
             note: item.note,
             folderId,

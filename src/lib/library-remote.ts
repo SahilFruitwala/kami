@@ -17,6 +17,7 @@ import {
   replayOnCollections,
   type LibraryOp,
 } from "@/lib/library-ops";
+import { getAppQueryClient, queryKeys } from "@/lib/query-client";
 import { useLibraryStore } from "@/lib/store";
 import { clampLibraryItem, type Folder, type LibraryItem } from "@/lib/library-item";
 import { discardShareSaves, startShareSaveQueue, stopShareSaveQueue } from "@/lib/share-save-queue";
@@ -25,7 +26,23 @@ import { createSyncQueue, localOnceFlag } from "@/lib/sync-queue";
 const LEGACY_KEY = "quarto-library";
 const MIGRATED_FLAG = "quarto-library-migrated-v1";
 
-function runLibraryOp(op: LibraryOp): Promise<unknown> {
+async function runLibraryOp(op: LibraryOp): Promise<void> {
+  await sendLibraryOp(op);
+  if (op.kind === "upsert" || op.kind === "remove" || op.kind === "patch") refreshThisWeek();
+}
+
+let weekTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** "This week" on Home counts on the server, so look again once a write has landed there. */
+function refreshThisWeek() {
+  clearTimeout(weekTimer);
+  // One look after a burst: an outbox can send many writes in a row.
+  weekTimer = setTimeout(() => {
+    void getAppQueryClient().invalidateQueries({ queryKey: queryKeys.shelves.week() });
+  }, 250);
+}
+
+function sendLibraryOp(op: LibraryOp): Promise<unknown> {
   if (isCollectionOp(op)) return runCollectionOp(op);
   switch (op.kind) {
     case "upsert": {
@@ -33,7 +50,12 @@ function runLibraryOp(op: LibraryOp): Promise<unknown> {
       return libraryApi.items.upsert(op.item).then(learn);
     }
     case "patch":
-      return libraryApi.items.patch(op.id, op.patch);
+      return libraryApi.items.patch(
+        op.id,
+        op.at === undefined
+          ? op.patch
+          : { ...op.patch, archivedAgoMs: Math.max(0, Date.now() - op.at) },
+      );
     case "remove":
       return libraryApi.items.remove(op.id);
     case "tags":
@@ -487,8 +509,8 @@ export async function persistArticleItem(item: LibraryItem): Promise<LibraryItem
   return saved;
 }
 
-export function syncArchiveItem(id: string, archived: boolean) {
-  sync("archive", { kind: "patch", id, patch: { archived } });
+export function syncArchiveItem(id: string, archived: boolean, at = Date.now()) {
+  sync("archive", { kind: "patch", id, patch: { archived }, ...(archived ? { at } : {}) });
 }
 
 export function syncRemoveItem(id: string) {

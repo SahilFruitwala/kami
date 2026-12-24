@@ -65,6 +65,12 @@ export const queryKeys = {
   shelves: {
     all: ["shelves"] as const,
     counts: () => [...queryKeys.shelves.all, "counts"] as const,
+    /**
+     * "This week" on Home. Under shelves so every shelf write refreshes its books;
+     * library writes refresh it from `library-remote.ts`.
+     */
+    week: (userId?: string) =>
+      [...queryKeys.shelves.all, "week", ...(userId ? [userId] : [])] as const,
     list: (args: { type: ShelfTab; status?: ItemStatus; query: string; limit: number }) =>
       [
         ...queryKeys.shelves.all,
@@ -80,6 +86,20 @@ export const queryKeys = {
     episodesAll: (itemId: string) => [...queryKeys.shelves.all, "episodes", itemId] as const,
     episodes: (itemId: string, season: number) =>
       [...queryKeys.shelves.all, "episodes", itemId, season] as const,
+    /** Every shared shelf you belong to. */
+    shared: () => [...queryKeys.shelves.all, "shared"] as const,
+    sharedShelf: (id: string) => [...queryKeys.shelves.all, "shared-shelf", id] as const,
+    sharedItems: (id: string, args: { status?: ItemStatus; query: string; limit: number }) =>
+      [
+        ...queryKeys.shelves.sharedShelf(id),
+        "items",
+        args.status ?? "all",
+        args.query,
+        args.limit,
+      ] as const,
+    sharedActivity: (id: string, limit: number) =>
+      [...queryKeys.shelves.sharedShelf(id), "activity", limit] as const,
+    invite: (code: string) => [...queryKeys.shelves.all, "invite", code] as const,
     pageCount: (bookId: string) => [...queryKeys.shelves.all, "page-count", bookId] as const,
   },
   lookup: {
@@ -96,6 +116,28 @@ export const queryKeys = {
       [...queryKeys.lookup.all, "watch-providers-batch", kind, tmdbIds.join(",")] as const,
   },
 } as const;
+
+/** Everything under these belongs to one person: shelves, Compass, the links between them, Kindle settings. */
+const PERSONAL_QUERIES = [
+  queryKeys.shelves.all,
+  queryKeys.compass.all,
+  queryKeys.compass.reviewPack,
+  queryKeys.readingLinks.all,
+  ["reading-link-notices"],
+  ["book-overview"],
+  queryKeys.kindle.all,
+] as const;
+
+/**
+ * Forget one person's shelves and Compass, so the next one to use this browser
+ * never sees them. Queries on screen start again from nothing.
+ */
+export function forgetPersonalQueries(client: QueryClient) {
+  for (const queryKey of PERSONAL_QUERIES) {
+    client.removeQueries({ queryKey, type: "inactive" });
+    void client.resetQueries({ queryKey });
+  }
+}
 
 /** Invalidate every shelves list/count after an add (⌘K or Add dialog). */
 export function invalidateShelves(client: QueryClient) {

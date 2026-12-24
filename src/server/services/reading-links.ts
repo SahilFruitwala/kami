@@ -41,7 +41,7 @@ import {
   watchedEpisodes,
   type CompassHabitRow,
 } from "@/lib/schema";
-import { findOwnedItem } from "@/lib/shelves-db.server";
+import { findPersonalItem } from "@/lib/shelf-access.server.ts";
 import { badRequest, notFound } from "@/server/http";
 import { clockFor } from "@/server/services/compass";
 
@@ -191,7 +191,7 @@ export async function suggestLinks(
   userId: string,
   q: z.output<typeof suggestionQuery>,
 ): Promise<LinkSuggestion[]> {
-  const book = await findOwnedItem(userId, "book", q.bookId);
+  const book = await findPersonalItem(userId, "book", q.bookId);
   if (!book || book.status !== "in_progress") return [];
 
   const db = await getDb();
@@ -261,7 +261,8 @@ export async function createLink(
   const db = await getDb();
 
   if (input.sourceType !== "folder") {
-    if (!(await findOwnedItem(userId, input.sourceType, input.sourceId)))
+    // Only things on your own shelves: on a shared one, someone else's tick would move your habits.
+    if (!(await findPersonalItem(userId, input.sourceType, input.sourceId)))
       throw notFound(`${SOURCE_NAMES[input.sourceType]} not found.`);
   } else {
     const [folder] = await db
@@ -680,13 +681,13 @@ export async function applyContribution(
     throw badRequest("This can be changed for today and the 6 days before only.");
   }
   if ("items" in input) {
-    const source = await findOwnedItem(userId, link.sourceType as MediaType, link.sourceId);
+    const source = await findPersonalItem(userId, link.sourceType as MediaType, link.sourceId);
     if (!source) throw notFound("That isn't on your shelf any more.");
     const change = input.counted ? { add: input.items } : { drop: input.items };
     await syncItems(db, link, { today, day: input.day, label: source.title, ...change });
     return;
   }
-  const book = await findOwnedItem(userId, "book", link.sourceId);
+  const book = await findPersonalItem(userId, "book", link.sourceId);
   await addReading(db, link, habit.id, input.day, input.delta, input.unit, book?.title ?? "A book");
 }
 

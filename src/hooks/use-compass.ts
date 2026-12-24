@@ -17,7 +17,7 @@ import { queryKeys } from "@/lib/query-client.ts";
 
 const KEY = queryKeys.compass.all;
 
-const browserZone = () => {
+export const browserZone = () => {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
@@ -166,6 +166,20 @@ export function useSaveReview() {
       ),
     onError: (err) => toast.error(errorMessage(err, "Couldn't save the review.")),
   });
+}
+
+/**
+ * The week whose review Compass is showing today, or null: it opens Friday to
+ * Tuesday, and only once there is a goal or a habit. Null too while Compass
+ * loads, or if it can't.
+ */
+export function useOpenReviewWeek(): IsoDay | null {
+  const { data } = useQuery({
+    queryKey: KEY,
+    queryFn: () => compassApi.get(),
+    select: (snap) => (snap.goals.length || snap.habits.length ? snap.rhythm.reviewWeek : null),
+  });
+  return data ?? null;
 }
 
 /** What the weekly review suggests looking at. Quiet if it fails: the review works without it. */

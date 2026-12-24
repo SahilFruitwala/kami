@@ -1,5 +1,5 @@
 import "@tanstack/react-start/server-only";
-import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { JsonRow } from "@/lib/api/types";
 import {
@@ -21,11 +21,14 @@ import {
   restaurants,
   tvShowGenres,
   tvShows,
+  user,
   watchedEpisodes,
   wishlistItems,
 } from "@/lib/schema";
 
 import { SHELF_TABS, type ShelfCard, type ShelfDetail, type ShelfTab } from "@/lib/shelves.ts";
+import { findItemAccess, personalLists } from "@/lib/shelf-access.server.ts";
+import { publicName, type ItemShelf } from "@/lib/shelf-sharing.ts";
 import { shelfStatus, shelfType, tableForType } from "@/lib/shelves-db.server.ts";
 import { notFound } from "@/server/http";
 
@@ -65,7 +68,7 @@ export async function getShelfCounts(userId: string): Promise<Record<ShelfTab, n
           .select({ value: count() })
           .from(table)
           .innerJoin(lists, eq(table.listId, lists.id))
-          .where(eq(lists.ownerId, userId));
+          .where(personalLists(userId));
         return [tab, Number(row?.value ?? 0)] as const;
       }),
     );
@@ -148,8 +151,41 @@ function toCard<K extends ShelfKind>(type: K, row: ShelfRow[ShelfKind]): ShelfCa
   };
 }
 
-export async function listShelfItems(userId: string, data: ShelfListArgs): Promise<ShelfCard[]> {
+/** A page of cards from the shelves matching `onShelf`, newest first. */
+export async function shelfCards(
+  onShelf: SQL | undefined,
+  data: ShelfListArgs,
+): Promise<ShelfCard[]> {
+  const db = await getDb();
+  const table = tableForType(data.type);
   const q = data.q.trim();
+  const pattern = `%${q}%`;
+  const search = !q
+    ? undefined
+    : data.type === "book"
+      ? or(ilike(books.title, pattern), ilike(books.author, pattern))
+      : data.type === "restaurant"
+        ? or(
+            ilike(restaurants.title, pattern),
+            ilike(restaurants.cuisine, pattern),
+            ilike(restaurants.address, pattern),
+          )
+        : data.type === "place"
+          ? or(ilike(places.title, pattern), ilike(places.address, pattern))
+          : ilike(table.title, pattern);
+  const rows = await db
+    .select({ item: table })
+    .from(table)
+    .innerJoin(lists, eq(table.listId, lists.id))
+    .where(and(onShelf, data.status ? eq(table.status, data.status) : undefined, search))
+    .orderBy(desc(table.createdAt))
+    .limit(data.limit)
+    .offset(data.offset);
+  return rows.map(({ item }) => toCard(data.type, item));
+}
+
+/** The user's own shelf of one type. Shared shelves have their own list (`shared-shelves.ts`). */
+export async function listShelfItems(userId: string, data: ShelfListArgs): Promise<ShelfCard[]> {
   // Filtered shelf lists are re-queried on every tab switch / keystroke.
   // Cache per user + filter for 60s; shelf writes invalidate the prefix.
   return cached(
@@ -159,46 +195,31 @@ export async function listShelfItems(userId: string, data: ShelfListArgs): Promi
       "list",
       data.type,
       data.status ?? "all",
-      hashKeyPart(`${normalizeCacheQuery(q)}:${data.limit}:${data.offset}`),
+      hashKeyPart(`${normalizeCacheQuery(data.q)}:${data.limit}:${data.offset}`),
     ),
     CacheTTL.shelfReads,
-    async (): Promise<ShelfCard[]> => {
-      const db = await getDb();
-      const table = tableForType(data.type);
-      const pattern = `%${q}%`;
-      const search = !q
-        ? undefined
-        : data.type === "book"
-          ? or(ilike(books.title, pattern), ilike(books.author, pattern))
-          : data.type === "restaurant"
-            ? or(
-                ilike(restaurants.title, pattern),
-                ilike(restaurants.cuisine, pattern),
-                ilike(restaurants.address, pattern),
-              )
-            : data.type === "place"
-              ? or(ilike(places.title, pattern), ilike(places.address, pattern))
-              : ilike(table.title, pattern);
-      const rows = await db
-        .select({ item: table })
-        .from(table)
-        .innerJoin(lists, eq(table.listId, lists.id))
-        .where(
-          and(
-            eq(lists.ownerId, userId),
-            data.status ? eq(table.status, data.status) : undefined,
-            search,
-          ),
-        )
-        .orderBy(desc(table.createdAt))
-        .limit(data.limit)
-        .offset(data.offset);
-      return rows.map(({ item }) => toCard(data.type, item));
-    },
+    () => shelfCards(personalLists(userId), data),
   );
 }
 
-/** Folio detail for one shelf item — owner-scoped, null when not yours. */
+/** Genre names of a movie, series or book. */
+async function genresOf(type: "movie" | "tv" | "book", id: string): Promise<string[]> {
+  const db = await getDb();
+  const [link, itemId] =
+    type === "movie"
+      ? ([movieGenres, movieGenres.movieId] as const)
+      : type === "tv"
+        ? ([tvShowGenres, tvShowGenres.tvShowId] as const)
+        : ([bookGenres, bookGenres.bookId] as const);
+  const rows = await db
+    .select({ name: genres.name })
+    .from(link)
+    .innerJoin(genres, eq(link.genreId, genres.id))
+    .where(eq(itemId, id));
+  return rows.map((r) => r.name);
+}
+
+/** Folio detail for one item on a shelf the user can use; 404 otherwise. */
 export async function getShelfItem(
   userId: string,
   data: z.output<typeof shelfItemParams>,
@@ -209,91 +230,59 @@ export async function getShelfItem(
     userFeatureKey(userId, "shelves", "detail", data.type, data.id),
     CacheTTL.shelfReads,
     async (): Promise<ShelfDetail | null> => {
+      const access = await findItemAccess(userId, data.type, data.id);
+      if (!access) return null;
       const db = await getDb();
-      const owner = eq(lists.ownerId, userId);
+      const table = tableForType(data.type);
+      const [row] = await db.select().from(table).where(eq(table.id, data.id)).limit(1);
+      if (!row) return null;
 
-      if (data.type === "movie") {
-        const rows = await db
-          .select()
-          .from(movies)
-          .innerJoin(lists, eq(movies.listId, lists.id))
-          .where(and(owner, eq(movies.id, data.id)))
-          .limit(1);
-        if (!rows[0]) return null;
-        const g = await db
-          .select({ name: genres.name })
-          .from(movieGenres)
-          .innerJoin(genres, eq(movieGenres.genreId, genres.id))
-          .where(eq(movieGenres.movieId, data.id));
-        return { type: "movie", item: jsonRow(rows[0].movies), genres: g.map((r) => r.name) };
-      }
-      if (data.type === "tv") {
-        const rows = await db
-          .select()
-          .from(tvShows)
-          .innerJoin(lists, eq(tvShows.listId, lists.id))
-          .where(and(owner, eq(tvShows.id, data.id)))
-          .limit(1);
-        if (!rows[0]) return null;
-        const g = await db
-          .select({ name: genres.name })
-          .from(tvShowGenres)
-          .innerJoin(genres, eq(tvShowGenres.genreId, genres.id))
-          .where(eq(tvShowGenres.tvShowId, data.id));
-        const [{ value: ticked }] = await db
-          .select({ value: count() })
-          .from(watchedEpisodes)
-          .where(eq(watchedEpisodes.itemId, data.id));
-        return {
-          type: "tv",
-          item: jsonRow(rows[0].tv_shows),
-          genres: g.map((r) => r.name),
-          episodesTicked: Number(ticked ?? 0),
+      let shelf: ItemShelf | null = null;
+      // The progress log only feeds "This week"; no page shows it.
+      let item = data.type === "book" ? ({ ...row, progressLog: null } as typeof row) : row;
+      if (access.shared) {
+        const [by] = row.addedBy
+          ? await db.select({ name: user.name }).from(user).where(eq(user.id, row.addedBy)).limit(1)
+          : [];
+        shelf = {
+          id: access.listId,
+          name: access.listName,
+          role: access.role,
+          addedBy: by ? { name: publicName(by.name), isYou: row.addedBy === userId } : null,
         };
+        // Account ids stay on the server.
+        item = { ...item, addedBy: null };
       }
-      if (data.type === "book") {
-        const rows = await db
-          .select()
-          .from(books)
-          .innerJoin(lists, eq(books.listId, lists.id))
-          .where(and(owner, eq(books.id, data.id)))
-          .limit(1);
-        if (!rows[0]) return null;
-        const g = await db
-          .select({ name: genres.name })
-          .from(bookGenres)
-          .innerJoin(genres, eq(bookGenres.genreId, genres.id))
-          .where(eq(bookGenres.bookId, data.id));
-        return { type: "book", item: jsonRow(rows[0].books), genres: g.map((r) => r.name) };
+
+      switch (data.type) {
+        case "movie":
+        case "book":
+          return {
+            type: data.type,
+            item: jsonRow(item),
+            genres: await genresOf(data.type, data.id),
+            shelf,
+            // `tableForType(type)` returns this type's table, so the row matches `type`.
+          } as ShelfDetail;
+        case "tv": {
+          const [{ value: ticked }] = await db
+            .select({ value: count() })
+            .from(watchedEpisodes)
+            .where(eq(watchedEpisodes.itemId, data.id));
+          return {
+            type: "tv",
+            item: jsonRow(item as ShelfRow["tv"]),
+            genres: await genresOf("tv", data.id),
+            episodesTicked: Number(ticked ?? 0),
+            shelf,
+          };
+        }
+        default:
+          return { type: data.type, item: jsonRow(item), shelf } as ShelfDetail;
       }
-      if (data.type === "place") {
-        const rows = await db
-          .select()
-          .from(places)
-          .innerJoin(lists, eq(places.listId, lists.id))
-          .where(and(owner, eq(places.id, data.id)))
-          .limit(1);
-        return rows[0] ? { type: "place", item: jsonRow(rows[0].places) } : null;
-      }
-      if (data.type === "restaurant") {
-        const rows = await db
-          .select()
-          .from(restaurants)
-          .innerJoin(lists, eq(restaurants.listId, lists.id))
-          .where(and(owner, eq(restaurants.id, data.id)))
-          .limit(1);
-        return rows[0] ? { type: "restaurant", item: jsonRow(rows[0].restaurants) } : null;
-      }
-      const rows = await db
-        .select()
-        .from(wishlistItems)
-        .innerJoin(lists, eq(wishlistItems.listId, lists.id))
-        .where(and(owner, eq(wishlistItems.id, data.id)))
-        .limit(1);
-      if (!rows[0]) return null;
-      return { type: "wishlist", item: jsonRow(rows[0].wishlist_items) };
     },
-    { skipCache: (detail) => detail === null },
+    // What a shared shelf shows depends on everyone on it, and on still being let in.
+    { skipCache: (detail) => detail === null || detail.shelf !== null },
   );
   if (!detail) throw notFound("Item not found");
   return detail;

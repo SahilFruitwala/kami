@@ -8,9 +8,9 @@ REST endpoints served under `/api/*`. Each is a thin wrapper (see `src/routes/ap
 - **Same-site only:** state-changing requests must come from the app's own origin.
 - **Bodies:** `application/json`, validated with Zod schemas in `src/lib/api/schemas/`. Other content types get `415`.
 - **Verbs:** `GET` reads, `POST` creates/actions, `PATCH` partial update, `PUT` replace, `DELETE` removes.
-- **Errors:** JSON `{ "error": "message" }` with a meaningful status (`400`, `401`, `404` for missing-or-not-yours, `409`, `415`, `429`). Successful writes with no payload return `204`.
+- **Errors:** JSON `{ "error": "message" }` with a meaningful status (`400`, `401`, `403` when you may see something but not manage it, `404` for missing-or-not-yours, `409`, `415`, `429`). Successful writes with no payload return `204`.
 - **Rate limits:** lookup and extract endpoints are rate limited per user (`429`).
-- **Scoping:** all data is scoped to the authenticated user.
+- **Scoping:** all data is scoped to the authenticated user, plus the shared shelves they belong to.
 
 Path parameters are written `:name`. For exact request/response shapes read the linked route file and its schema.
 
@@ -117,6 +117,10 @@ reached (reported in `warnings`); highlights are capped like the reader's. With
 Response `{ imported, skipped, errors: [{ url, error }], warnings }`. Rate limited per
 row on its own `import` budget (a dry run costs a tenth).
 
+`PATCH /api/library/items/:id` with `archived: true` dates the archiving. A change sent late can add
+`archivedAgoMs`, how long ago the reader made it (an age, so a wrong device clock doesn't matter). It
+is kept between 0 and 7 days and never before the article was saved; without it, the date is now.
+
 | Method   | Path                        | Source                                    |
 | -------- | --------------------------- | ----------------------------------------- |
 | `POST`   | `/api/library/bulk`         | `src/routes/api/library/bulk.ts`          |
@@ -164,7 +168,7 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 
 ### shelves
 
-`:type` is `movie`, `tv`, `book`, `wishlist`, `place` or `restaurant`. `PATCH /api/shelves/:type/:id` takes `{ status }`, or a full record edit for books, places and restaurants (`placeEditBody`: `title`, `notes`, `link`, `imageUrl`, plus optional `address`, `cuisine`, `price`, `rating`). `POST` takes those last four in `metadata`. A place's `link` or `imageUrl` that isn't http(s) is a `400`.
+`:type` is `movie`, `tv`, `book`, `wishlist`, `place` or `restaurant`. `PATCH /api/shelves/:type/:id` takes `{ status }`, or an edit of a book (`bookEditBody`), place or restaurant (`placeEditBody`). In an edit, a field left out is left alone, and `null` or blank clears it, so send only what changed: two people editing different fields then both keep their changes. An edit with nothing for that type is a `400`. `POST` takes a place's `address`, `cuisine`, `price` and `rating` in `metadata`. A place's `link` or `imageUrl` that isn't http(s) is a `400`.
 
 | Method   | Path                                  | Source                                             |
 | -------- | ------------------------------------- | -------------------------------------------------- |
@@ -185,6 +189,41 @@ Owner-only (404 for anyone else). `POST /api/narrations/:id` takes an optional `
 | `PUT`    | `/api/shelves/tv/:id/seasons/:season` | `src/routes/api/shelves/tv/$id/seasons/$season.ts` |
 | `GET`    | `/api/shelves/tv/:id/seasons`         | `src/routes/api/shelves/tv/$id/seasons/index.ts`   |
 | `PUT`    | `/api/shelves/tv/:id/watched`         | `src/routes/api/shelves/tv/$id/watched.ts`         |
+
+These serve one person's own shelves. Some details concern [shared shelves](#shared-shelves):
+
+- The routes that take an item id (`/:type/:id` and everything below it) also work for an item on a shared shelf you belong to; the shelf is worked out from the item. The type-wide ones (list, add, duplicates, counts, imports) are for your own shelves only.
+- `GET /api/shelves/:type/:id` has `shelf`: `null` on your own shelf, else `{ id, name, role, addedBy: { name, isYou } | null }`.
+- `PUT /api/shelves/book/:id/progress` by page takes `currentPage` and, optionally, `pageCount`; without it the book's own count is used (`400` if it has none).
+- `episodes/toggle` takes an optional `watched`: the state the episode should end up in. Without it the tick is flipped, as before.
+
+### shared-shelves
+
+Shelves made to be shared with up to 20 people. `:id` is the shelf, `:memberId` comes from the shelf's `members`. Anyone who isn't a member gets `404`; an editor gets `403` from the owner's actions.
+
+| Method   | Path                                        | Who    | Source                                                   |
+| -------- | ------------------------------------------- | ------ | -------------------------------------------------------- |
+| `GET`    | `/api/shared-shelves`                       | anyone | `src/routes/api/shared-shelves/index.ts`                 |
+| `POST`   | `/api/shared-shelves`                       | flag   | `src/routes/api/shared-shelves/index.ts`                 |
+| `POST`   | `/api/shared-shelves/preview`               | anyone | `src/routes/api/shared-shelves/preview.ts`               |
+| `POST`   | `/api/shared-shelves/join`                  | anyone | `src/routes/api/shared-shelves/join.ts`                  |
+| `GET`    | `/api/shared-shelves/:id`                   | member | `src/routes/api/shared-shelves/$id/index.ts`             |
+| `PATCH`  | `/api/shared-shelves/:id`                   | owner  | `src/routes/api/shared-shelves/$id/index.ts`             |
+| `DELETE` | `/api/shared-shelves/:id`                   | owner  | `src/routes/api/shared-shelves/$id/index.ts`             |
+| `GET`    | `/api/shared-shelves/:id/items`             | member | `src/routes/api/shared-shelves/$id/items.ts`             |
+| `POST`   | `/api/shared-shelves/:id/items`             | member | `src/routes/api/shared-shelves/$id/items.ts`             |
+| `GET`    | `/api/shared-shelves/:id/duplicates`        | member | `src/routes/api/shared-shelves/$id/duplicates.ts`        |
+| `GET`    | `/api/shared-shelves/:id/activity`          | member | `src/routes/api/shared-shelves/$id/activity.ts`          |
+| `POST`   | `/api/shared-shelves/:id/code`              | owner  | `src/routes/api/shared-shelves/$id/code.ts`              |
+| `DELETE` | `/api/shared-shelves/:id/code`              | owner  | `src/routes/api/shared-shelves/$id/code.ts`              |
+| `POST`   | `/api/shared-shelves/:id/leave`             | editor | `src/routes/api/shared-shelves/$id/leave.ts`             |
+| `DELETE` | `/api/shared-shelves/:id/members/:memberId` | owner  | `src/routes/api/shared-shelves/$id/members/$memberId.ts` |
+
+`GET /api/shared-shelves` returns `{ canCreate, shelves }`; `canCreate` is the caller's `user_feature_flags.sharing` (`pnpm sharing:grant <email> on`). While the **owner's** flag is off, a shelf is a `404` for everyone else and its code doesn't work. The person invited needs no flag.
+
+`POST …/code` makes a join code or replaces it (the old one stops at once); `DELETE …/code` leaves the shelf without one. Removing a member replaces a code that is active. `DELETE …/members/:memberId` returns `{ removed, codeReplaced }`: someone who had already left is `removed: false`, and the code is still replaced. A member of a different shelf is a `404`. Only the owner is sent the code. `preview` and `join` take `{ code }` (a code or a whole invite link) and share a limit of 20 calls per 10 minutes; unknown, replaced, revoked and switched-off codes give the same `404`. A full shelf is a `409`.
+
+People appear as `{ name, isYou }`. Email addresses, account ids and profile pictures are never returned, and someone whose stored name is blank or contains an `@` is "A member".
 
 ### compass
 
@@ -212,6 +251,14 @@ Habit create/patch bodies take an optional `startedOn` (up to 8 weeks back) to b
 
 `GET /api/compass/review-pack` returns what the weekly review suggests, at most three of each: `paused` books (`pausedOn` is null when the date isn't known), the oldest `inbox` articles and unfinished `seasons`. It only reads. Series come from TMDB and are left out when it is slow or down.
 
+### reading-week
+
+`GET /api/reading-week?timezone=` counts what the reader did since their week began, for "This week" on Home: `{ today, weekStart, archived, highlights, books, countedFrom }`. `timezone` is an IANA name; without a valid one, the zone saved in Compass is used. The week starts on the day set in Compass. `archived` counts articles archived this week and still archived, `highlights` those added and still kept, `books` different books further on than when the week began, or read again since. Two known limits: a progress typo from last week that is put right this week counts, and a highlight's date comes from the clock of the device it was made on. `countedFrom` is a day only in the week KAMI began keeping these dates, for accounts older than that; otherwise null.
+
+| Method | Path                | Source                           |
+| ------ | ------------------- | -------------------------------- |
+| `GET`  | `/api/reading-week` | `src/routes/api/reading-week.ts` |
+
 ### reading-links
 
 | Method   | Path                                  | Source                                             |
@@ -233,7 +280,7 @@ Opt-in links into Compass. A link has a source, a target (a done / not-done habi
 | `movie`  | it is watched                | it is watched              |
 | `folder` | an article in it is archived | never                      |
 
-`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and shelf status (folders have none). Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link.
+`GET` takes `sourceType` + `sourceId` for a source's links, or `targetType` + `targetId` for what feeds a habit or milestone; each link carries the source's title and shelf status (folders have none). Something on a shared shelf can't be linked (`404`), so one person's update never moves anyone's habits. Folder links are `auto` or `off` only. `GET /api/reading-links/suggestions?bookId=` lists habits a finished book fed, offered for a book being read; it never creates a link.
 
 `PUT /api/shelves/book/:id/progress`, `PATCH /api/shelves/:type/:id` (books, series and movies, when that finishes or unfinishes them) and the three series writes (`episodes/toggle`, `PUT …/seasons/:season`, `PUT …/watched`) return `links: { applied, suggestions, changed? }`: what `auto` links did, what `ask` links offer, and whether a habit's days changed without either. With no links both lists are empty. Marking a book read completes milestones only.
 

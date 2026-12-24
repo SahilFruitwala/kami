@@ -1,5 +1,6 @@
 import { desc, sql } from "drizzle-orm";
 import {
+  check,
   boolean,
   date,
   index,
@@ -14,6 +15,7 @@ import {
   uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { ProgressMark } from "./book-progress.ts";
 
 /**
  * Local user mirror for Clerk identities.
@@ -68,6 +70,8 @@ export const articles = pgTable(
     published: text("published"),
     savedAt: timestamp("saved_at", { withTimezone: true }).notNull().defaultNow(),
     archived: boolean("archived").notNull().default(false),
+    /** When it was archived (0035_reading_stats.sql). Null when it isn't, or the date is unknown. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     favorited: boolean("favorited").notNull().default(false),
     note: text("note").notNull().default(""),
     folderId: text("folder_id").references(() => folders.id, { onDelete: "set null" }),
@@ -176,8 +180,17 @@ export const lists = pgTable(
     viewCode: text("view_code").unique(),
     isDefault: boolean("is_default").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Set when this was made as a shared shelf (0034_shared_shelves.sql). Null
+     * means personal: its members and codes, if the older app left any, count
+     * for nothing. Read it through `shelf-access.server.ts`.
+     */
+    sharedAt: timestamp("shared_at", { withTimezone: true }),
   },
-  (t) => [index("lists_owner_idx").on(t.ownerId)],
+  (t) => [
+    index("lists_owner_idx").on(t.ownerId),
+    check("lists_shared_not_default", sql`${t.sharedAt} is null or not ${t.isDefault}`),
+  ],
 );
 
 export const listMembers = pgTable(
@@ -193,7 +206,11 @@ export const listMembers = pgTable(
     role: text("role").notNull().default("editor").$type<"owner" | "editor">(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("list_members_list_idx").on(t.listId), index("list_members_user_idx").on(t.userId)],
+  (t) => [
+    index("list_members_list_idx").on(t.listId),
+    index("list_members_user_idx").on(t.userId),
+    uniqueIndex("list_members_list_user_uidx").on(t.listId, t.userId),
+  ],
 );
 
 function shelfBase() {
@@ -210,9 +227,8 @@ function shelfBase() {
     status: text("status").notNull().default("to_try").$type<ItemStatus>(),
     groupName: text("group_name"),
     extraMetadata: jsonb("extra_metadata").$type<ItemMetadata>().notNull().default({}),
-    addedBy: text("added_by")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null once that person's account is gone; what they added to a shared shelf stays. */
+    addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   };
@@ -278,6 +294,8 @@ export const books = pgTable("books", {
   progressPercent: integer("progress_percent").notNull().default(0),
   /** When the book was paused (0033_media_links.sql). Null when it isn't, or the date is unknown. */
   pausedAt: timestamp("paused_at", { withTimezone: true }),
+  /** Where the reader was before each recent change (0035_reading_stats.sql, `lib/book-progress.ts`). */
+  progressLog: jsonb("progress_log").$type<ProgressMark[]>(),
 });
 
 export const places = pgTable("places", {
@@ -349,8 +367,17 @@ export const ACTIVITY_ACTIONS = [
   "reverted",
   "removed",
   "joined",
+  // Shared shelves only, from here on (0034_shared_shelves.sql).
+  "created",
+  "started",
+  "progress",
+  "watched",
+  "unwatched",
+  "edited",
+  "left",
+  "member_removed",
 ] as const;
-type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
+export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
 export const activity = pgTable(
   "activity",
@@ -365,9 +392,16 @@ export const activity = pgTable(
     action: text("action").notNull().$type<ActivityAction>(),
     itemTitle: text("item_title"),
     itemType: text("item_type").$type<ItemType>(),
+    /** No foreign key: the entry outlives the item. Null on older rows and batch imports. */
+    itemId: text("item_id"),
+    /** What exactly: "S1E2", "Season 1", "35%", or who was removed. */
+    detail: text("detail"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("activity_list_idx").on(t.listId)],
+  (t) => [
+    index("activity_list_idx").on(t.listId),
+    index("activity_list_created_idx").on(t.listId, t.createdAt.desc(), t.id.desc()),
+  ],
 );
 
 const itemReactions = pgTable(

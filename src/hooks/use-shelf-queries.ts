@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lookupApi } from "@/lib/api/lookup";
+import { sharedShelvesApi } from "@/lib/api/shared-shelves";
 import {
   shelvesApi,
   type BookEdit,
@@ -25,17 +26,31 @@ export function useShelfCounts() {
 
 export const SHELF_PAGE_SIZE = 12;
 
+/**
+ * Options for anything on a shared shelf: other people change it, so it is
+ * fetched again on focus and every half minute (only while the page is showing).
+ */
+export const LIVE = { staleTime: 5_000, refetchOnWindowFocus: true, refetchInterval: 30_000 };
+
+/** A page of your own shelf, or with `shelfId` of a shared one. */
 export function useShelfItems(args: {
   type: ShelfTab;
+  shelfId?: string;
   status?: ItemStatus;
   query: string;
   limit?: number;
 }) {
   const limit = args.limit ?? SHELF_PAGE_SIZE;
+  const { type, shelfId, status, query } = args;
   return useQuery({
-    queryKey: queryKeys.shelves.list({ ...args, limit }),
+    ...(shelfId ? LIVE : {}),
+    queryKey: shelfId
+      ? queryKeys.shelves.sharedItems(shelfId, { status, query, limit })
+      : queryKeys.shelves.list({ type, status, query, limit }),
     queryFn: () =>
-      shelvesApi.list(args.type, { status: args.status, query: args.query, limit, offset: 0 }),
+      shelfId
+        ? sharedShelvesApi.items(shelfId, { status, query, limit })
+        : shelvesApi.list(type, { status, query, limit, offset: 0 }),
     placeholderData: (prev) => prev,
   });
 }
@@ -45,6 +60,10 @@ export function useShelfDetail(type: ShelfTab, id: string | null) {
     queryKey: queryKeys.shelves.detail(type, id ?? ""),
     queryFn: () => shelvesApi.get(type, id!),
     enabled: Boolean(id),
+    // `LIVE` once it turns out to be on a shared shelf.
+    staleTime: (q) => (q.state.data?.shelf ? LIVE.staleTime : 30_000),
+    refetchOnWindowFocus: (q) => Boolean(q.state.data?.shelf),
+    refetchInterval: (q) => (q.state.data?.shelf ? LIVE.refetchInterval : false),
   });
 }
 
@@ -131,16 +150,22 @@ export function useFetchLinkPreview() {
 export function useAddShelfItem() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ type, ...input }: NewShelfItem & { type: ShelfType }) =>
-      shelvesApi.add(type, input),
+    mutationFn: ({
+      type,
+      shelfId,
+      ...input
+    }: NewShelfItem & { type: ShelfType; shelfId?: string }) =>
+      shelfId ? sharedShelvesApi.add(shelfId, input) : shelvesApi.add(type, input),
     onSuccess: () => invalidateShelves(client),
   });
 }
 
 export function useFindShelfDuplicates() {
   return useMutation({
-    mutationFn: (data: { type: ShelfTab; title: string; tmdbId?: string }) =>
-      shelvesApi.duplicates(data.type, data.title, data.tmdbId),
+    mutationFn: (data: { type: ShelfTab; shelfId?: string; title: string; tmdbId?: string }) =>
+      data.shelfId
+        ? sharedShelvesApi.duplicates(data.shelfId, data.title, data.tmdbId)
+        : shelvesApi.duplicates(data.type, data.title, data.tmdbId),
   });
 }
 
@@ -170,24 +195,27 @@ export function useDeleteShelfItem() {
   });
 }
 
-export function useShowSeasons(itemId: string | null) {
+/** `shared`: the series is on a shared shelf, so others tick it too. */
+export function useShowSeasons(itemId: string | null, shared = false) {
   return useQuery({
     queryKey: queryKeys.shelves.seasons(itemId ?? ""),
     queryFn: () => shelvesApi.tv.seasons(itemId!),
     enabled: Boolean(itemId),
     staleTime: 60 * 60_000,
+    ...(shared ? LIVE : {}),
   });
 }
 
-const seasonEpisodesQuery = (itemId: string, season: number) => ({
+const seasonEpisodesQuery = (itemId: string, season: number, shared = false) => ({
   queryKey: queryKeys.shelves.episodes(itemId, season),
   queryFn: () => shelvesApi.tv.episodes(itemId, season),
-  staleTime: 60 * 60_000,
+  staleTime: shared ? LIVE.staleTime : 60 * 60_000,
 });
 
-export function useSeasonEpisodes(itemId: string | null, season: number | null) {
+export function useSeasonEpisodes(itemId: string | null, season: number | null, shared = false) {
   return useQuery({
-    ...seasonEpisodesQuery(itemId ?? "", season ?? -1),
+    ...(shared ? LIVE : {}),
+    ...seasonEpisodesQuery(itemId ?? "", season ?? -1, shared),
     enabled: Boolean(itemId) && season != null,
   });
 }
@@ -201,8 +229,8 @@ export function useFetchSeasonEpisodes() {
 export function useToggleEpisode(itemId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (data: { season: number; number: number }) =>
-      shelvesApi.tv.toggleEpisode(itemId, data.season, data.number),
+    mutationFn: (data: { season: number; number: number; watched: boolean }) =>
+      shelvesApi.tv.toggleEpisode(itemId, data.season, data.number, data.watched),
     onError: (e) => toastError(e, "Couldn't update episodes."),
     onSuccess: (res) => {
       announceLinks(client, itemId, res.links);

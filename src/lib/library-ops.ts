@@ -11,7 +11,8 @@ import type { Folder, LibraryItem } from "@/lib/library-item";
 /** Library writes as data, so the outbox can be saved and replayed after a reload. */
 export type LibraryOp =
   | { kind: "upsert"; item: LibraryItem }
-  | { kind: "patch"; id: string; patch: LibraryItemPatch }
+  /** `at`: when the reader made the change, for one that is dated (archiving). */
+  | { kind: "patch"; id: string; patch: LibraryItemPatch; at?: number }
   | { kind: "remove"; id: string }
   | { kind: "tags"; op: LibraryTagOp }
   | { kind: "folderAdd"; folder: Folder }
