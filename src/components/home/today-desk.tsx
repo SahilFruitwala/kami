@@ -10,6 +10,7 @@ import {
   useNarrationPlayer,
   writeLastArticleId,
 } from "@/lib/narration-player.ts";
+import { SessionImage } from "@/components/session-image.tsx";
 import { useLibraryBoot } from "@/hooks/use-library-boot.ts";
 import { useCurrentUser } from "@/lib/auth/use-current-user.ts";
 import { useUpNext } from "@/hooks/use-collections.ts";
@@ -46,7 +47,12 @@ export function Cover({ item, size = "md" }: { item: LibraryItem; size?: "md" | 
   return (
     <div className={`rd-cover rd-cover--${size}`} style={coverStyle(topic + item.id)}>
       {item.heroImage ? (
-        <img className="rd-cover-img" src={previewImageSrc(item.heroImage)} alt="" loading="lazy" />
+        <SessionImage
+          className="rd-cover-img"
+          src={previewImageSrc(item.heroImage)}
+          alt=""
+          loading="lazy"
+        />
       ) : null}
       <small>{topic === "unsorted" ? item.siteName || "Article" : cap(topic)}</small>
       <h4>{item.title}</h4>

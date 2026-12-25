@@ -120,9 +120,13 @@ function greeting(name: string | null, now = new Date()) {
   );
 }
 
+/** Inside <AppShell>, which knows who the page is for before Clerk has loaded. */
+function Greeting() {
+  return greeting(useCurrentUser()?.displayName ?? null);
+}
+
 function Home() {
   const navigate = Route.useNavigate();
-  const user = useCurrentUser();
   const waiting = useDeskStats().inbox;
 
   /** Chosen for the captured page; kept so the manual Paste fallback uses it too. */
@@ -224,7 +228,9 @@ function Home() {
         <div className="rd-home-head rd-enter" style={enter(0)}>
           <div>
             <p className="rd-eyebrow">Your reading desk</p>
-            <h1 className="rd-display">{greeting(user?.displayName ?? null)}</h1>
+            <h1 className="rd-display">
+              <Greeting />
+            </h1>
           </div>
           <TodayDate waiting={waiting} />
         </div>

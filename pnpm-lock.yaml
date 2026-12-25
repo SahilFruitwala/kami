@@ -138,6 +138,9 @@ importers:
         specifier: ^5.0.0
         version: 5.0.15(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
     devDependencies:
+      '@clerk/shared':
+        specifier: ^4.39.0
+        version: 4.39.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@eslint/js':
         specifier: ^9.20.0
         version: 9.39.5

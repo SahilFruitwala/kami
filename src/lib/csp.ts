@@ -3,7 +3,9 @@
  * middleware in `src/start.ts` (not `vercel.json`): every page gets a fresh
  * nonce, so `script-src` needs no `'unsafe-inline'`. The router passes the
  * nonce to TanStack's hydration scripts, Clerk's init state and the theme
- * script (`router.options.ssr.nonce`).
+ * script (`router.options.ssr.nonce`). Pages rendered at build time can't have
+ * one, so they list the hash of each of their inline scripts instead
+ * (`scripts/prerender.mjs`).
  */
 
 const CLERK_HOSTS = [
@@ -13,11 +15,20 @@ const CLERK_HOSTS = [
 ];
 
 export function contentSecurityPolicy(nonce: string): string {
+  return policy([`'nonce-${nonce}'`]);
+}
+
+/** The same policy for a fixed page: `hashes` are `sha256-…` of its inline scripts. */
+export function staticContentSecurityPolicy(hashes: readonly string[]): string {
+  return policy(hashes.map((hash) => `'${hash}'`));
+}
+
+function policy(inlineScripts: readonly string[]): string {
   return [
     "default-src 'self'",
     [
       "script-src 'self'",
-      `'nonce-${nonce}'`,
+      ...inlineScripts,
       ...CLERK_HOSTS,
       "https://challenges.cloudflare.com",
       "https://*.protect.clerk.com",

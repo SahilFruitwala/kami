@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { OfflineLibraryScreen } from "@/components/offline-library.tsx";
 import {
@@ -12,26 +12,48 @@ import {
   useOnline,
   useOnReconnect,
 } from "@/hooks/use-offline-user";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { sessionUnreachable, showingTo } from "@/lib/auth/session-gate";
+import { ExpectedUser, useCurrentUserState, type AppUser } from "@/lib/auth/use-current-user";
 import { errorMessage } from "@/lib/errors";
-import { lastOfflineUser } from "@/lib/pwa/offline-library.ts";
+import { forgetOfflineUser, lastOfflineUser, readExpectedUser } from "@/lib/pwa/offline-library.ts";
 
 /**
  * Session gate shared by every app page. Auth-only: sends signed-out visitors
  * to login and renders children as soon as the session resolves. The library
  * boots in the background so pages that don't need it (Home capture) never
  * wait on it; pages that do opt in via <LibraryGate>.
+ *
+ * While Clerk loads, a returning reader already sees the page, as the last
+ * user Clerk confirmed on this device: that is no more than the offline list
+ * would show them, and requests wait for Clerk's word (`session-gate.ts`).
  */
 export function AppGate({ children }: { children: React.ReactNode }) {
   const { user, isPending } = useCurrentUserState();
   const lapsed = useLapsedSession(user?.id);
-  const userId = user?.id;
   const clearSession = useClearLibrarySession();
   const { cutOff, userId: offlineUser } = useOfflineAccess();
 
+  const [expected] = useState(readExpected);
+  const early = isPending && !cutOff ? expected : null;
+  if (early) showingTo(early.id);
+  const userId = user?.id ?? early?.id;
+  // Shown to one person, and it is another who is signed in: start clean.
+  const [shown, setShown] = useState<string | null>(null);
+  if (early && shown !== early.id) setShown(early.id);
+  const mistaken = Boolean(user && shown && user.id !== shown);
+  useEffect(() => {
+    if (!mistaken) return;
+    forgetOfflineUser();
+    window.location.reload();
+  }, [mistaken]);
+
+  useEffect(() => {
+    if (cutOff) sessionUnreachable();
+  }, [cutOff]);
+
   // Starts (or reuses) the per-user boot; never blocks this render.
-  useLibraryBoot(isPending || lapsed ? undefined : userId);
-  useForgetPreviousUser(isPending ? undefined : userId);
+  useLibraryBoot(lapsed || mistaken ? undefined : userId);
+  useForgetPreviousUser(userId);
 
   useEffect(() => {
     if (!isPending && !userId && !cutOff) clearSession();
@@ -49,15 +71,27 @@ export function AppGate({ children }: { children: React.ReactNode }) {
     return <NeedsConnection />;
   }
 
-  if (isPending) {
+  if (mistaken || (isPending && !early)) {
     return <GateLoading label="Checking your session…" />;
   }
 
-  if (!user) {
+  if (!user && !early) {
     return <Navigate to="/login/$" />;
   }
 
-  return <>{children}</>;
+  return <ExpectedUser.Provider value={early}>{children}</ExpectedUser.Provider>;
+}
+
+function readExpected(): AppUser | null {
+  const kept = readExpectedUser();
+  if (!kept) return null;
+  return {
+    id: kept.id,
+    displayName: kept.name,
+    primaryEmail: null,
+    profileImageUrl: null,
+    isDevFallback: false,
+  };
 }
 
 /** Clerk can't be reached, and this device has nothing it may show without it. */

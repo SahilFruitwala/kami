@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 
 const mem = new Map();
 const localStorage = {
@@ -130,5 +130,76 @@ describe("library boot", () => {
     assert.ok(mem.get("kami-outbox:share-save:u1"));
     await remote.wipeLibraryAccount();
     assert.equal(mem.get("kami-outbox:share-save:u1"), undefined);
+  });
+});
+
+describe("library boot with a copy on this device", () => {
+  const ids = () => useLibraryStore.getState().library.map((a) => a.id);
+  /** The kept copy: a0 to a4 as they are, plus `extra`. */
+  const keep = (...extra) => {
+    const body = {
+      library: [...Array.from({ length: 5 }, (_, i) => item(i)), ...extra],
+      folders: [{ id: "f1", name: "Reading" }],
+      nextCursor: null,
+      total: 5 + extra.length,
+    };
+    globalThis.caches = {
+      has: async () => true,
+      delete: async () => true,
+      open: async () => ({
+        keys: async () => [new Request("https://kami.test/api/library?limit=100")],
+        match: async () => Response.json(body, { headers: { "x-kami-user": "u1" } }),
+      }),
+    };
+  };
+  let release;
+  beforeEach(() => {
+    remote.clearLibraryLocal();
+    total = 5;
+    gate = new Promise((r) => (release = r));
+  });
+  afterEach(() => {
+    delete globalThis.caches;
+    gate = null;
+    total = 5;
+  });
+
+  it("shows it before the server answers, then what the server has", async () => {
+    // Since then a9 was deleted elsewhere and a5 was saved.
+    keep(item(9));
+    total = 6;
+    await remote.bootstrapLibraryFromServer("u1");
+    assert.deepEqual(ids(), ["a0", "a1", "a2", "a3", "a4", "a9"]);
+    release();
+    await settle();
+    assert.deepEqual(ids(), ["a0", "a1", "a2", "a3", "a4", "a5"]);
+    assert.equal(useLibraryStore.getState().libraryComplete, true);
+    assert.equal(useLibraryStore.getState().libraryTotal, 6);
+  });
+
+  it("keeps what the reader changes, saves and deletes in between", async () => {
+    keep();
+    await remote.bootstrapLibraryFromServer("u1");
+    useLibraryStore.setState((s) => ({
+      library: [
+        { ...item(-1), title: "New" },
+        ...s.library
+          .filter((a) => a.id !== "a3")
+          .map((a) => (a.id === "a1" ? { ...a, note: "mine" } : a)),
+      ],
+    }));
+    release();
+    await settle();
+    assert.deepEqual(ids(), ["a-1", "a0", "a1", "a2", "a4"]);
+    assert.equal(useLibraryStore.getState().library[2].note, "mine");
+  });
+
+  it("doesn't bring the library back after sign-out", async () => {
+    keep();
+    await remote.bootstrapLibraryFromServer("u1");
+    remote.clearLibraryLocal();
+    release();
+    await settle();
+    assert.deepEqual(ids(), []);
   });
 });

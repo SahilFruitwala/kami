@@ -4,7 +4,7 @@ REST endpoints served under `/api/*`. Each is a thin wrapper (see `src/routes/ap
 
 ## Conventions
 
-- **Auth:** every endpoint requires a signed-in Clerk session.
+- **Auth:** every endpoint requires a signed-in Clerk session, except `/api/warm`.
 - **Same-site only:** state-changing requests must come from the app's own origin.
 - **Bodies:** `application/json`, validated with Zod schemas in `src/lib/api/schemas/`. Other content types get `415`.
 - **Verbs:** `GET` reads, `POST` creates/actions, `PATCH` partial update, `PUT` replace, `DELETE` removes.
@@ -53,6 +53,16 @@ Reading a cached summary or the Original copy is still allowed.
 | Method | Path       | Source                  |
 | ------ | ---------- | ----------------------- |
 | `GET`  | `/api/img` | `src/routes/api/img.ts` |
+
+### warm
+
+Wakes the server while a page is still loading Clerk. The one endpoint that needs no session:
+it reads nothing and answers `204`. When the browser looks signed in, it also wakes the database
+after answering, at most once a minute per server instance.
+
+| Method | Path        | Source                   |
+| ------ | ----------- | ------------------------ |
+| `GET`  | `/api/warm` | `src/routes/api/warm.ts` |
 
 ### collections
 

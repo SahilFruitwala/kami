@@ -16,6 +16,8 @@ const {
   endOfflineUser,
   forgetOfflineUser,
   lastOfflineUser,
+  readExpectedUser,
+  readKeptLibrary,
   readOfflineUser,
   rememberOfflineUser,
 } = await import("@/lib/pwa/offline-library");
@@ -104,5 +106,84 @@ describe("offline user", () => {
       mem.set(KEY, bad);
       assert.equal(readOfflineUser(1), null);
     }
+  });
+});
+
+describe("who to open the app for while Clerk loads", () => {
+  beforeEach(() => mem.clear());
+  const confirmAs = (name) => rememberOfflineUser("alice", WEEK_LATER, "ready", true, NOW, name);
+
+  it("is the last confirmed user, for as long as the offline window", () => {
+    confirmAs("Alice");
+    assert.deepEqual(readExpectedUser(NOW), { id: "alice", name: "Alice" });
+    assert.equal(readExpectedUser(NOW + 24 * HOUR), null);
+  });
+
+  it("is nobody when no name was kept, or after signing out", () => {
+    confirm(WEEK_LATER, NOW);
+    assert.equal(readExpectedUser(NOW), null);
+    confirmAs(null);
+    assert.deepEqual(readExpectedUser(NOW), { id: "alice", name: null });
+    forgetOfflineUser();
+    assert.equal(readExpectedUser(NOW), null);
+  });
+
+  it("forgets the name once the window has ended", () => {
+    confirmAs("Alice");
+    endOfflineUser(NOW + 25 * HOUR);
+    assert.ok(!mem.get(KEY).includes("Alice"));
+  });
+});
+
+describe("the library kept on this device", () => {
+  const page = (ids, next, extra = {}) => ({
+    library: ids.map((id) => ({ id })),
+    folders: [],
+    nextCursor: next ? { savedAt: 1, id: next } : null,
+    total: 3,
+    ...extra,
+  });
+  const storage = (entries) => ({
+    has: async () => true,
+    open: async () => ({
+      keys: async () => entries.map(({ url }) => new Request(url)),
+      match: async ({ url }) => {
+        const { body, owner = "alice" } = entries.find((entry) => entry.url === url);
+        return Response.json(body, { headers: { "x-kami-user": owner } });
+      },
+    }),
+  });
+  const FIRST = "https://kami.test/api/library?limit=100";
+  const next = (id) => `${FIRST}&cursorSavedAt=1&cursorId=${id}`;
+  const ids = (kept) => kept.library.map((row) => row.id);
+
+  it("is put back together in page order", async () => {
+    const kept = await readKeptLibrary(
+      "alice",
+      storage([
+        { url: next("b"), body: page(["c"], null) },
+        { url: FIRST, body: page(["a", "b"], "b") },
+      ]),
+    );
+    assert.deepEqual(ids(kept), ["a", "b", "c"]);
+    assert.equal(kept.complete, true);
+    assert.equal(kept.total, 3);
+  });
+
+  it("leaves out pages of an older list, and says it is incomplete", async () => {
+    const kept = await readKeptLibrary(
+      "alice",
+      storage([
+        { url: FIRST, body: page(["a", "b"], "b") },
+        { url: next("old"), body: page(["z"], null) },
+      ]),
+    );
+    assert.deepEqual(ids(kept), ["a", "b"]);
+    assert.equal(kept.complete, false);
+  });
+
+  it("is never somebody else's", async () => {
+    const entries = [{ url: FIRST, body: page(["a"], null), owner: "bob" }];
+    assert.equal(await readKeptLibrary("alice", storage(entries)), null);
   });
 });

@@ -8,7 +8,7 @@ import {
   type LibraryPage,
   type LibrarySnapshot,
 } from "@/lib/api/types";
-import { forgetOfflineUser } from "@/lib/pwa/offline-library";
+import { forgetOfflineUser, readKeptLibrary, type KeptLibrary } from "@/lib/pwa/offline-library";
 import { clearServiceWorkerUserCache } from "@/lib/pwa/service-worker";
 import { replaceArticle, type Collection, type CollectionOp } from "@/lib/collections";
 import {
@@ -301,6 +301,7 @@ function forgetSession() {
   recent = [];
   neverMade.clear();
   notFoundIds.clear();
+  kept = null;
   lookingFor = { seq: -1, ids: new Set() };
 }
 
@@ -329,6 +330,76 @@ function hydrateFirstPage(page: LibraryPage, changes: readonly LibraryOp[]) {
       page.nextCursor == null,
       withChanges(page.collections ?? [], changes),
     );
+  void loadMissingArticles();
+}
+
+/**
+ * This device's copy of the library, on screen while the server's is on its
+ * way: what was shown, to tell apart from what the reader changes meanwhile.
+ */
+let kept: { rows: Map<string, LibraryItem>; folders: Folder[] } | null = null;
+
+function showKeptLibrary(copy: KeptLibrary, changes: readonly LibraryOp[]) {
+  kept = { rows: new Map(copy.library.map((row) => [row.id, row])), folders: copy.folders };
+  useLibraryStore
+    .getState()
+    .setLibrarySnapshot(
+      copy.library,
+      copy.folders,
+      copy.total,
+      copy.complete,
+      withChanges(copy.collections, changes),
+    );
+}
+
+/**
+ * Put rows from the server in place of the kept ones. A row the reader has
+ * changed or deleted since it was shown stays that way: the change is already
+ * on its way to the server. After the last page, kept rows the server never
+ * mentioned are gone.
+ */
+function overKept(items: LibraryItem[], last: boolean): LibraryItem[] {
+  const waiting = kept?.rows ?? new Map<string, LibraryItem>();
+  const rows = new Map(useLibraryStore.getState().library.map((row) => [row.id, row]));
+  for (const item of items) {
+    const was = waiting.get(item.id);
+    const here = rows.get(item.id);
+    if (here ? here === was : !was) rows.set(item.id, item);
+    if (here) waiting.delete(item.id);
+  }
+  if (last) {
+    for (const [id, was] of waiting) if (rows.get(id) === was) rows.delete(id);
+    kept = null;
+  }
+  return [...rows.values()].sort((a, b) => b.savedAt - a.savedAt);
+}
+
+/** The server's first page, over the kept library already on screen. */
+function refreshFirstPage(page: LibraryPage, changes: readonly LibraryOp[]) {
+  const store = useLibraryStore.getState();
+  const folders = store.folders === kept?.folders ? page.folders : store.folders;
+  const complete = page.nextCursor == null;
+  store.setLibrarySnapshot(
+    overKept([...page.library, ...(page.queued ?? [])], complete),
+    folders,
+    page.total,
+    complete,
+    withChanges(page.collections ?? [], changes),
+  );
+  void loadMissingArticles();
+}
+
+function addPage(page: LibraryPage) {
+  const complete = page.nextCursor == null;
+  if (kept) {
+    useLibraryStore.setState({
+      library: overKept(page.library, complete),
+      libraryComplete: complete,
+      libraryStalled: false,
+    });
+  } else {
+    useLibraryStore.getState().appendLibraryItems(page.library, complete);
+  }
   void loadMissingArticles();
 }
 
@@ -367,8 +438,9 @@ let fillInflight: Promise<void> | null = null;
  * once per user and caches the result: re-running would replace the store
  * and drop an item saved optimistically a moment before.
  *
- * Paged: the first page (100 newest) unblocks first paint, then the rest
- * streams in the background.
+ * With a copy of it on this device, that is shown at once and the server's
+ * version follows in the background. Otherwise the first page (100 newest)
+ * unblocks first paint, then the rest streams in.
  */
 export async function bootstrapLibraryFromServer(userId: string): Promise<void> {
   const seq = ++bootSeq;
@@ -376,6 +448,13 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
   queue.start(userId);
   startShareSaveQueue(userId);
   const changes = changesFromNow();
+  const copy = await readKeptLibrary(userId).catch(() => null);
+  if (seq !== bootSeq) return;
+  if (copy?.library.length) {
+    showKeptLibrary(copy, changes());
+    void refreshKeptLibrary(seq, changes);
+    return;
+  }
   const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
 
@@ -399,6 +478,32 @@ export async function bootstrapLibraryFromServer(userId: string): Promise<void> 
   if (page.nextCursor) void fillRemainingLibrary().catch(() => undefined);
 }
 
+async function refreshKeptLibrary(seq: number, changes: () => LibraryOp[]): Promise<void> {
+  try {
+    const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
+    if (seq !== bootSeq) return;
+    refreshFirstPage(page, changes());
+    nextPageCursor = page.nextCursor;
+    if (page.nextCursor) void fillRemainingLibrary().catch(() => undefined);
+  } catch (err) {
+    if (seq !== bootSeq) return;
+    console.error("[library] refresh failed:", err);
+    // Signed out after all: the gate is already on its way to the sign-in page.
+    if (err instanceof ApiError && err.status === 401) return;
+    void import("sonner").then(({ toast }) =>
+      toast.error("Couldn't refresh your library. This is the copy on this device.", {
+        id: "library-refresh",
+        action: {
+          label: "Try again",
+          onClick: () => {
+            if (seq === bootSeq) void refreshKeptLibrary(seq, changesFromNow());
+          },
+        },
+      }),
+    );
+  }
+}
+
 /**
  * Re-read the library from the server after a bulk import wrote rows the
  * store has never seen. Like a boot, it replaces the loaded rows.
@@ -408,6 +513,7 @@ export async function reloadLibraryFromServer(): Promise<void> {
   const changes = changesFromNow();
   const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT });
   if (seq !== bootSeq) return;
+  kept = null;
   hydrateFirstPage(page, changes());
   nextPageCursor = page.nextCursor;
   fillInflight = null;
@@ -427,8 +533,7 @@ async function fillRemainingLibrary(): Promise<void> {
       });
       // Signed out or switched account mid-fill: stop; the new boot restarts.
       if (seq !== bootSeq) return;
-      useLibraryStore.getState().appendLibraryItems(page.library, page.nextCursor == null);
-      void loadMissingArticles();
+      addPage(page);
       nextPageCursor = page.nextCursor;
     }
   })();
@@ -458,8 +563,7 @@ export async function loadMoreLibrary(): Promise<boolean> {
   }
   const page = await libraryApi.page({ userId: bootUser, limit: LIBRARY_BOOT_LIMIT, cursor });
   if (seq !== bootSeq) return false;
-  useLibraryStore.getState().appendLibraryItems(page.library, page.nextCursor == null);
-  void loadMissingArticles();
+  addPage(page);
   nextPageCursor = page.nextCursor;
   return page.nextCursor != null;
 }

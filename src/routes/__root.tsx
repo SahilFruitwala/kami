@@ -6,6 +6,7 @@ import {
   Outlet,
   ScriptOnce,
   Scripts,
+  useRouter,
   useRouterState,
 } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -15,9 +16,15 @@ import { useTheme } from "@/hooks/use-theme.ts";
 import appCss from "../styles.css?url";
 import { PageLoading } from "@/components/page-loading.tsx";
 import { registerServiceWorker } from "@/lib/pwa/service-worker.ts";
-import { ConfirmHost } from "@/components/confirm-dialog.tsx";
-import { SessionWatch } from "@/components/session-watch.tsx";
-import { NarrationHost } from "@/components/narration-host.tsx";
+import { currentAuthProvider, loadAuthProvider, PUBLIC_PATHS } from "@/lib/auth/load-provider.ts";
+import { lastOfflineUser } from "@/lib/pwa/offline-library.ts";
+import {
+  clerkScripts,
+  preloadClerkScripts,
+  WARM_URL,
+  warmServer,
+  whenIdle,
+} from "@/lib/warm-start.ts";
 
 const APP_NAME = "KAMI";
 
@@ -29,20 +36,8 @@ const SITE_URL = `https://${String(PUBLIC_HOST)
   .replace(/\/$/, "")}`;
 const OG_IMAGE = `${SITE_URL}/og.webp`;
 
-/**
- * Pages that never read the session. They render without Clerk, so a
- * signed-out visitor to the landing page doesn't download Clerk's provider
- * (~90 kB gzipped) or its runtime script.
- */
-const PUBLIC_PATHS = new Set(["/"]);
-
-const loadAuthProvider = () =>
-  import("@/lib/auth/provider").then((m) => ({ default: m.AuthProvider }));
-const AuthProvider = lazy(loadAuthProvider);
-// Any other first page needs Clerk: start fetching it as soon as this module runs.
-if (typeof window !== "undefined" && !PUBLIC_PATHS.has(window.location.pathname)) {
-  void loadAuthProvider();
-}
+const loadAppHosts = () => import("@/components/app-hosts.tsx");
+const AppHosts = lazy(loadAppHosts);
 
 const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('quarto-theme');var t=s==='light'||s==='dark'?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(t==='dark')document.documentElement.classList.add('dark');document.documentElement.style.colorScheme=t;}catch(e){}})();`;
 
@@ -54,7 +49,7 @@ export const Route = createRootRoute({
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: () => <Navigate to="/" />,
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
@@ -101,6 +96,19 @@ export const Route = createRootRoute({
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/site.webmanifest" },
       { rel: "stylesheet", href: appCss },
+      // In the page itself, so the browser wakes the server and fetches Clerk
+      // alongside our own code, not after it.
+      ...(PUBLIC_PATHS.has(matches.at(-1)?.pathname ?? "/")
+        ? []
+        : [
+            { rel: "preload", as: "fetch", crossOrigin: "anonymous" as const, href: WARM_URL },
+            ...clerkScripts.map((href) => ({
+              rel: "preload",
+              as: "script",
+              crossOrigin: "anonymous" as const,
+              href,
+            })),
+          ]),
     ],
   }),
 });
@@ -127,31 +135,67 @@ function RootComponent() {
   const needsAuth = !PUBLIC_PATHS.has(pathname);
   // Once mounted, Clerk stays mounted: leaving and re-entering the provider
   // would remount the whole page tree on every visit back to a public page.
-  const [authMounted, setAuthMounted] = useState(needsAuth);
-  if (needsAuth && !authMounted) setAuthMounted(true);
+  const [auth, setAuth] = useState(() => (needsAuth ? { Provider: currentAuthProvider() } : null));
+  if (needsAuth && !auth) setAuth({ Provider: currentAuthProvider() });
+  const EarlyAuth = useNextPageReady(!auth);
   return (
     <QueryClientProvider client={getAppQueryClient()}>
-      {authMounted ? (
+      {auth ? (
         <Suspense fallback={<PageLoading />}>
-          <AuthProvider>
-            <SessionWatch />
-            <ThemeShell />
-          </AuthProvider>
+          <auth.Provider>
+            <ThemeShell hosts />
+          </auth.Provider>
         </Suspense>
       ) : (
-        <ThemeShell />
+        <>
+          <ThemeShell />
+          {/* Beside the page, not around it, which would remount what is being read. */}
+          {EarlyAuth ? <EarlyAuth>{null}</EarlyAuth> : null}
+        </>
       )}
     </QueryClientProvider>
   );
 }
 
-function ThemeShell() {
+/**
+ * On the landing page, once it has settled: fetch what "Sign in" leads to and
+ * let Clerk check for a session, so the click doesn't wait on either. Returns
+ * the provider to mount for that. Skipped for visitors saving data.
+ */
+function useNextPageReady(enabled: boolean) {
+  const router = useRouter();
+  const [ready, setReady] = useState<{ Provider: ReturnType<typeof currentAuthProvider> }>();
+  useEffect(() => {
+    if (!enabled) return;
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (connection?.saveData) return;
+    return whenIdle(() => {
+      preloadClerkScripts();
+      loadAuthProvider().then(
+        () => setReady({ Provider: currentAuthProvider() }),
+        () => {},
+      );
+      void loadAppHosts().catch(() => {});
+      const next = lastOfflineUser()
+        ? (["/login/$", "/sign-up/$", "/app"] as const)
+        : (["/login/$", "/sign-up/$"] as const);
+      for (const to of next) void router.preloadRoute({ to }).catch(() => {});
+      if (lastOfflineUser()) warmServer();
+    });
+  }, [enabled, router]);
+  return enabled ? ready?.Provider : undefined;
+}
+
+function ThemeShell({ hosts = false }: { hosts?: boolean }) {
   const { theme } = useTheme();
   return (
     <>
       <Outlet />
-      <NarrationHost />
-      <ConfirmHost />
+      {hosts ? (
+        <Suspense fallback={null}>
+          <AppHosts />
+        </Suspense>
+      ) : null}
       <Toaster
         position="bottom-center"
         closeButton

@@ -3,6 +3,8 @@ import { useRouter } from "@tanstack/react-router";
 import { useClerk, useSession } from "@clerk/tanstack-react-start";
 import { libraryApi } from "@/lib/api/library";
 import { authEnabled } from "@/lib/auth/client";
+import { sessionSettled } from "@/lib/auth/session-gate";
+import { displayNameOf } from "@/lib/auth/use-current-user";
 import { close as closePlayer, writeLastArticleId } from "@/lib/narration-player.ts";
 import {
   forgetOfflineUser,
@@ -42,7 +44,13 @@ function Watch() {
   const { isLoaded, session } = useSession();
   const router = useRouter();
   const userId = session?.user?.id ?? null;
+  const name = session?.user ? displayNameOf(session.user) : null;
   const until = session ? Math.min(session.expireAt.getTime(), session.abandonAt.getTime()) : 0;
+
+  // First of the effects here, and before any page's: requests they make go straight out.
+  useEffect(() => {
+    if (isLoaded) sessionSettled(userId);
+  }, [isLoaded, userId]);
 
   const seen = useRef<string | null>(null);
   useEffect(() => {
@@ -65,7 +73,14 @@ function Watch() {
     if (!confirmed || !userId) return;
     const renew = () => {
       const ended = lastOfflineUser() === userId && readOfflineUser() === null;
-      const renewed = rememberOfflineUser(userId, until, clerk.status, navigator.onLine);
+      const renewed = rememberOfflineUser(
+        userId,
+        until,
+        clerk.status,
+        navigator.onLine,
+        Date.now(),
+        name,
+      );
       // Another tab may have deleted the list when the window ended.
       if (renewed && ended) void keepList(userId).catch(() => {});
     };
@@ -81,7 +96,7 @@ function Watch() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", renew);
     };
-  }, [clerk, confirmed, userId, until]);
+  }, [clerk, confirmed, userId, until, name]);
 
   useEffect(() => {
     if (!confirmed || !userId) return;
