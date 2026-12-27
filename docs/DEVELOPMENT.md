@@ -52,6 +52,7 @@ embedded fallback.
 | `VITE_AUTH_ENABLED`                                   | no                  | `"false"` disables Clerk (fail-closed — every request is rejected)                                                                     |
 | `VITE_CLERK_PUBLISHABLE_KEY`                          | when auth on        | Clerk publishable key                                                                                                                  |
 | `CLERK_SECRET_KEY`                                    | when auth on        | Clerk secret (server only)                                                                                                             |
+| `CLERK_JWT_KEY`                                       | recommended         | Clerk's JWT public key (PEM). Without it a newly started server asks Clerk for it before the first request can be answered             |
 | `TMDB_API_TOKEN`                                      | for movie/TV search | TMDB Bearer token; without it search returns empty                                                                                     |
 | `GOOGLE_PLACES_API_KEY`                               | optional            | Search when adding places and restaurants (Google Places API (New), billed per search); without it they are typed in by hand           |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_URL`              | optional            | Redis REST URL for read-through cache                                                                                                  |
@@ -153,6 +154,7 @@ pnpm db:up && pnpm db:migrate
 - Target: **Vercel** via Nitro `vercel` preset (see `vite.config.ts`), chosen for its free tier and git-push deploys ([ADR 0003](adr/0003-host-on-vercel.md)).
 - Build runs migrations on Production (and non-Vercel) builds; Vercel Preview builds skip them unless `MIGRATE_ON_BUILD=1` — keep SQL forward-compatible.
 - Production expects Neon (or similar) + Clerk; Upstash recommended.
-- CSP: `src/lib/csp.ts` (sent per HTML response with a fresh script nonce by `src/start.ts`; no `'unsafe-inline'` for scripts) — update when adding new third-party script/connect origins. Other security headers live in `vercel.json`. Production Clerk JS is served from `https://clerk.kami.sahilfruitwala.com` (custom Frontend API), which `https://*.clerk.com` does not cover.
+- Pages are static files made by `scripts/prerender.mjs` during `pnpm build`; add new page routes to its `PAGES`.
+- CSP: `src/lib/csp.ts` (sent with each static page as script hashes by `scripts/prerender.mjs`, otherwise per HTML response with a fresh script nonce by `src/start.ts`; no `'unsafe-inline'` for scripts) — update when adding new third-party script/connect origins. Other security headers live in `vercel.json`. Production Clerk JS is served from `https://clerk.kami.sahilfruitwala.com` (custom Frontend API), which `https://*.clerk.com` does not cover.
 
 See also [Architecture](./ARCHITECTURE.md) and [Contributing](./CONTRIBUTING.md).

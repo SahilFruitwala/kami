@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Star } from "lucide-react";
+import { SessionImage } from "@/components/session-image.tsx";
 import { previewImageSrc } from "@/lib/image-url.ts";
 import {
   bookSpineLook,
@@ -43,7 +44,13 @@ function CoverArt({ item, topic }: { item: LibraryItem; topic: TopicId }) {
   if (src && !broken) {
     return (
       <div className="g-cover-art">
-        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+        <SessionImage
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+        />
       </div>
     );
   }

@@ -68,6 +68,13 @@ separately in `extension/manifest.json`.
   lease and the AI model chain, plus engine invariants and the SSRF guard
   (every IPv4 encoding is blocked exactly when the address is non-public).
 
+### Changed
+
+- KAMI opens much faster. Pages come straight from the CDN instead of waiting for a server to start,
+  sign in and sign up are ready by the time you click them, and if you used KAMI on this device in
+  the last 24 hours your library appears at once and updates a moment later. For that, your display
+  name is now kept on the device beside your user id. Signing out removes it.
+
 ### Fixed
 
 - Bulk save: links that differ only in upper and lower case (as YouTube's do) are no longer dropped

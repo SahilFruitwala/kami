@@ -3,6 +3,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { nitro } from "nitro/vite";
+import { clerkJSScriptUrl, clerkUIScriptUrl } from "@clerk/shared/loadClerkJsScript";
 import { RUN_MAX_MS } from "./src/lib/narration-engine.ts";
 
 const QUIET_BUILD_WARNINGS = new Set([
@@ -12,6 +13,22 @@ const QUIET_BUILD_WARNINGS = new Set([
   "EMPTY_BUNDLE",
   "MODULE_LEVEL_DIRECTIVE",
 ]);
+
+/** Where the browser will load Clerk from, so pages can ask for it before their own code has run. */
+function clerkScripts(): string[] {
+  const publishableKey = process.env.VITE_CLERK_PUBLISHABLE_KEY;
+  const custom = ["JS_URL", "UI_URL", "JS_VERSION", "UI_VERSION", "PROXY_URL", "DOMAIN"];
+  if (!publishableKey || process.env.VITE_AUTH_ENABLED === "false") return [];
+  // Set up in some other way: leave it to Clerk to work out.
+  if (custom.some((name) => process.env[`VITE_CLERK_${name}`] || process.env[`CLERK_${name}`])) {
+    return [];
+  }
+  try {
+    return [clerkJSScriptUrl({ publishableKey }), clerkUIScriptUrl({ publishableKey })];
+  } catch {
+    return [];
+  }
+}
 
 export default defineConfig(({ command, isPreview }) => ({
   server: {
@@ -25,6 +42,7 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
+  define: { __CLERK_SCRIPTS__: JSON.stringify(clerkScripts()) },
   plugins: [
     tailwindcss(),
     tanstackStart(),

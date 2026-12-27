@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { stampToast } from "@/components/gloss/stamp-toast.tsx";
 import type { Article } from "@/lib/article-types.ts";
 import { applyHighlights } from "@/lib/highlight-html.ts";
+import { SessionImage } from "@/components/session-image.tsx";
 import { rewriteHtmlImages, previewImageSrc } from "@/lib/image-url.ts";
 import { useLibraryStore } from "@/lib/store.ts";
 import {
@@ -566,7 +567,7 @@ export function ReaderView({
               {article.heroImage && !hasLeadImage ? (
                 <ViewTransition name={`article-image-${item.id}`} share="morph">
                   <figure className="my-6">
-                    <img
+                    <SessionImage
                       src={previewImageSrc(article.heroImage)}
                       alt=""
                       width="1200"

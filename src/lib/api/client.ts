@@ -1,3 +1,6 @@
+import { mayRequest } from "@/lib/auth/session-gate";
+import { ApiError } from "./client-error";
+
 /**
  * Minimal typed fetch client for the app's `/api/*` routes.
  *
@@ -8,15 +11,7 @@
  *   The 401 message is the stable string `"Unauthorized"`.
  */
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+export { ApiError };
 
 function isApiError(err: unknown, status?: number): err is ApiError {
   return err instanceof ApiError && (status === undefined || err.status === status);
@@ -45,6 +40,8 @@ function buildUrl(path: string, query?: Query): string {
 
 async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const hasBody = opts.body !== undefined;
+  const session = mayRequest();
+  if (session) await session;
   const res = await fetch(buildUrl(path, opts.query), {
     method,
     credentials: "same-origin",

@@ -25,7 +25,7 @@ export const OFFLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Small backwards clock corrections are normal; a bigger step back ends the window. */
 const CLOCK_SLACK_MS = 5 * 60 * 1000;
 
-type OfflineRecord = { id: string; confirmedAt?: number; until?: number };
+type OfflineRecord = { id: string; confirmedAt?: number; until?: number; name?: string | null };
 
 /** The user Clerk has confirmed since this page loaded. */
 let confirmedHere: string | null = null;
@@ -34,11 +34,16 @@ function readRecord(): OfflineRecord | null {
   try {
     const saved: unknown = JSON.parse(readLocal(OFFLINE_USER_KEY) ?? "null");
     if (!saved || typeof saved !== "object") return null;
-    const { id, confirmedAt, until } = saved as Record<string, unknown>;
+    const { id, confirmedAt, until, name } = saved as Record<string, unknown>;
     if (typeof id !== "string" || !id) return null;
     // Entries from before the 24-hour limit have no `confirmedAt`, and so count as ended.
     if (typeof confirmedAt !== "number" || typeof until !== "number") return { id };
-    return { id, confirmedAt, until };
+    return {
+      id,
+      confirmedAt,
+      until,
+      ...(typeof name === "string" || name === null ? { name } : {}),
+    };
   } catch {
     return null;
   }
@@ -56,10 +61,11 @@ export function rememberOfflineUser(
   clerkStatus: string | undefined,
   online: boolean,
   now = Date.now(),
+  name?: string | null,
 ): boolean {
   if (clerkStatus !== "ready" || !online) return false;
   confirmedHere = id;
-  writeLocal(OFFLINE_USER_KEY, JSON.stringify({ id, confirmedAt: now, until }));
+  writeLocal(OFFLINE_USER_KEY, JSON.stringify({ id, confirmedAt: now, until, name }));
   return true;
 }
 
@@ -77,6 +83,16 @@ export function readOfflineUser(now = Date.now()): string | null {
   if (saved?.confirmedAt === undefined || saved.until === undefined) return null;
   if (now < saved.confirmedAt - CLOCK_SLACK_MS) return null;
   return now < Math.min(saved.confirmedAt + OFFLINE_WINDOW_MS, saved.until) ? saved.id : null;
+}
+
+/**
+ * The same user with their name, to open the app for while Clerk loads. Null
+ * when their name isn't known here yet, so nobody sees it fill in late.
+ */
+export function readExpectedUser(now = Date.now()): { id: string; name: string | null } | null {
+  const saved = readRecord();
+  if (!saved || saved.name === undefined || readOfflineUser(now) !== saved.id) return null;
+  return { id: saved.id, name: saved.name };
 }
 
 /**
@@ -138,5 +154,50 @@ export async function readOfflineLibrary(
     items: [...byId.values()].sort((a, b) => b.savedAt - a.savedAt),
     savedAt,
     upNext: plan && next?.length ? { name: plan.name, items: next } : null,
+  };
+}
+
+/** What `GET /api/library` last answered, put back together from its pages. */
+export type KeptLibrary = Required<Pick<LibraryPage, "library" | "folders" | "collections">> & {
+  total: number | null;
+  /** Every page is here. */
+  complete: boolean;
+};
+
+/** The library the service worker kept for `userId`, to show while a fresh one is fetched. */
+export async function readKeptLibrary(
+  userId: string,
+  storage: CacheStorage | undefined = typeof caches === "undefined" ? undefined : caches,
+): Promise<KeptLibrary | null> {
+  if (!storage || !(await storage.has(API_CACHE))) return null;
+  const cache = await storage.open(API_CACHE);
+  /** By the cursor each was asked for with; the first page has none. */
+  const pages = new Map<string | null, LibraryPage>();
+  for (const request of await cache.keys()) {
+    const response = await cache.match(request, { ignoreVary: true });
+    if (!response || response.headers.get(OWNER_HEADER) !== userId) continue;
+    const cursor = new URL(request.url).searchParams.get("cursorId");
+    pages.set(cursor, (await response.json()) as LibraryPage);
+  }
+  const first = pages.get(null);
+  if (!first) return null;
+  const rows = new Map<string, LibraryItem>();
+  let page: LibraryPage | undefined = first;
+  let complete = false;
+  while (page) {
+    for (const item of page.library) rows.set(item.id, item);
+    complete = page.nextCursor == null;
+    const next: string | undefined = page.nextCursor?.id;
+    page = next === undefined ? undefined : pages.get(next);
+    // Each page once, whatever the cursors say.
+    if (next !== undefined) pages.delete(next);
+  }
+  for (const item of first.queued ?? []) if (!rows.has(item.id)) rows.set(item.id, item);
+  return {
+    library: [...rows.values()],
+    folders: first.folders,
+    collections: first.collections ?? [],
+    total: first.total,
+    complete,
   };
 }
