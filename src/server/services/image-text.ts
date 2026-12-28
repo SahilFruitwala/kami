@@ -6,7 +6,7 @@ import { countWords, excerptOf, textFromHtml } from "@/lib/article-build.server.
 import { invalidateUserCache } from "@/lib/cache.server.ts";
 import { getDb } from "@/lib/db.server";
 import { addImageText } from "@/lib/add-image-text.ts";
-import { hasImageText, withoutImageText } from "@/lib/image-text.ts";
+import { canReadImages, UNREAD_IMAGES_NOTE, withoutImageText } from "@/lib/image-text.ts";
 import { readImages } from "@/lib/ocr.server.ts";
 import { articles } from "@/lib/schema";
 import { notFound } from "@/server/http";
@@ -27,13 +27,14 @@ function counts(contentHtml: string) {
 export async function withImageText(article: Article, wanted?: boolean): Promise<Article> {
   const little =
     countWords(textFromHtml(withoutImageText(article.contentHtml))) < LITTLE_TEXT_WORDS;
-  if (!(wanted ?? little) || hasImageText(article.contentHtml)) return article;
+  if (!(wanted ?? little) || !canReadImages(article.contentHtml)) return article;
   const contentHtml = addImageText(article.contentHtml, await readImages(article.contentHtml));
   if (contentHtml === article.contentHtml) return article;
   return {
     ...article,
     contentHtml,
-    excerpt: article.excerpt || excerptOf(textFromHtml(contentHtml)),
+    excerpt:
+      article.excerpt || excerptOf(textFromHtml(contentHtml.replace(UNREAD_IMAGES_NOTE, ""))),
     ...counts(contentHtml),
   };
 }
@@ -49,25 +50,26 @@ export async function readArticleImages(userId: string, id: string): Promise<Ima
     .limit(1);
   if (!row) throw notFound("That article is no longer in your library.");
 
-  const unchanged = async (status: "none" | "already") => ({
+  const result = async (status: ImageTextResult["status"]) => ({
     item: await getArticle(userId, id),
     status,
   });
-  if (hasImageText(row.html)) return unchanged("already");
-  // The Original copy gets the same text, so restoring it keeps what was read.
-  const texts = await readImages(row.originalHtml ?? row.html);
-  const contentHtml = addImageText(row.html, texts);
-  if (contentHtml === row.html) return unchanged("none");
+  if (!canReadImages(row.html)) return result("already");
+  const reading = await readImages(row.html);
+  const contentHtml = addImageText(row.html, reading);
+  const status = reading.unreadFrom !== null ? "partial" : reading.texts.size ? "added" : "none";
+  if (contentHtml === row.html) return result(status);
 
   await db
     .update(articles)
     .set({
       contentHtml,
-      originalHtml: row.originalHtml === null ? null : addImageText(row.originalHtml, texts),
+      // The Original copy gets the same text, so restoring it keeps what was read.
+      originalHtml: row.originalHtml === null ? null : addImageText(row.originalHtml, reading),
       ...counts(contentHtml),
     })
     // Only onto the body that was read: a newer save wins.
     .where(and(owned, eq(articles.contentHtml, row.html)));
   await invalidateUserCache(userId, "library");
-  return { item: await getArticle(userId, id), status: "added" };
+  return result(status);
 }

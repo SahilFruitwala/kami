@@ -3,8 +3,10 @@ import path from "node:path";
 import eng from "@tesseract.js-data/eng";
 import sharp from "sharp";
 import { createWorker, PSM, type Worker } from "tesseract.js";
+import type { ImageReading } from "./add-image-text.ts";
 import { htmlImageSources, proxiedImageTarget } from "./image-url.ts";
 import { imageStore, loadImage } from "./image-store.server.ts";
+import { UNREAD_IMAGES_NOTE } from "./image-text.ts";
 import { ocrToHtml } from "./ocr-layout.ts";
 import { decodeBasicEntities } from "./xml.ts";
 
@@ -14,7 +16,7 @@ import { decodeBasicEntities } from "./xml.ts";
  * caller; that image is simply left without text.
  */
 
-/** Cost bounds for one article. */
+/** Cost bounds for one go at an article; the reader can carry on from there. */
 const MAX_IMAGES = 20;
 const TIME_BUDGET_MS = 30_000;
 /** Below these sizes it is an avatar, icon or spacer. */
@@ -66,18 +68,23 @@ async function readImage(worker: Worker, image: Buffer): Promise<string> {
   return ocrToHtml(paragraphs);
 }
 
-/** The text of each readable image in `contentHtml`, keyed by its `src`. */
-export async function readImages(contentHtml: string): Promise<Map<string, string>> {
+/** Read the images in `contentHtml`, carrying on from where an earlier go stopped. */
+export async function readImages(contentHtml: string): Promise<ImageReading> {
   const texts = new Map<string, string>();
-  const sources = [...new Set(htmlImageSources(contentHtml))].slice(0, MAX_IMAGES);
-  if (!sources.length) return texts;
+  const note = contentHtml.indexOf(UNREAD_IMAGES_NOTE);
+  // `src` is read from HTML text, so its `&amp;`s are still encoded there.
+  const sources = [
+    ...new Set(htmlImageSources(contentHtml.slice(Math.max(0, note))).map(decodeBasicEntities)),
+  ];
   const deadline = Date.now() + TIME_BUDGET_MS;
   let worker: Worker | null = null;
+  let turns = 0;
   try {
     for (const src of sources) {
-      if (Date.now() >= deadline) break;
-      // `src` is read from HTML text, so its `&amp;`s are still encoded there.
-      const target = proxiedImageTarget(decodeBasicEntities(src));
+      // The first image always gets its turn, so every go makes progress.
+      if (turns >= MAX_IMAGES || (turns > 0 && Date.now() >= deadline)) break;
+      turns += 1;
+      const target = proxiedImageTarget(src);
       if (!target) continue;
       try {
         const fetched = await loadImage(imageStore(), target);
@@ -86,7 +93,7 @@ export async function readImages(contentHtml: string): Promise<Map<string, strin
         if (!image) continue;
         worker ??= await startWorker();
         const text = await readImage(worker, image);
-        if (text) texts.set(decodeBasicEntities(src), text);
+        if (text) texts.set(src, text);
       } catch (err) {
         console.error("[ocr] could not read", target, err);
       }
@@ -94,5 +101,5 @@ export async function readImages(contentHtml: string): Promise<Map<string, strin
   } finally {
     await worker?.terminate().catch(() => undefined);
   }
-  return texts;
+  return { texts, unreadFrom: sources[turns] ?? null };
 }

@@ -47,9 +47,11 @@ export function onSave(existing: TidyRecord | null, incomingHtml: string): TidyR
   if (!incomingHtml.trim()) return existing;
   if (incomingHtml === existing.contentHtml) return existing;
   if (existing.originalHtml !== null && incomingHtml === existing.originalHtml) return existing;
-  // So is the body a client loaded before the images were read.
-  if (incomingHtml === withoutImageText(existing.contentHtml)) return existing;
-  if (existing.originalHtml !== null && incomingHtml === withoutImageText(existing.originalHtml)) {
+  // Text read from images is added here, on the server: a body differing only
+  // in that was loaded before it, so it is an echo too.
+  const incoming = withoutImageText(incomingHtml);
+  if (incoming === withoutImageText(existing.contentHtml)) return existing;
+  if (existing.originalHtml !== null && incoming === withoutImageText(existing.originalHtml)) {
     return existing;
   }
   return { contentHtml: incomingHtml, originalHtml: null, tidyState: "pending" };
