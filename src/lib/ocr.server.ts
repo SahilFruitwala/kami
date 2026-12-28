@@ -15,7 +15,7 @@ import { decodeBasicEntities } from "./xml.ts";
  */
 
 /** Cost bounds for one article. */
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 20;
 const TIME_BUDGET_MS = 30_000;
 /** Below these sizes it is an avatar, icon or spacer. */
 const MIN_WIDTH = 200;
