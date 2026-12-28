@@ -46,7 +46,7 @@ type FxTweet = {
   article?: FxXArticle;
 };
 
-function tweetToArticle(tweet: FxTweet, sourceUrl: string): Article | null {
+export function tweetToArticle(tweet: FxTweet, sourceUrl: string): Article | null {
   if (tweet.article?.content?.blocks?.length) {
     const html = xArticleBlocksToHtml(tweet.article);
     const handle = tweet.author?.screen_name ? `@${tweet.author.screen_name}` : "";
@@ -68,14 +68,16 @@ function tweetToArticle(tweet: FxTweet, sourceUrl: string): Article | null {
     });
   }
 
-  const text = (tweet.text || tweet.raw_text?.text || "").trim();
-  if (!text || isBareXArticleLink(text)) return null;
+  const photos = (tweet.media?.photos ?? []).filter((photo) => photo.url);
+  let text = (tweet.text || tweet.raw_text?.text || "").trim();
+  // A post that is only pictures may carry nothing but the link to them.
+  if (photos.length && /^https:\/\/t\.co\/\w+$/.test(text)) text = "";
+  if ((!text && !photos.length) || isBareXArticleLink(text)) return null;
   const handle = tweet.author?.screen_name ? `@${tweet.author.screen_name}` : "";
   const author = tweet.author?.name
     ? `${tweet.author.name}${handle ? ` (${handle})` : ""}`
     : handle || "X";
   const canonical = tweet.url || sourceUrl;
-  const photos = tweet.media?.photos ?? [];
   const figures = photos
     .map((photo) => {
       if (!photo.url) return "";
@@ -91,16 +93,16 @@ function tweetToArticle(tweet: FxTweet, sourceUrl: string): Article | null {
     quoteHtml = `<blockquote><p><strong>${xmlEscape(qAuthor)}</strong></p>${tweetTextToHtml(tweet.quote.text, canonical)}</blockquote>`;
   }
   const contentHtml = sanitizeHtml(
-    `${tweetTextToHtml(text, canonical)}${quoteHtml}${figures}`,
+    `${text ? tweetTextToHtml(text, canonical) : ""}${quoteHtml}${figures}`,
     canonical,
   );
   const plain = textFromHtml(contentHtml);
   const words = countWords(plain);
-  if (!plain) return null;
+  if (!plain && !photos.length) return null;
   return {
     url: sourceUrl,
     canonicalUrl: canonical,
-    title: excerptOf(text.replace(/\s+/g, " "), 90),
+    title: text ? excerptOf(text.replace(/\s+/g, " "), 90) : `Post by ${handle || author}`,
     author,
     siteName: "X",
     published: formatTweetDate(tweet.created_timestamp ?? tweet.created_at),
@@ -134,7 +136,8 @@ export async function extractTweet(id: string, sourceUrl: string): Promise<Artic
         const article = tweetToArticle(json.tweet, sourceUrl);
         if (article) return article;
       }
-      if (typeof json.text === "string" && json.text.trim()) {
+      const hasImage = json.media_extended?.some((m) => m.type === "image" && m.url);
+      if (typeof json.text === "string" && (json.text.trim() || hasImage)) {
         const fake: FxTweet = {
           text: json.text,
           url: json.tweetURL || sourceUrl,

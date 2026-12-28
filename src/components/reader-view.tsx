@@ -28,6 +28,7 @@ import type { Article } from "@/lib/article-types.ts";
 import { applyHighlights } from "@/lib/highlight-html.ts";
 import { SessionImage } from "@/components/session-image.tsx";
 import { rewriteHtmlImages, previewImageSrc } from "@/lib/image-url.ts";
+import { markImageText } from "@/lib/image-text.ts";
 import { useLibraryStore } from "@/lib/store.ts";
 import {
   DEFAULT_READER_WIDTH,
@@ -47,6 +48,7 @@ import {
   NarrationRefusalDialog,
   NarrationVoiceDialog,
 } from "@/components/reader/narration.tsx";
+import { ReadImageText } from "@/components/reader/read-image-text.tsx";
 import { KindleButton } from "@/components/reader/kindle.tsx";
 import { kindleApi } from "@/lib/api/kindle";
 import { useNarration } from "@/hooks/use-narration.ts";
@@ -124,7 +126,7 @@ export function ReaderView({
   const fontFamily = READER_FONTS.find((f) => f.id === readerFont)?.family;
 
   const html = useMemo(
-    () => applyHighlights(rewriteHtmlImages(article.contentHtml), item.highlights),
+    () => applyHighlights(markImageText(rewriteHtmlImages(article.contentHtml)), item.highlights),
     [article.contentHtml, item.highlights],
   );
 
@@ -550,6 +552,7 @@ export function ReaderView({
                       View original
                     </a>
                   ) : null}
+                  {!zen ? <ReadImageText id={item.id} contentHtml={article.contentHtml} /> : null}
                   {!zen ? (
                     <span className="inline-flex items-center gap-1.5 text-hanko">
                       <span

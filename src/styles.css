@@ -403,6 +403,11 @@
   font-style: italic;
 }
 
+/* Text read from an image is a transcript, not a quotation. */
+.reader-body blockquote.image-text {
+  font-style: normal;
+}
+
 .article-body ul,
 .article-body ol,
 .reader-body ul,

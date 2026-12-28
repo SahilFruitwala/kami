@@ -245,7 +245,16 @@ export async function tidyArticle(userId: string, articleId: string): Promise<Ti
     throw err;
   }
 
-  const drop = new Set(remove.filter((n) => Number.isInteger(n) && n >= 0 && n < previews.length));
+  const drop = new Set(
+    remove.filter(
+      (n) =>
+        Number.isInteger(n) &&
+        n >= 0 &&
+        n < previews.length &&
+        // Ours, and how the reader knows there are images left to read.
+        !previews[n].includes("Images below this point have not been read yet."),
+    ),
+  );
   // Refuse a "cleanup" that would gut the piece.
   if (drop.size >= blocks.length * 0.6) return done({ kind: "refused" });
   if (!drop.size) return done({ kind: "nothing" });

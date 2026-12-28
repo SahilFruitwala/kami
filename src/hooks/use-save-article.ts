@@ -9,6 +9,7 @@ import { useLibraryStore } from "@/lib/store.ts";
 export function useSaveArticle(goOpen: (id: string | null, replace?: boolean) => void) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [readImages, setReadImages] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef<string | null>(null);
   const organizeAfterSave = useOrganizeAfterSave();
@@ -54,7 +55,8 @@ export function useSaveArticle(goOpen: (id: string | null, replace?: boolean) =>
     setBusy(true);
     setError("");
     try {
-      const result = await libraryApi.saveUrl(trimmed);
+      // Unticked leaves it to the server: it reads images when there's little text.
+      const result = await libraryApi.saveUrl(trimmed, { readImages: readImages || undefined });
       if (inFlight.current !== trimmed) return;
       acceptResult(result, thenOpen);
     } catch (err) {
@@ -91,6 +93,8 @@ export function useSaveArticle(goOpen: (id: string | null, replace?: boolean) =>
     setUrl,
     busy,
     setBusy,
+    readImages,
+    setReadImages,
     error,
     setError,
     save,
