@@ -15,6 +15,17 @@ const BLOCK = /<blockquote><p><strong>Text in image<\/strong><\/p>[\s\S]*?<\/blo
 export const UNREAD_IMAGES_NOTE =
   "<blockquote><p><em>Images below this point have not been read yet.</em></p></blockquote>";
 
+/**
+ * Mark image text for styling. Added when shown: stored bodies carry no
+ * classes, and a post's own quotes can open the same way.
+ */
+export function markImageText(contentHtml: string): string {
+  return contentHtml.replaceAll(
+    IMAGE_TEXT_OPENING,
+    IMAGE_TEXT_OPENING.replace("<blockquote>", '<blockquote class="image-text">'),
+  );
+}
+
 export function hasImageText(contentHtml: string): boolean {
   return contentHtml.includes(IMAGE_TEXT_OPENING);
 }
