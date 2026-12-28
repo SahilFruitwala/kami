@@ -140,23 +140,24 @@ row on its own `import` budget (a dry run costs a tenth).
 `archivedAgoMs`, how long ago the reader made it (an age, so a wrong device clock doesn't matter). It
 is kept between 0 and 7 days and never before the article was saved; without it, the date is now.
 
-| Method   | Path                        | Source                                    |
-| -------- | --------------------------- | ----------------------------------------- |
-| `POST`   | `/api/library/bulk`         | `src/routes/api/library/bulk.ts`          |
-| `GET`    | `/api/library/export`       | `src/routes/api/library/export.ts`        |
-| `PATCH`  | `/api/library/folders/:id`  | `src/routes/api/library/folders/$id.ts`   |
-| `DELETE` | `/api/library/folders/:id`  | `src/routes/api/library/folders/$id.ts`   |
-| `POST`   | `/api/library/folders`      | `src/routes/api/library/folders/index.ts` |
-| `POST`   | `/api/library/import`       | `src/routes/api/library/import.ts`        |
-| `POST`   | `/api/library/import-links` | `src/routes/api/library/import-links.ts`  |
-| `GET`    | `/api/library`              | `src/routes/api/library/index.ts`         |
-| `DELETE` | `/api/library`              | `src/routes/api/library/index.ts`         |
-| `GET`    | `/api/library/items/:id`    | `src/routes/api/library/items/$id.ts`     |
-| `PATCH`  | `/api/library/items/:id`    | `src/routes/api/library/items/$id.ts`     |
-| `DELETE` | `/api/library/items/:id`    | `src/routes/api/library/items/$id.ts`     |
-| `POST`   | `/api/library/items`        | `src/routes/api/library/items/index.ts`   |
-| `POST`   | `/api/library/save`         | `src/routes/api/library/save.ts`          |
-| `POST`   | `/api/library/tags`         | `src/routes/api/library/tags.ts`          |
+| Method   | Path                          | Source                                     |
+| -------- | ----------------------------- | ------------------------------------------ |
+| `POST`   | `/api/library/bulk`           | `src/routes/api/library/bulk.ts`           |
+| `GET`    | `/api/library/export`         | `src/routes/api/library/export.ts`         |
+| `PATCH`  | `/api/library/folders/:id`    | `src/routes/api/library/folders/$id.ts`    |
+| `DELETE` | `/api/library/folders/:id`    | `src/routes/api/library/folders/$id.ts`    |
+| `POST`   | `/api/library/folders`        | `src/routes/api/library/folders/index.ts`  |
+| `POST`   | `/api/library/import`         | `src/routes/api/library/import.ts`         |
+| `POST`   | `/api/library/import-links`   | `src/routes/api/library/import-links.ts`   |
+| `GET`    | `/api/library`                | `src/routes/api/library/index.ts`          |
+| `DELETE` | `/api/library`                | `src/routes/api/library/index.ts`          |
+| `GET`    | `/api/library/items/:id`      | `src/routes/api/library/items/$id.ts`      |
+| `PATCH`  | `/api/library/items/:id`      | `src/routes/api/library/items/$id.ts`      |
+| `DELETE` | `/api/library/items/:id`      | `src/routes/api/library/items/$id.ts`      |
+| `POST`   | `/api/library/items`          | `src/routes/api/library/items/index.ts`    |
+| `POST`   | `/api/library/image-text/:id` | `src/routes/api/library/image-text/$id.ts` |
+| `POST`   | `/api/library/save`           | `src/routes/api/library/save.ts`           |
+| `POST`   | `/api/library/tags`           | `src/routes/api/library/tags.ts`           |
 
 ### lookup
 

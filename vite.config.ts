@@ -50,6 +50,9 @@ export default defineConfig(({ command, isPreview }) => ({
       ? [
           nitro({
             preset: "vercel",
+            // Reading text in images: Tesseract loads its worker, engine and
+            // language data by path, so ship those packages whole.
+            traceDeps: ["tesseract.js*", "tesseract.js-core*", "@tesseract.js-data/eng*"],
             // Narration runs continue after the response (waitUntil).
             vercel: {
               functionRules: { "/api/narrations/**": { maxDuration: RUN_MAX_MS / 1000 } },

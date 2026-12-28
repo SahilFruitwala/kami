@@ -11,6 +11,8 @@
  *   restored → the reader put the Original copy back
  */
 
+import { withoutImageText } from "./image-text.ts";
+
 const TIDY_STATES = ["pending", "tidied", "skipped", "failed", "restored"] as const;
 export type TidyState = (typeof TIDY_STATES)[number];
 
@@ -45,6 +47,11 @@ export function onSave(existing: TidyRecord | null, incomingHtml: string): TidyR
   if (!incomingHtml.trim()) return existing;
   if (incomingHtml === existing.contentHtml) return existing;
   if (existing.originalHtml !== null && incomingHtml === existing.originalHtml) return existing;
+  // So is the body a client loaded before the images were read.
+  if (incomingHtml === withoutImageText(existing.contentHtml)) return existing;
+  if (existing.originalHtml !== null && incomingHtml === withoutImageText(existing.originalHtml)) {
+    return existing;
+  }
   return { contentHtml: incomingHtml, originalHtml: null, tidyState: "pending" };
 }
 

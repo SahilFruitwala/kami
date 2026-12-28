@@ -7,6 +7,7 @@ import { http, orNull, seg } from "./client";
 import {
   LIBRARY_BOOT_LIMIT,
   type BulkSaveLinksResult,
+  type ImageTextResult,
   type ImportLinksResult,
   type LibraryCursor,
   type LibraryPage,
@@ -47,8 +48,12 @@ export const libraryApi = {
   wipe: () => http.delete<void>("/api/library"),
 
   /** Fetch, extract and store one link server-side (existing saves are returned as-is). */
-  saveUrl: (url: string, opts: { linkOnly?: boolean } = {}) =>
-    http.post<SaveUrlResult>("/api/library/save", { url, linkOnly: opts.linkOnly }),
+  saveUrl: (url: string, opts: { linkOnly?: boolean; readImages?: boolean } = {}) =>
+    http.post<SaveUrlResult>("/api/library/save", { url, ...opts }),
+
+  /** Read the text in a saved article's images. */
+  readImageText: (id: string) =>
+    http.post<ImageTextResult>(`/api/library/image-text/${encodeURIComponent(id)}`),
 
   /** Extract + save up to 50 links in one go. */
   bulkSave: (body: BulkSaveBody) => http.post<BulkSaveLinksResult>("/api/library/bulk", body),

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SaveUrlResult } from "@/lib/api/types";
 import { getDb } from "@/lib/db.server";
 import { articles } from "@/lib/schema";
+import { readArticleImages, withImageText } from "@/server/services/image-text";
 import { getArticle, libraryItemBody, upsertLibraryItem } from "@/server/services/library";
 import { articleToItem } from "@/lib/library-item";
 
@@ -18,6 +19,11 @@ export const saveUrlInput = z.object({
   url: z.string().trim().min(4, "Paste a URL first.").max(2000),
   /** Store a link-only stub (no fetch now); the reader extracts on open. */
   linkOnly: z.boolean().optional(),
+  /**
+   * Read the text in the page's images. Unset: only when the page has little
+   * text of its own.
+   */
+  readImages: z.boolean().optional(),
 });
 
 async function findSavedId(userId: string, hrefs: string[]): Promise<string | null> {
@@ -51,8 +57,15 @@ export async function saveArticleByUrl(
 
   // Already saved → hand back the stored row; never overwrite its tags,
   // highlights or notes with a fresh extraction.
+  const existing = async (id: string): Promise<SaveUrlResult> => ({
+    ok: true,
+    item: data.readImages
+      ? (await readArticleImages(userId, id)).item
+      : await getArticle(userId, id),
+    existed: true,
+  });
   const known = await findSavedId(userId, [href]);
-  if (known) return { ok: true, item: await getArticle(userId, known), existed: true };
+  if (known) return existing(known);
 
   const { articleFromLinkOnly, extractArticleFromUrl } = await import("@/lib/extract.server.ts");
   let article;
@@ -65,12 +78,12 @@ export async function saveArticleByUrl(
   } else {
     const result = await extractArticleFromUrl(href);
     if (!result.ok) return result;
-    article = result.article;
+    article = await withImageText(result.article, data.readImages);
   }
 
   // Redirects / canonical links can land on a URL that is already saved.
   const canonical = await findSavedId(userId, [article.url, article.canonicalUrl]);
-  if (canonical) return { ok: true, item: await getArticle(userId, canonical), existed: true };
+  if (canonical) return existing(canonical);
 
   const item = await upsertLibraryItem(userId, libraryItemBody.parse(articleToItem(article)));
   if (item.tidyState === "pending") {

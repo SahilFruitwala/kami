@@ -158,3 +158,6 @@ export type CountryWatch = {
 export type JsonRow<T> = {
   [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K];
 };
+
+/** `added` text from the images, found `none`, or it was `already` there. */
+export type ImageTextResult = { item: LibraryItem; status: "added" | "none" | "already" };

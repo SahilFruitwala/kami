@@ -158,6 +158,8 @@ function Library() {
           <CaptureForm
             url={save.url}
             busy={save.busy}
+            readImages={save.readImages}
+            onReadImagesChange={save.setReadImages}
             error={save.error}
             onUrlChange={save.setUrl}
             onClearError={() => save.setError("")}

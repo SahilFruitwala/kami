@@ -47,6 +47,7 @@ import {
   NarrationRefusalDialog,
   NarrationVoiceDialog,
 } from "@/components/reader/narration.tsx";
+import { ReadImageText } from "@/components/reader/read-image-text.tsx";
 import { KindleButton } from "@/components/reader/kindle.tsx";
 import { kindleApi } from "@/lib/api/kindle";
 import { useNarration } from "@/hooks/use-narration.ts";
@@ -550,6 +551,7 @@ export function ReaderView({
                       View original
                     </a>
                   ) : null}
+                  {!zen ? <ReadImageText id={item.id} contentHtml={article.contentHtml} /> : null}
                   {!zen ? (
                     <span className="inline-flex items-center gap-1.5 text-hanko">
                       <span

@@ -15,6 +15,8 @@ import { getDb } from "@/lib/db.server";
 const RATE_LIMITS = {
   /** Page extraction (single save, manual import, bulk save — cost per URL). */
   extract: { limit: 120, windowSeconds: 600 },
+  /** Reading the text in an article's images (server CPU, up to 30s a call). */
+  ocr: { limit: 30, windowSeconds: 600 },
   /** Metadata lookups: TMDB search/providers/seasons, Open Library, link preview. */
   lookup: { limit: 240, windowSeconds: 60 },
   /** Google Places searches: billed per request, so far tighter than `lookup`. */

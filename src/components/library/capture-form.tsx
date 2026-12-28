@@ -6,6 +6,9 @@ type CaptureFormProps = {
   url: string;
   busy: boolean;
   error: string;
+  /** Read the text in the page's images, even when the page has text of its own. */
+  readImages: boolean;
+  onReadImagesChange: (value: boolean) => void;
   onUrlChange: (value: string) => void;
   onClearError: () => void;
   onSave: (url?: string) => void;
@@ -18,6 +21,8 @@ export function CaptureForm({
   url,
   busy,
   error,
+  readImages,
+  onReadImagesChange,
   onUrlChange,
   onClearError,
   onSave,
@@ -109,6 +114,15 @@ export function CaptureForm({
               Public pages only. Press <kbd className="rounded bg-paper-warm px-1">⌘&nbsp;K</kbd> to
               search the shelf — bind a new scroll.
             </p>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-sans text-xs font-medium text-ink-muted">
+              <input
+                type="checkbox"
+                checked={readImages}
+                onChange={(e) => onReadImagesChange(e.target.checked)}
+                className="size-3.5 accent-hanko"
+              />
+              Read text from images
+            </label>
             <button
               type="button"
               onClick={() => onOpenBulk(url)}
