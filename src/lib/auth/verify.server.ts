@@ -48,6 +48,15 @@ export class UnauthorizedError extends Error {
  */
 const verifiedUserIds = new Set<string>();
 
+/** Stop vouching for an id whose account is being deleted. */
+export function forgetLocalUser(userId: string): void {
+  verifiedUserIds.delete(userId);
+}
+
+/** Clerk's answer for an id it doesn't have (any more). */
+export const isClerkNotFound = (err: unknown): boolean =>
+  !!err && typeof err === "object" && "status" in err && err.status === 404;
+
 async function ensureLocalUser(userId: string): Promise<void> {
   if (verifiedUserIds.has(userId)) return;
 
@@ -70,6 +79,9 @@ async function ensureLocalUser(userId: string): Promise<void> {
     email = clerkUser.emailAddresses[0]?.emailAddress ?? email;
     image = clerkUser.imageUrl ?? null;
   } catch (err) {
+    // A session token outlives a deleted account by up to a minute. Don't let a
+    // late request bring the local row back.
+    if (isClerkNotFound(err)) throw new UnauthorizedError();
     console.warn("[auth] could not fetch Clerk user for local upsert:", err);
   }
 

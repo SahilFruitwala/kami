@@ -25,6 +25,8 @@ const OUT_DIR = "_pages";
  */
 export const PAGES = {
   index: { path: "/" },
+  privacy: { path: "/privacy" },
+  support: { path: "/support" },
   app: { path: "/app" },
   library: { path: "/library" },
   read: { path: "/read" },
@@ -54,6 +56,9 @@ export const PAGES = {
   places: { path: "/shelves/places" },
   restaurants: { path: "/shelves/restaurants" },
 };
+
+/** Pages that never sign anyone in (`PUBLIC_PATHS` in src/lib/auth/load-provider.ts). */
+const PUBLIC_PAGES = new Set(["/", "/privacy", "/support"]);
 
 const srcOf = ({ path, src }) => src ?? (path === "/" ? "^/$" : `^${path}/?$`);
 
@@ -137,7 +142,7 @@ async function main() {
     if (response.status !== 200 || !html.includes("</html>")) {
       throw new Error(`${page.path} rendered as ${response.status}`);
     }
-    if (page.path !== "/") html = withAuthPreloads(html, assets);
+    if (!PUBLIC_PAGES.has(page.path)) html = withAuthPreloads(html, assets);
     pages.push({ file, src: srcOf(page), html });
   }
 

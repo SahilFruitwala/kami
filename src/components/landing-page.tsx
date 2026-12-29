@@ -390,6 +390,12 @@ export function LandingPage() {
             <a href="#faq" className="transition-colors hover:text-persimmon">
               FAQ
             </a>
+            <Link to="/privacy" className="transition-colors hover:text-persimmon">
+              Privacy
+            </Link>
+            <Link to="/support" className="transition-colors hover:text-persimmon">
+              Support
+            </Link>
             <Link to="/login/$" className="transition-colors hover:text-persimmon">
               Sign in
             </Link>

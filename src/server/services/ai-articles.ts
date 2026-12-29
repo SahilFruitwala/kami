@@ -18,7 +18,13 @@ import {
   type TidyOutcome,
   type TidyRecord,
 } from "@/lib/tidy-state";
-import { asDocument, generateJson, requireUserAi, userCanUseAi } from "@/server/ai";
+import {
+  asDocument,
+  generateJson,
+  requestDeclinesAi,
+  requireUserAi,
+  userCanUseAi,
+} from "@/server/ai";
 import { runInBackground } from "@/server/background";
 import { badRequest, notFound } from "@/server/http";
 
@@ -270,6 +276,8 @@ export async function tidyArticle(userId: string, articleId: string): Promise<Ti
  * the article (`failed`) and logged.
  */
 export function tidyInBackground(userId: string, articleId: string): void {
+  // Read now: the work below runs on after the request has been answered.
+  if (requestDeclinesAi()) return;
   runInBackground("tidy", async () => {
     if (!(await userCanUseAi(userId))) return;
     await tidyArticle(userId, articleId);
