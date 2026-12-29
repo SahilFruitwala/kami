@@ -102,6 +102,10 @@ export function sanitizeHtml(html: string, baseUrl: string): string {
           if (abs) keep.set("href", abs);
         }
       }
+      if (tag === "OL") {
+        const start = el.getAttribute("start");
+        if (start && /^\d{1,4}$/.test(start)) keep.set("start", start);
+      }
       if (tag === "IMG") {
         const abs = pickImageSrc(el, baseUrl);
         if (!abs) {

@@ -22,6 +22,22 @@ const GAP = /\s{3,}/;
 
 const cells = (line: OcrLine) => line.text.trim().split(GAP);
 
+/** A list item's wrapped line: no marker of its own, and set in under the item's text. */
+function continues(line: OcrLine, item: OcrLine): boolean {
+  const charWidth = (item.x1 - item.x0) / item.text.trim().length;
+  return !BULLET.test(line.text) && line.x0 - item.x0 > charWidth * 1.2;
+}
+
+/** The list item that `lines` end inside, if they end inside one. */
+function openItem(lines: OcrLine[]): OcrLine | null {
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const item = lines[i]!;
+    if (!BULLET.test(item.text)) continue;
+    return lines.slice(i + 1).every((l) => continues(l, item)) ? item : null;
+  }
+  return null;
+}
+
 /** Code: several lines that end or start like statements rather than sentences. */
 function looksLikeCode(lines: OcrLine[]): boolean {
   if (lines.length < 2) return false;
@@ -79,17 +95,22 @@ function proseHtml(lines: OcrLine[]): string {
   let html = "";
   let plain: string[] = [];
   let items: string[] = [];
-  let ordered = false;
+  /** The first number of an ordered list; null for bullets. */
+  let start: number | null = null;
+  let item: OcrLine | null = null;
   const flushPlain = () => {
     html += paragraphHtml(plain);
     plain = [];
   };
   const flushList = () => {
     if (items.length) {
-      const tag = ordered ? "ol" : "ul";
-      html += `<${tag}>${items.map((i) => `<li>${xmlEscape(i)}</li>`).join("")}</${tag}>`;
+      const tag = start === null ? "ul" : "ol";
+      // A list broken by other text, or cut from a longer one, keeps its numbers.
+      const from = start !== null && start !== 1 ? ` start="${start}"` : "";
+      html += `<${tag}${from}>${items.map((i) => `<li>${xmlEscape(i)}</li>`).join("")}</${tag}>`;
     }
     items = [];
+    item = null;
   };
   for (let i = 0; i < lines.length;) {
     const columns = cells(lines[i]!).length;
@@ -106,8 +127,11 @@ function proseHtml(lines: OcrLine[]): string {
     const text = lines[i]!.text.trim().replace(/\s+/g, " ");
     if (BULLET.test(text)) {
       flushPlain();
-      if (!items.length) ordered = NUMBERED.test(text);
+      if (!items.length) start = NUMBERED.test(text) ? parseInt(text, 10) : null;
       items.push(text.replace(BULLET, ""));
+      item = lines[i]!;
+    } else if (item && continues(lines[i]!, item)) {
+      items[items.length - 1] += ` ${text}`;
     } else {
       flushList();
       plain.push(text);
@@ -136,8 +160,10 @@ export function ocrToHtml(paragraphs: OcrParagraph[]): string {
   const merged: OcrLine[][] = [];
   for (const p of kept) {
     const last = merged.at(-1);
-    const joins = (l: OcrLine) => BULLET.test(l.text) || cells(l).length > 1;
-    if (last && joins(last.at(-1)!) && joins(p[0]!)) last.push(...p);
+    const item = last && openItem(last);
+    const sameList = item && (BULLET.test(p[0]!.text) || continues(p[0]!, item));
+    const sameTable = last && cells(last.at(-1)!).length > 1 && cells(p[0]!).length > 1;
+    if (last && (sameList || sameTable)) last.push(...p);
     else merged.push([...p]);
   }
   return merged.map(proseHtml).join("");

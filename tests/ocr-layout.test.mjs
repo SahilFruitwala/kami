@@ -25,6 +25,23 @@ describe("ocrToHtml", () => {
     );
   });
 
+  it("keeps wrapped lines inside their list item", () => {
+    assert.equal(
+      ocrToHtml([
+        [line("1. Keep one owner for every"), line("problem you have.", 3)],
+        [line("2. Release every week.")],
+      ]),
+      "<ol><li>Keep one owner for every problem you have.</li><li>Release every week.</li></ol>",
+    );
+  });
+
+  it("keeps the numbers of a list broken by other text", () => {
+    assert.equal(
+      ocrToHtml([[line("1. Plan it"), line("Take an hour."), line("2. Do it")]]),
+      '<ol><li>Plan it</li></ol><p>Take an hour.</p><ol start="2"><li>Do it</li></ol>',
+    );
+  });
+
   it("keeps code indentation", () => {
     const html = ocrToHtml([
       [line("def retry(fn, times=3):"), line("for i in range(times):", 4), line("return fn()", 9)],
