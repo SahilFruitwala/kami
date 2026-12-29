@@ -106,6 +106,10 @@ export function sanitizeHtml(html: string, baseUrl: string): string {
         const start = el.getAttribute("start");
         if (start && /^\d{1,4}$/.test(start)) keep.set("start", start);
       }
+      // Set when image text is read; an import keeps the reader's default view.
+      if (tag === "BLOCKQUOTE" && el.getAttribute("data-image-text") === "first") {
+        keep.set("data-image-text", "first");
+      }
       if (tag === "IMG") {
         const abs = pickImageSrc(el, baseUrl);
         if (!abs) {

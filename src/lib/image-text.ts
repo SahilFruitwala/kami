@@ -8,8 +8,18 @@
  */
 
 export const IMAGE_TEXT_OPENING = "<blockquote><p><strong>Text in image</strong></p>";
+/** The same, for an image that is mostly text: the reader shows the text first. */
+export const TEXT_FIRST_OPENING = IMAGE_TEXT_OPENING.replace(
+  "<blockquote>",
+  '<blockquote data-image-text="first">',
+);
+const OPENING = /<blockquote( data-image-text="first")?><p><strong>Text in image<\/strong><\/p>/g;
 /** The inside is built by `ocrToHtml`, which never nests a quote. */
-const BLOCK = /<blockquote><p><strong>Text in image<\/strong><\/p>[\s\S]*?<\/blockquote>/g;
+const BLOCK = new RegExp(`${OPENING.source}[\\s\\S]*?</blockquote>`, "g");
+
+export function isImageText(html: string): boolean {
+  return html.startsWith(IMAGE_TEXT_OPENING) || html.startsWith(TEXT_FIRST_OPENING);
+}
 
 /** Stands before the first image not yet read, when one go wasn't enough for all. */
 export const UNREAD_IMAGES_NOTE =
@@ -20,14 +30,13 @@ export const UNREAD_IMAGES_NOTE =
  * classes, and a post's own quotes can open the same way.
  */
 export function markImageText(contentHtml: string): string {
-  return contentHtml.replaceAll(
-    IMAGE_TEXT_OPENING,
-    IMAGE_TEXT_OPENING.replace("<blockquote>", '<blockquote class="image-text">'),
+  return contentHtml.replace(OPENING, (opening) =>
+    opening.replace("<blockquote", '<blockquote class="image-text"'),
   );
 }
 
 export function hasImageText(contentHtml: string): boolean {
-  return contentHtml.includes(IMAGE_TEXT_OPENING);
+  return contentHtml.search(OPENING) !== -1;
 }
 
 /** Whether there are images still waiting for their turn. */

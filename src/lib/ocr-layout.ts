@@ -7,14 +7,24 @@ import { xmlEscape } from "./xml.ts";
  * Tested in tests/ocr-layout.test.mjs.
  */
 
-/** One recognised line: its text (spacing preserved), confidence and left/right edges. */
-export type OcrLine = { text: string; confidence: number; x0: number; x1: number };
+/** One recognised line: its text (spacing preserved), confidence and edges. */
+export type OcrLine = {
+  text: string;
+  confidence: number;
+  x0: number;
+  x1: number;
+  y0?: number;
+  y1?: number;
+};
 export type OcrParagraph = OcrLine[];
 
 /** Lines read with less confidence than this are noise (textures, icons). */
 const MIN_LINE_CONFIDENCE = 45;
 /** An image needs this many real words before its text is worth showing. */
 const MIN_WORDS = 3;
+
+/** What it takes for an image to count as mostly text. */
+const TEXT_FIRST = { words: 20, confidence: 80, coverage: 0.2 };
 
 const BULLET = /^\s*(?:[•·‣◦▪●«»*+>-]|\d{1,2}[.)])\s+/;
 const NUMBERED = /^\s*\d{1,2}[.)]\s+/;
@@ -143,11 +153,38 @@ function proseHtml(lines: OcrLine[]): string {
   return html;
 }
 
-/** The image's text as HTML, or "" when there is nothing worth showing. */
-export function ocrToHtml(paragraphs: OcrParagraph[]): string {
-  const kept = paragraphs
+const readable = (paragraphs: OcrParagraph[]) =>
+  paragraphs
     .map((p) => p.filter((l) => l.confidence >= MIN_LINE_CONFIDENCE && l.text.trim()))
     .filter((p) => p.length);
+
+/**
+ * Whether the text stands in for the image, as in a screenshot of a post or of
+ * code: plenty of words, read with confidence, filling much of the picture.
+ */
+export function isMostlyText(paragraphs: OcrParagraph[], imageArea: number): boolean {
+  const lines = readable(paragraphs).flat();
+  let words = 0;
+  let chars = 0;
+  let confidence = 0;
+  let area = 0;
+  for (const l of lines) {
+    const length = l.text.trim().length;
+    words += l.text.match(/\p{L}{2,}/gu)?.length ?? 0;
+    chars += length;
+    confidence += l.confidence * length;
+    area += (l.x1 - l.x0) * ((l.y1 ?? 0) - (l.y0 ?? 0));
+  }
+  return (
+    words >= TEXT_FIRST.words &&
+    confidence / chars >= TEXT_FIRST.confidence &&
+    area / imageArea >= TEXT_FIRST.coverage
+  );
+}
+
+/** The image's text as HTML, or "" when there is nothing worth showing. */
+export function ocrToHtml(paragraphs: OcrParagraph[]): string {
+  const kept = readable(paragraphs);
   const lines = kept.flat();
   const words = lines
     .map((l) => l.text)
