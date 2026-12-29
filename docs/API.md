@@ -16,12 +16,28 @@ Path parameters are written `:name`. For exact request/response shapes read the 
 
 ## Endpoints
 
+### account
+
+`DELETE /api/account` deletes everything KAMI keeps for the caller and then their
+Clerk user, and can't be undone. Shared shelves they own go too; what they added to
+other people's stays, without their name. If Clerk fails it answers `502` with the
+data already gone, and calling it again finishes the job.
+
+| Method   | Path           | Source                      |
+| -------- | -------------- | --------------------------- |
+| `DELETE` | `/api/account` | `src/routes/api/account.ts` |
+
 ### ai
 
 `GET /api/ai/status` reports `enabled` only when a model is configured **and**
 the caller has `user_feature_flags.ai` (`pnpm ai:grant <email> on`). Spend
 routes return 503 with the same “not set up” message when the flag is off.
 Reading a cached summary or the Original copy is still allowed.
+
+Any request can carry `x-kami-ai: off`, and then nothing is sent to an AI model
+because of it: saves aren't tidied or repaired with AI in the background, and spend
+routes answer as if the flag were off. The iOS app sends it until the user has agreed.
+`GET /api/ai/status` ignores it, so the app knows whether there is something to ask about.
 
 | Method | Path                                    | Source                                               |
 | ------ | --------------------------------------- | ---------------------------------------------------- |

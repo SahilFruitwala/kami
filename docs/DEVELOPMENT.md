@@ -155,6 +155,6 @@ pnpm db:up && pnpm db:migrate
 - Build runs migrations on Production (and non-Vercel) builds; Vercel Preview builds skip them unless `MIGRATE_ON_BUILD=1` — keep SQL forward-compatible.
 - Production expects Neon (or similar) + Clerk; Upstash recommended.
 - Pages are static files made by `scripts/prerender.mjs` during `pnpm build`; add new page routes to its `PAGES`.
-- CSP: `src/lib/csp.ts` (sent with each static page as script hashes by `scripts/prerender.mjs`, otherwise per HTML response with a fresh script nonce by `src/start.ts`; no `'unsafe-inline'` for scripts) — update when adding new third-party script/connect origins. Other security headers live in `vercel.json`. Production Clerk JS is served from `https://clerk.kami.sahilfruitwala.com` (custom Frontend API), which `https://*.clerk.com` does not cover.
+- CSP: `src/lib/csp.ts` (sent with each static page as script hashes by `scripts/prerender.mjs`, otherwise per HTML response with a fresh script nonce by `src/start.ts`; no `'unsafe-inline'` for scripts) — update when adding new third-party script/connect origins. Other security headers live in `vercel.json`. Production Clerk JS is served from `https://clerk.kami.simplystupidapps.com` (custom Frontend API), which `https://*.clerk.com` does not cover.
 
 See also [Architecture](./ARCHITECTURE.md) and [Contributing](./CONTRIBUTING.md).

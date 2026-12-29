@@ -6,7 +6,7 @@ type Provider = ComponentType<{ children: ReactNode }>;
  * Pages that never read the session. They render without Clerk, so the landing
  * page paints before Clerk's provider (~90 kB gzipped) and scripts are fetched.
  */
-export const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/"]);
+export const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/", "/privacy", "/support"]);
 
 let loaded: Provider | null = null;
 

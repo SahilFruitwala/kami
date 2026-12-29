@@ -13,11 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as CaptureRouteImport } from './routes/capture'
 import { Route as LibraryRouteImport } from './routes/library'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReadRouteImport } from './routes/read'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as ShelvesRouteRouteImport } from './routes/shelves/route'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as VaultRouteImport } from './routes/vault'
+import { Route as ApiAccountRouteImport } from './routes/api/account'
 import { Route as ApiImgRouteImport } from './routes/api/img'
 import { Route as ApiReadingWeekRouteImport } from './routes/api/reading-week'
 import { Route as ApiWarmRouteImport } from './routes/api/warm'
@@ -145,6 +148,11 @@ const LibraryRoute = LibraryRouteImport.update({
   path: '/library',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReadRoute = ReadRouteImport.update({
   id: '/read',
   path: '/read',
@@ -165,9 +173,19 @@ const ShelvesRouteRoute = ShelvesRouteRouteImport.update({
   path: '/shelves',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VaultRoute = VaultRouteImport.update({
   id: '/vault',
   path: '/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccountRoute = ApiAccountRouteImport.update({
+  id: '/api/account',
+  path: '/api/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiImgRoute = ApiImgRouteImport.update({
@@ -726,10 +744,13 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRoute
   '/capture': typeof CaptureRoute
   '/library': typeof LibraryRoute
+  '/privacy': typeof PrivacyRoute
   '/read': typeof ReadRoute
   '/settings': typeof SettingsRoute
   '/share': typeof ShareRoute
+  '/support': typeof SupportRoute
   '/vault': typeof VaultRoute
+  '/api/account': typeof ApiAccountRoute
   '/api/img': typeof ApiImgRoute
   '/api/reading-week': typeof ApiReadingWeekRoute
   '/api/warm': typeof ApiWarmRoute
@@ -842,10 +863,13 @@ export interface FileRoutesByTo {
   '/app': typeof AppRoute
   '/capture': typeof CaptureRoute
   '/library': typeof LibraryRoute
+  '/privacy': typeof PrivacyRoute
   '/read': typeof ReadRoute
   '/settings': typeof SettingsRoute
   '/share': typeof ShareRoute
+  '/support': typeof SupportRoute
   '/vault': typeof VaultRoute
+  '/api/account': typeof ApiAccountRoute
   '/api/img': typeof ApiImgRoute
   '/api/reading-week': typeof ApiReadingWeekRoute
   '/api/warm': typeof ApiWarmRoute
@@ -960,10 +984,13 @@ export interface FileRoutesById {
   '/app': typeof AppRoute
   '/capture': typeof CaptureRoute
   '/library': typeof LibraryRoute
+  '/privacy': typeof PrivacyRoute
   '/read': typeof ReadRoute
   '/settings': typeof SettingsRoute
   '/share': typeof ShareRoute
+  '/support': typeof SupportRoute
   '/vault': typeof VaultRoute
+  '/api/account': typeof ApiAccountRoute
   '/api/img': typeof ApiImgRoute
   '/api/reading-week': typeof ApiReadingWeekRoute
   '/api/warm': typeof ApiWarmRoute
@@ -1079,10 +1106,13 @@ export interface FileRouteTypes {
     | '/app'
     | '/capture'
     | '/library'
+    | '/privacy'
     | '/read'
     | '/settings'
     | '/share'
+    | '/support'
     | '/vault'
+    | '/api/account'
     | '/api/img'
     | '/api/reading-week'
     | '/api/warm'
@@ -1195,10 +1225,13 @@ export interface FileRouteTypes {
     | '/app'
     | '/capture'
     | '/library'
+    | '/privacy'
     | '/read'
     | '/settings'
     | '/share'
+    | '/support'
     | '/vault'
+    | '/api/account'
     | '/api/img'
     | '/api/reading-week'
     | '/api/warm'
@@ -1312,10 +1345,13 @@ export interface FileRouteTypes {
     | '/app'
     | '/capture'
     | '/library'
+    | '/privacy'
     | '/read'
     | '/settings'
     | '/share'
+    | '/support'
     | '/vault'
+    | '/api/account'
     | '/api/img'
     | '/api/reading-week'
     | '/api/warm'
@@ -1430,10 +1466,13 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRoute
   CaptureRoute: typeof CaptureRoute
   LibraryRoute: typeof LibraryRoute
+  PrivacyRoute: typeof PrivacyRoute
   ReadRoute: typeof ReadRoute
   SettingsRoute: typeof SettingsRoute
   ShareRoute: typeof ShareRoute
+  SupportRoute: typeof SupportRoute
   VaultRoute: typeof VaultRoute
+  ApiAccountRoute: typeof ApiAccountRoute
   ApiImgRoute: typeof ApiImgRoute
   ApiReadingWeekRoute: typeof ApiReadingWeekRoute
   ApiWarmRoute: typeof ApiWarmRoute
@@ -1557,6 +1596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/read': {
       id: '/read'
       path: '/read'
@@ -1585,11 +1631,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShelvesRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vault': {
       id: '/vault'
       path: '/vault'
       fullPath: '/vault'
       preLoaderRoute: typeof VaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account': {
+      id: '/api/account'
+      path: '/api/account'
+      fullPath: '/api/account'
+      preLoaderRoute: typeof ApiAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/img': {
@@ -2393,10 +2453,13 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRoute,
   CaptureRoute: CaptureRoute,
   LibraryRoute: LibraryRoute,
+  PrivacyRoute: PrivacyRoute,
   ReadRoute: ReadRoute,
   SettingsRoute: SettingsRoute,
   ShareRoute: ShareRoute,
+  SupportRoute: SupportRoute,
   VaultRoute: VaultRoute,
+  ApiAccountRoute: ApiAccountRoute,
   ApiImgRoute: ApiImgRoute,
   ApiReadingWeekRoute: ApiReadingWeekRoute,
   ApiWarmRoute: ApiWarmRoute,

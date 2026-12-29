@@ -9,6 +9,12 @@ separately in `extension/manifest.json`.
 
 ### Added
 
+- **Delete account** (`DELETE /api/account`), for the iPhone app: removes everything KAMI keeps for
+  you, narration audio included, and your sign-in.
+- Public **Privacy** (`/privacy`) and **Support** (`/support`) pages, linked from the landing page.
+  Set `VITE_SUPPORT_EMAIL` to show an address on them.
+- A request can say `x-kami-ai: off` to keep its articles away from AI models. The iPhone app does
+  until you agree.
 - **Text in images**: saving a page or X post that is mostly pictures now reads the words in them
   (Tesseract, on the server, English only), so they can be searched and highlighted. In the reader
   each such image has an **Image | Text** switch; screenshots that are mostly text open as text. Up to 20 images are read at a time (about 30 seconds); the reader button

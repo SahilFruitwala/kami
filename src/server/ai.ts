@@ -1,4 +1,5 @@
 import "@tanstack/react-start/server-only";
+import { getRequest } from "@tanstack/react-start/server";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import { userHasAiFlag } from "@/lib/feature-flags.server.ts";
@@ -31,9 +32,27 @@ function requireAiModel(): LanguageModel {
   return model;
 }
 
-/** A usable model is configured and this user is flagged in. */
-export async function userCanUseAi(userId: string): Promise<boolean> {
+/**
+ * True when the request says not to send this person's text to an AI provider
+ * (`x-kami-ai: off`). The iOS app sends it until its user has agreed, which
+ * covers what the server would do by itself, such as tidying a new save.
+ */
+export function requestDeclinesAi(): boolean {
+  try {
+    return getRequest()?.headers.get("x-kami-ai") === "off";
+  } catch {
+    return false; // no request (scripts, tests)
+  }
+}
+
+/** A usable model is configured and this user is flagged in, whatever this request asks for. */
+export async function userHasAi(userId: string): Promise<boolean> {
   return aiConfigured() && (await userHasAiFlag(userId));
+}
+
+/** `userHasAi`, unless the request declines it. Check this before any model call. */
+export async function userCanUseAi(userId: string): Promise<boolean> {
+  return !requestDeclinesAi() && (await userHasAi(userId));
 }
 
 export async function requireUserAi(userId: string): Promise<void> {
