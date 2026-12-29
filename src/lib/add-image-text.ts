@@ -1,5 +1,10 @@
 import { parseHTML } from "linkedom";
-import { IMAGE_TEXT_OPENING, UNREAD_IMAGES_NOTE } from "./image-text.ts";
+import {
+  IMAGE_TEXT_OPENING,
+  isImageText,
+  TEXT_FIRST_OPENING,
+  UNREAD_IMAGES_NOTE,
+} from "./image-text.ts";
 
 /** Elements an image's text can't sit inside, so it goes after them instead. */
 const KEEP_OUTSIDE = new Set(
@@ -12,6 +17,8 @@ const KEEP_OUTSIDE = new Set(
 export type ImageReading = {
   /** An image's `src` to the HTML of the text read from it. */
   texts: ReadonlyMap<string, string>;
+  /** The `src`s of images that are mostly text. */
+  textFirst?: ReadonlySet<string>;
   /** The `src` of the first image there was no time or room for, if any. */
   unreadFrom: string | null;
 };
@@ -25,7 +32,10 @@ function anchor(img: Element, root: Element): Element {
   return target;
 }
 
-export function addImageText(contentHtml: string, { texts, unreadFrom }: ImageReading): string {
+export function addImageText(
+  contentHtml: string,
+  { texts, textFirst, unreadFrom }: ImageReading,
+): string {
   const body = contentHtml.replaceAll(UNREAD_IMAGES_NOTE, "");
   if (!texts.size && unreadFrom === null) return body;
   const { document } = parseHTML(`<div id="root">${body}</div>`);
@@ -37,14 +47,16 @@ export function addImageText(contentHtml: string, { texts, unreadFrom }: ImageRe
     return holder.firstElementChild!;
   };
   for (const img of images) {
-    const text = texts.get(img.getAttribute("src") ?? "");
+    const src = img.getAttribute("src") ?? "";
+    const text = texts.get(src);
     if (!text) continue;
-    const block = make(`${IMAGE_TEXT_OPENING}${text}</blockquote>`);
+    const opening = textFirst?.has(src) ? TEXT_FIRST_OPENING : IMAGE_TEXT_OPENING;
+    const block = make(`${opening}${text}</blockquote>`);
     // After any text already there, so several images keep their reading order.
     let after = anchor(img, root);
     let present = false;
-    while (after.nextElementSibling?.outerHTML.startsWith(IMAGE_TEXT_OPENING)) {
-      after = after.nextElementSibling;
+    while (isImageText(after.nextElementSibling?.outerHTML ?? "")) {
+      after = after.nextElementSibling!;
       present ||= after.outerHTML === block.outerHTML;
     }
     if (!present) after.parentNode!.insertBefore(block, after.nextSibling);

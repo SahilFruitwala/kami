@@ -10,8 +10,8 @@ separately in `extension/manifest.json`.
 ### Added
 
 - **Text in images**: saving a page or X post that is mostly pictures now reads the words in them
-  (Tesseract, on the server, English only) and puts them under each image, so they can be searched
-  and highlighted. Up to 20 images are read at a time (about 30 seconds); the reader button
+  (Tesseract, on the server, English only), so they can be searched and highlighted. In the reader
+  each such image has an **Image | Text** switch; screenshots that are mostly text open as text. Up to 20 images are read at a time (about 30 seconds); the reader button
   carries on with the rest. Tick **Read text from images** by the save box to do it for any page, or use the
   same button in the reader for something already saved. X posts with images and no words now keep
   their images.

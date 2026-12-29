@@ -7,7 +7,7 @@ import type { ImageReading } from "./add-image-text.ts";
 import { htmlImageSources, proxiedImageTarget } from "./image-url.ts";
 import { imageStore, loadImage } from "./image-store.server.ts";
 import { UNREAD_IMAGES_NOTE } from "./image-text.ts";
-import { ocrToHtml } from "./ocr-layout.ts";
+import { isMostlyText, ocrToHtml } from "./ocr-layout.ts";
 import { decodeBasicEntities } from "./xml.ts";
 
 /**
@@ -53,7 +53,7 @@ async function startWorker(): Promise<Worker> {
   return worker;
 }
 
-async function readImage(worker: Worker, image: Buffer): Promise<string> {
+async function readImage(worker: Worker, image: Buffer) {
   const { data } = await worker.recognize(image, {}, { blocks: true });
   const paragraphs = (data.blocks ?? []).flatMap((block) =>
     block.paragraphs.map((p) =>
@@ -62,15 +62,19 @@ async function readImage(worker: Worker, image: Buffer): Promise<string> {
         confidence: l.confidence,
         x0: l.bbox.x0,
         x1: l.bbox.x1,
+        y0: l.bbox.y0,
+        y1: l.bbox.y1,
       })),
     ),
   );
-  return ocrToHtml(paragraphs);
+  const { width = 0, height = 0 } = await sharp(image).metadata();
+  return { html: ocrToHtml(paragraphs), textFirst: isMostlyText(paragraphs, width * height) };
 }
 
 /** Read the images in `contentHtml`, carrying on from where an earlier go stopped. */
 export async function readImages(contentHtml: string): Promise<ImageReading> {
   const texts = new Map<string, string>();
+  const textFirst = new Set<string>();
   const note = contentHtml.indexOf(UNREAD_IMAGES_NOTE);
   // `src` is read from HTML text, so its `&amp;`s are still encoded there.
   const sources = [
@@ -92,8 +96,10 @@ export async function readImages(contentHtml: string): Promise<ImageReading> {
         const image = await prepare(fetched.bytes);
         if (!image) continue;
         worker ??= await startWorker();
-        const text = await readImage(worker, image);
-        if (text) texts.set(src, text);
+        const { html, textFirst: mostlyText } = await readImage(worker, image);
+        if (!html) continue;
+        texts.set(src, html);
+        if (mostlyText) textFirst.add(src);
       } catch (err) {
         console.error("[ocr] could not read", target, err);
       }
@@ -101,5 +107,5 @@ export async function readImages(contentHtml: string): Promise<ImageReading> {
   } finally {
     await worker?.terminate().catch(() => undefined);
   }
-  return { texts, unreadFrom: sources[turns] ?? null };
+  return { texts, textFirst, unreadFrom: sources[turns] ?? null };
 }

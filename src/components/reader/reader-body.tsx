@@ -1,7 +1,10 @@
+import { chooseImageView, setUpImageText, type ImageViews } from "@/lib/image-text-switch.ts";
 import { READER_FONTS } from "@/lib/reader-prefs.ts";
 import {
   memo,
   useEffect,
+  useLayoutEffect,
+  useRef,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
@@ -38,6 +41,11 @@ export const ReaderBody = memo(function ReaderBody({
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   bodyRef: RefObject<HTMLDivElement | null>;
 }) {
+  const imageViews = useRef<ImageViews>(new Map());
+  // After every render: React may write the HTML again, dropping the switches.
+  useLayoutEffect(() => {
+    if (bodyRef.current) setUpImageText(bodyRef.current, imageViews.current);
+  });
   useEffect(() => {
     const root = bodyRef.current;
     if (!root) return;
@@ -79,7 +87,9 @@ export const ReaderBody = memo(function ReaderBody({
       }
       onMouseUp={onSelectEnd}
       onTouchEnd={onSelectEnd}
-      onClick={onClick}
+      onClick={(event) => {
+        if (!chooseImageView(event.target as Element, imageViews.current)) onClick(event);
+      }}
       onKeyDown={onKeyDown}
       dangerouslySetInnerHTML={{ __html: html }}
     />

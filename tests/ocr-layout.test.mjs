@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ocrToHtml } from "../src/lib/ocr-layout.ts";
+import { isMostlyText, ocrToHtml } from "../src/lib/ocr-layout.ts";
 
 /** A line 10px per character, starting `indent` characters in. */
 const line = (text, indent = 0, confidence = 92) => ({
@@ -77,5 +77,28 @@ describe("ocrToHtml", () => {
     assert.equal(ocrToHtml([[line("~ |. x", 0, 80)]]), "");
     assert.equal(ocrToHtml([[line("barely legible words here", 0, 20)]]), "");
     assert.equal(ocrToHtml([[line("SALE")]]), "");
+  });
+});
+
+describe("isMostlyText", () => {
+  /** A screenshot's line: 600 wide, 40 tall. */
+  const row = (confidence = 92) => ({
+    text: "these are five plain words",
+    confidence,
+    x0: 0,
+    x1: 600,
+    y0: 0,
+    y1: 40,
+  });
+  const rows = (n, confidence) => [Array.from({ length: n }, () => row(confidence))];
+
+  it("is true for confident text that fills the picture", () => {
+    assert.equal(isMostlyText(rows(6), 800 * 600), true);
+  });
+
+  it("is false for a few words, a doubtful read, or text in a corner", () => {
+    assert.equal(isMostlyText(rows(2), 800 * 200), false);
+    assert.equal(isMostlyText(rows(6, 70), 800 * 600), false);
+    assert.equal(isMostlyText(rows(6), 2000 * 2000), false);
   });
 });
